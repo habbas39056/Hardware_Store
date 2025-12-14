@@ -48,7 +48,7 @@ export default function Login() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 block w-full rounded border border-gray-300 p-2"
+              className="mt-1 block w-full rounded border text-black border-gray-300 p-2"
               required
             />
           </div>
@@ -61,7 +61,7 @@ export default function Login() {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 block w-full rounded border border-gray-300 p-2"
+              className="mt-1 block w-full rounded border text-black border-gray-300 p-2"
               required
             />
           </div>
