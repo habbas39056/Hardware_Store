@@ -18,7 +18,8 @@ export async function uploadProductImage(
   fileName?: string
 ): Promise<{ success: boolean; publicUrl?: string; error?: string }> {
   try {
-    const supabase = await createClient();
+    // ⚠️ FIXED: Removed 'await' because the browser client is synchronous
+    const supabase = createClient();
 
     // Generate a unique file name if not provided
     const fileExt = imageFile.name.split(".").pop()?.toLowerCase();
@@ -39,13 +40,15 @@ export async function uploadProductImage(
     }
 
     // Get the public URL for the uploaded file
-    const { data: publicUrlData, error: urlError } = supabase.storage
+    // Note: getPublicUrl is synchronous, but we can treat it as part of the flow
+    const { data: publicUrlData } = supabase.storage
       .from("products")
       .getPublicUrl(filePath);
 
-    if (urlError) {
-      console.error("Get public URL error:", urlError);
-      return { success: false, error: urlError.message };
+    // Public URL generation usually doesn't throw an error object like upload does,
+    // but we check if the URL exists
+    if (!publicUrlData.publicUrl) {
+      return { success: false, error: "Failed to generate public URL" };
     }
 
     return { success: true, publicUrl: publicUrlData.publicUrl };
@@ -70,7 +73,8 @@ export async function deleteProductImage(
   imageUrl: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const supabase = await createClient();
+    // ⚠️ FIXED: Removed 'await' here as well
+    const supabase = createClient();
 
     // Extract the file path from the public URL
     // Assuming the URL format is: https://[project-ref].supabase.co/storage/v1/object/public/products/[file-path]
