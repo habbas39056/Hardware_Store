@@ -499,7 +499,7 @@ export async function getPOsWithImageRefs(): Promise<
 export async function updatePOReview(
   poId: string,
   items: { id: string; approved_qty: number }[],
-  status: "pending" | "admin_reviewed " | "rejected",
+  status: "pending" | "admin_reviewed" | "rejected",
   adminNote: string
 ): Promise<ServerActionResponse> {
   try {
