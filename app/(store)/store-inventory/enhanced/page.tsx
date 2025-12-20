@@ -1,23 +1,39 @@
-'use client';
+"use client";
 
-import { useState, useEffect } from 'react';
-import { createClient } from '@/lib/supabase/client';
-import { Product } from '@/types/supabase';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Eye, EyeOff, Upload, Edit, AlertCircle, Image as ImageIcon, Search, Filter, Camera, CheckCircle } from 'lucide-react';
-import Link from 'next/link';
+import { useState, useEffect } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { Product } from "@/types/supabase";
+import { Button } from "@/components/ui/button";
+import {
+  Eye,
+  EyeOff,
+  Upload,
+  Edit,
+  AlertCircle,
+  Image as ImageIcon,
+  Search,
+  Filter,
+  CheckCircle,
+  Package,
+  ArrowRight,
+  LayoutGrid,
+  List,
+} from "lucide-react";
+import Link from "next/link";
 
 export default function EnhancedInventoryPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [filteredProducts, setFilteredProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [filter, setFilter] = useState<'all' | 'with_image' | 'without_image'>('all');
+  const [searchTerm, setSearchTerm] = useState("");
+  const [filter, setFilter] = useState<"all" | "with_image" | "without_image">(
+    "all"
+  );
   const [verificationMode, setVerificationMode] = useState(false);
-  const [verifiedProducts, setVerifiedProducts] = useState<Record<string, boolean>>({});
+  const [verifiedProducts, setVerifiedProducts] = useState<
+    Record<string, boolean>
+  >({});
 
   useEffect(() => {
     fetchProducts();
@@ -29,28 +45,28 @@ export default function EnhancedInventoryPage() {
 
     // Apply search
     if (searchTerm) {
-      result = result.filter(product =>
-        product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (product.sku && product.sku.toLowerCase().includes(searchTerm.toLowerCase()))
+      result = result.filter(
+        (product) =>
+          product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          (product.sku &&
+            product.sku.toLowerCase().includes(searchTerm.toLowerCase()))
       );
     }
 
     // Apply filter
-    if (filter !== 'all') {
-      result = result.filter(product => {
+    if (filter !== "all") {
+      result = result.filter((product) => {
         const hasImage = !!product.image_url;
-
         switch (filter) {
-          case 'with_image':
+          case "with_image":
             return hasImage;
-          case 'without_image':
+          case "without_image":
             return !hasImage;
           default:
             return true;
         }
       });
     }
-
     setFilteredProducts(result);
   }, [products, searchTerm, filter]);
 
@@ -59,26 +75,27 @@ export default function EnhancedInventoryPage() {
       setLoading(true);
       const supabase = createClient();
 
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (!user) {
-        setError('Not authenticated');
+        setError("Not authenticated");
         return;
       }
 
       const { data: profile, error: profileError } = await supabase
-        .from('profiles')
-        .select('role, store_id')
-        .eq('id', user.id)
+        .from("profiles")
+        .select("role, store_id")
+        .eq("id", user.id)
         .single();
 
       if (profileError || !profile) {
-        setError('No profile found for user');
+        setError("No profile found");
         return;
       }
 
-      let query = supabase
-        .from('products')
-        .select(`
+      // ⚠️ FIX: Added 'store_id' to selection to satisfy TypeScript
+      let query = supabase.from("products").select(`
           id,
           name,
           sku,
@@ -86,333 +103,322 @@ export default function EnhancedInventoryPage() {
           selling_price,
           current_stock,
           image_url,
-          created_at
+          created_at,
+          store_id 
         `);
 
-      if (profile.role === 'store_user') {
-        query = query.eq('store_id', profile.store_id);
+      if (profile.role === "store_user") {
+        query = query.eq("store_id", profile.store_id);
       }
 
-      const { data, error } = await query.order('created_at', { ascending: false });
+      const { data, error } = await query.order("created_at", {
+        ascending: false,
+      });
 
-      if (error) {
-        setError('Failed to fetch products: ' + error.message);
-        return;
-      }
+      if (error) throw error;
 
       setProducts(data || []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'An unknown error occurred');
+      setError(
+        err instanceof Error ? err.message : "An unknown error occurred"
+      );
     } finally {
       setLoading(false);
     }
   };
 
-  const hasImage = (product: Product) => {
-    return !!product.image_url;
-  };
-
-  const getImageStatus = (product: Product) => {
-    if (product.image_url) {
-      return { status: 'with_image', text: 'Has Image', color: 'bg-green-100 text-green-800' };
-    } else {
-      return { status: 'missing', text: 'No Image', color: 'bg-red-100 text-red-800' };
-    }
-  };
-
   const toggleVerification = (productId: string) => {
-    setVerifiedProducts(prev => ({
-      ...prev,
-      [productId]: !prev[productId]
-    }));
+    setVerifiedProducts((prev) => ({ ...prev, [productId]: !prev[productId] }));
   };
 
-  const allVerified = products.length > 0 && products.every(p => verifiedProducts[p.id]);
+  const allVerified =
+    products.length > 0 && products.every((p) => verifiedProducts[p.id]);
 
+  // Loading State
   if (loading) {
     return (
-      <div className="p-6 max-w-7xl mx-auto">
-        <div className="flex justify-between items-center mb-6">
-          <h1 className="text-3xl font-bold text-gray-900">Enhanced Inventory</h1>
-          <div className="flex space-x-3">
-            <Button asChild>
-              <Link href="/(store)/store-inventory/add">
-                <Upload className="mr-2 h-4 w-4" />
-                Add Product
-              </Link>
-            </Button>
-            <Button
-              variant={verificationMode ? "default" : "outline"}
-              onClick={() => setVerificationMode(!verificationMode)}
-            >
-              <CheckCircle className="mr-2 h-4 w-4" />
-              {verificationMode ? 'Exit Verification' : 'Verify Inventory'}
-            </Button>
-          </div>
-        </div>
-        <div className="text-center py-10">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900"></div>
-          <p className="mt-2 text-gray-600">Loading products...</p>
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-4 border-slate-900"></div>
+          <p className="font-bold text-slate-500 uppercase tracking-widest animate-pulse">
+            Loading Inventory...
+          </p>
         </div>
       </div>
     );
   }
 
+  // Error State
   if (error) {
     return (
-      <div className="p-6 max-w-7xl mx-auto">
-        <div className="flex justify-between items-center mb-6">
-          <h1 className="text-3xl font-bold text-gray-900">Enhanced Inventory</h1>
-          <div className="flex space-x-3">
-            <Button asChild>
-              <Link href="/(store)/store-inventory/add">
-                <Upload className="mr-2 h-4 w-4" />
-                Add Product
-              </Link>
-            </Button>
-            <Button
-              variant={verificationMode ? "default" : "outline"}
-              onClick={() => setVerificationMode(!verificationMode)}
-              disabled
-            >
-              <CheckCircle className="mr-2 h-4 w-4" />
-              {verificationMode ? 'Exit Verification' : 'Verify Inventory'}
-            </Button>
+      <div className="min-h-screen bg-gray-50 p-8 flex items-center justify-center">
+        <div className="bg-white p-8 rounded-3xl border-2 border-red-100 shadow-xl text-center max-w-md">
+          <div className="bg-red-50 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 text-red-500">
+            <AlertCircle size={32} />
           </div>
-        </div>
-        <div className="bg-red-50 border border-red-200 rounded-md p-4">
-          <div className="flex">
-            <AlertCircle className="h-5 w-5 text-red-400 mr-2 mt-0.5" />
-            <div>
-              <h3 className="text-sm font-medium text-red-800">Error loading products</h3>
-              <div className="mt-2 text-sm text-red-700">{error}</div>
-            </div>
-          </div>
+          <h2 className="text-2xl font-black text-slate-900 uppercase">
+            Error Loading Data
+          </h2>
+          <p className="text-slate-500 mt-2 mb-6">{error}</p>
+          <Button
+            onClick={() => window.location.reload()}
+            variant="outline"
+            className="border-2 border-slate-200 font-bold uppercase"
+          >
+            Try Again
+          </Button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="p-6 max-w-7xl mx-auto">
-      <div className="flex flex-col md:flex-row md:justify-between md:items-center mb-6 space-y-4 md:space-y-0">
-        <h1 className="text-3xl font-bold text-gray-900">Enhanced Inventory</h1>
-        <div className="flex flex-wrap gap-3">
-          <Button asChild>
-            <Link href="/(store)/store-inventory/add">
-              <Upload className="mr-2 h-4 w-4" />
-              Add Product
-            </Link>
-          </Button>
-          <Button
-            variant={verificationMode ? "default" : "outline"}
-            onClick={() => setVerificationMode(!verificationMode)}
-            className={verificationMode ? "bg-green-600 hover:bg-green-700" : ""}
-          >
-            <CheckCircle className="mr-2 h-4 w-4" />
-            {verificationMode ? 'Exit Verification' : 'Verify Inventory'}
-          </Button>
-        </div>
-      </div>
-
-      {/* Search and Filter Controls */}
-      <div className="bg-white rounded-lg shadow p-4 mb-6">
-        <div className="flex flex-col md:flex-row md:space-x-4 space-y-4 md:space-y-0">
-          <div className="flex-1">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
-              <input
-                type="text"
-                placeholder="Search products..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              />
-            </div>
+    <div className="min-h-screen bg-gray-50 p-8 pb-20">
+      <div className="max-w-[1600px] mx-auto">
+        {/* Header Section */}
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-10 gap-6">
+          <div>
+            <h1 className="text-5xl font-black text-slate-900 uppercase tracking-tighter leading-none flex items-center gap-3">
+              <Package size={48} className="text-slate-900" />
+              Inventory
+            </h1>
+            <p className="text-slate-500 font-bold text-lg mt-2 uppercase tracking-wide">
+              Manage Stock & Visuals
+            </p>
           </div>
-          <div className="flex items-center space-x-2">
-            <Filter className="h-4 w-4 text-gray-400" />
+
+          <div className="flex flex-wrap gap-3">
+            <Button
+              variant={verificationMode ? "default" : "outline"}
+              onClick={() => setVerificationMode(!verificationMode)}
+              className={`h-12 px-6 rounded-xl font-black uppercase tracking-wide border-2 transition-all ${
+                verificationMode
+                  ? "bg-green-600 hover:bg-green-700 border-green-600 text-white shadow-lg shadow-green-200"
+                  : "bg-white border-slate-200 text-slate-600 hover:border-slate-900 hover:text-slate-900"
+              }`}
+            >
+              <CheckCircle className="mr-2 h-5 w-5" />
+              {verificationMode ? "Finish Verification" : "Verify Mode"}
+            </Button>
+
+            <Button
+              asChild
+              className="h-12 px-6 bg-slate-900 hover:bg-black text-white rounded-xl font-black uppercase tracking-wide shadow-lg hover:shadow-slate-300 transition-all"
+            >
+              <Link href="/(store)/store-inventory/add">
+                <Upload className="mr-2 h-5 w-5" />
+                Add Product
+              </Link>
+            </Button>
+          </div>
+        </div>
+
+        {/* Controls Bar */}
+        <div className="bg-white p-4 rounded-3xl border-2 border-slate-100 shadow-sm mb-8 flex flex-col md:flex-row gap-4">
+          <div className="flex-1 relative">
+            <Search
+              className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+              size={20}
+            />
+            <input
+              type="text"
+              placeholder="SEARCH SKU OR NAME..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-12 pr-4 py-3 bg-slate-50 border-2 border-slate-100 rounded-xl focus:border-slate-900 focus:outline-none font-bold text-slate-900 placeholder:text-slate-400 transition-colors uppercase"
+            />
+          </div>
+
+          <div className="flex items-center gap-2 bg-slate-50 p-2 rounded-xl border-2 border-slate-100">
+            <Filter size={20} className="text-slate-400 ml-2" />
             <select
               value={filter}
               onChange={(e) => setFilter(e.target.value as any)}
-              className="border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="bg-transparent border-none focus:ring-0 font-bold text-slate-700 uppercase cursor-pointer py-2 pr-8"
             >
-              <option value="all">All Products</option>
-              <option value="with_image">With Image</option>
-              <option value="without_image">Without Image</option>
+              <option value="all">Show All</option>
+              <option value="with_image">Has Image</option>
+              <option value="without_image">No Image</option>
             </select>
           </div>
         </div>
-      </div>
 
-      {/* Verification Summary */}
-      {verificationMode && (
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6 flex justify-between items-center">
-          <div>
-            <h3 className="font-medium text-blue-800">Inventory Verification Mode</h3>
-            <p className="text-sm text-blue-600">Check products as you verify them physically</p>
-          </div>
-          <div className="text-right">
-            <div className="text-lg font-semibold text-blue-800">
-              {Object.values(verifiedProducts).filter(Boolean).length} / {products.length} verified
-            </div>
-            {allVerified && (
-              <div className="text-sm text-green-600 flex items-center justify-end">
-                <CheckCircle className="h-4 w-4 mr-1" /> All products verified!
+        {/* Verification Stats Bar */}
+        {verificationMode && (
+          <div className="bg-slate-900 text-white p-6 rounded-3xl shadow-xl mb-8 flex flex-col md:flex-row justify-between items-center animate-in slide-in-from-top-4">
+            <div className="flex items-center gap-4">
+              <div className="p-3 bg-green-500 rounded-xl text-white">
+                <CheckCircle size={28} />
               </div>
-            )}
+              <div>
+                <h3 className="font-black text-xl uppercase">
+                  Stock Verification Active
+                </h3>
+                <p className="text-slate-400 font-medium text-sm">
+                  Tap items below to mark them as counted.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-6 mt-4 md:mt-0 bg-slate-800 px-6 py-3 rounded-2xl border border-slate-700">
+              <div className="text-right">
+                <div className="text-3xl font-black">
+                  {Object.values(verifiedProducts).filter(Boolean).length}{" "}
+                  <span className="text-slate-500 text-lg">
+                    / {products.length}
+                  </span>
+                </div>
+                <div className="text-[10px] uppercase font-bold text-slate-400 tracking-widest">
+                  Verified
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {filteredProducts.length === 0 ? (
-        <div className="text-center py-12">
-          <ImageIcon className="mx-auto h-12 w-12 text-gray-400" />
-          <h3 className="mt-2 text-sm font-medium text-gray-900">No products found</h3>
-          <p className="mt-1 text-sm text-gray-500">
-            {searchTerm || filter !== 'all'
-              ? 'Try adjusting your search or filter'
-              : 'Get started by adding a new product to your inventory.'}
-          </p>
-          {!searchTerm && filter === 'all' && (
-            <div className="mt-6">
-              <Button asChild>
+        {/* Empty State */}
+        {filteredProducts.length === 0 ? (
+          <div className="bg-white rounded-3xl border-2 border-dashed border-slate-200 p-20 text-center">
+            <div className="bg-slate-50 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6">
+              <Package className="text-slate-300" size={40} />
+            </div>
+            <h3 className="text-2xl font-black text-slate-900 uppercase">
+              No Products Found
+            </h3>
+            <p className="text-slate-500 font-medium mt-2 mb-8">
+              Adjust filters or add your first item.
+            </p>
+            {!searchTerm && filter === "all" && (
+              <Button
+                asChild
+                className="bg-slate-900 text-white font-bold uppercase rounded-xl px-8 py-6"
+              >
                 <Link href="/(store)/store-inventory/add">
-                  <Upload className="mr-2 h-4 w-4" />
-                  Add Product
+                  Add First Product
                 </Link>
               </Button>
-            </div>
-          )}
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredProducts.map((product) => {
-            const imageStatus = getImageStatus(product);
-            const isVerified = verifiedProducts[product.id] || false;
+            )}
+          </div>
+        ) : (
+          /* Product Grid */
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {filteredProducts.map((product) => {
+              const hasImg = !!product.image_url;
+              const isVerified = verifiedProducts[product.id] || false;
 
-            return (
-              <Card key={product.id} className={`overflow-hidden ${verificationMode ? (isVerified ? 'ring-2 ring-green-500' : 'ring-1 ring-gray-300') : ''}`}>
-                <CardHeader className="pb-2">
-                  <div className="flex justify-between items-start">
-                    <CardTitle className="text-lg">{product.name}</CardTitle>
-                    <div className="flex space-x-1">
-                      <Badge variant="outline" className={imageStatus.color}>
-                        {imageStatus.text}
-                      </Badge>
+              return (
+                <div
+                  key={product.id}
+                  onClick={() =>
+                    verificationMode && toggleVerification(product.id)
+                  }
+                  className={`group bg-white rounded-3xl border-2 overflow-hidden transition-all hover:shadow-xl cursor-pointer
+                    ${
+                      verificationMode
+                        ? isVerified
+                          ? "border-green-500 ring-2 ring-green-500 ring-offset-2"
+                          : "border-slate-100 opacity-60 hover:opacity-100"
+                        : "border-slate-100 hover:border-blue-200"
+                    }
+                  `}
+                >
+                  {/* Image Area */}
+                  <div className="aspect-square relative bg-slate-50 overflow-hidden">
+                    {hasImg ? (
+                      <img
+                        src={product.image_url!}
+                        alt={product.name}
+                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex flex-col items-center justify-center text-slate-300">
+                        <ImageIcon size={48} />
+                        <span className="text-xs font-bold uppercase mt-2">
+                          No Image
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Floating Status Badges */}
+                    <div className="absolute top-3 right-3 flex flex-col gap-2">
+                      {/* Verification Badge */}
                       {verificationMode && (
-                        <Button
-                          size="sm"
-                          variant={isVerified ? "default" : "outline"}
-                          onClick={() => toggleVerification(product.id)}
-                          className={isVerified ? "bg-green-600 hover:bg-green-700" : ""}
+                        <div
+                          className={`h-8 w-8 rounded-full flex items-center justify-center shadow-md transition-all ${
+                            isVerified
+                              ? "bg-green-500 text-white"
+                              : "bg-white text-slate-300"
+                          }`}
                         >
-                          {isVerified ? <CheckCircle className="h-4 w-4" /> : <CheckCircle className="h-4 w-4" />}
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                  {product.sku && (
-                    <p className="text-sm text-gray-500">SKU: {product.sku}</p>
-                  )}
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    {/* Image Preview Section */}
-                    <div className="relative group">
-                      {product.image_url ? (
-                        <div className="relative">
-                          <img
-                            src={product.image_url}
-                            alt={`${product.name} - Product Image`}
-                            className="w-full h-32 object-cover rounded-md border"
-                            onError={(e) => {
-                              const target = e.target as HTMLImageElement;
-                              target.src = '/placeholder-image.jpg';
-                            }}
-                          />
-                          <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-30 transition-all duration-200 flex items-center justify-center opacity-0 group-hover:opacity-100">
-                            <Eye className="h-6 w-6 text-white" />
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="flex items-center justify-center h-32 border-2 border-dashed border-gray-300 rounded-md bg-gray-50">
-                          <div className="text-center">
-                            <EyeOff className="h-6 w-6 text-gray-400 mx-auto" />
-                            <p className="text-xs text-gray-500 mt-1">No Image</p>
-                          </div>
+                          <CheckCircle size={18} strokeWidth={3} />
                         </div>
                       )}
                     </div>
 
-                    {/* Product Details */}
-                    <div className="space-y-2">
-                      {product.cost_price !== undefined && product.cost_price !== null && (
-                        <div className="flex justify-between text-sm">
-                          <span className="text-gray-500">Cost Price:</span>
-                          <span className="font-medium">${product.cost_price.toFixed(2)}</span>
-                        </div>
-                      )}
-                      {product.selling_price !== undefined && product.selling_price !== null && (
-                        <div className="flex justify-between text-sm">
-                          <span className="text-gray-500">Selling Price:</span>
-                          <span className="font-medium">${product.selling_price.toFixed(2)}</span>
-                        </div>
-                      )}
-                      {product.current_stock !== undefined && product.current_stock !== null && (
-                        <div className="flex justify-between text-sm">
-                          <span className="text-gray-500">Stock:</span>
-                          <span className="font-medium">{product.current_stock}</span>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Action Buttons */}
-                    <div className="flex space-x-2 pt-2">
-                      <Button variant="outline" size="sm" asChild>
-                        <Link href={`/admin-products/edit/${product.id}`}>
-                          <Edit className="h-4 w-4 mr-1" />
-                          Edit
+                    {/* Hover Overlay Actions (Only when not in Verify Mode) */}
+                    {!verificationMode && (
+                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                        <Link
+                          href={`/admin-products/edit/${product.id}`}
+                          className="h-10 w-10 bg-white rounded-full flex items-center justify-center text-slate-900 hover:bg-blue-500 hover:text-white transition-colors"
+                        >
+                          <Edit size={18} />
                         </Link>
-                      </Button>
-                      {hasImage(product) && (
-                        <Button variant="outline" size="sm" asChild>
-                          <Link href={`/admin-products/edit/${product.id}#images`}>
-                            <Eye className="h-4 w-4 mr-1" />
-                            View Image
+                        {hasImg && (
+                          <Link
+                            href={`/admin-products/edit/${product.id}#images`}
+                            className="h-10 w-10 bg-white rounded-full flex items-center justify-center text-slate-900 hover:bg-blue-500 hover:text-white transition-colors"
+                          >
+                            <Eye size={18} />
                           </Link>
-                        </Button>
-                      )}
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Info Area */}
+                  <div className="p-5">
+                    <div className="flex justify-between items-start mb-2">
+                      <h3 className="font-black text-slate-900 uppercase leading-tight line-clamp-2">
+                        {product.name}
+                      </h3>
+                    </div>
+
+                    <div className="flex items-center gap-2 mb-4">
+                      <span className="px-2 py-1 bg-slate-100 rounded text-[10px] font-black uppercase text-slate-500 tracking-wider">
+                        SKU: {product.sku || "N/A"}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 text-sm border-t border-slate-100 pt-3">
+                      <div>
+                        <p className="text-[10px] font-bold text-slate-400 uppercase">
+                          Price
+                        </p>
+                        <p className="font-black text-slate-900">
+                          ${product.selling_price?.toFixed(2) || "0.00"}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-[10px] font-bold text-slate-400 uppercase">
+                          Stock
+                        </p>
+                        <p
+                          className={`font-black ${
+                            (product.current_stock || 0) < 5
+                              ? "text-red-500"
+                              : "text-slate-900"
+                          }`}
+                        >
+                          {product.current_stock || 0}
+                        </p>
+                      </div>
                     </div>
                   </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Summary Section */}
-      <div className="mt-8 bg-white rounded-lg shadow p-6">
-        <h2 className="text-xl font-semibold mb-4">Inventory Summary</h2>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div className="bg-blue-50 p-4 rounded-lg">
-            <div className="text-2xl font-bold">{products.length}</div>
-            <div className="text-sm text-gray-600">Total Products</div>
+                </div>
+              );
+            })}
           </div>
-          <div className="bg-green-50 p-4 rounded-lg">
-            <div className="text-2xl font-bold">
-              {products.filter(p => p.image_url).length}
-            </div>
-            <div className="text-sm text-gray-600">With Images</div>
-          </div>
-          <div className="bg-red-50 p-4 rounded-lg">
-            <div className="text-2xl font-bold">
-              {products.filter(p => !p.image_url).length}
-            </div>
-            <div className="text-sm text-gray-600">No Images</div>
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );
