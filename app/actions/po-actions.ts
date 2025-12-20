@@ -274,8 +274,14 @@ export async function approvePOItem(
       return { success: false, error: "Purchase order item not found" };
     }
 
+    // ✅ FIX: Handle the array returned by Supabase join
+    const parentPO = Array.isArray(item.purchase_orders)
+      ? item.purchase_orders[0]
+      : item.purchase_orders;
+
     // Verify admin has access to this PO
-    if (item.purchase_orders.store_id !== profile.store_id) {
+    // We check if parentPO exists AND if the store IDs match
+    if (!parentPO || parentPO.store_id !== profile.store_id) {
       return {
         success: false,
         error: "Not authorized to approve this purchase order item",
