@@ -8,10 +8,9 @@ export async function middleware(request: NextRequest) {
     },
   });
 
-  // ⚠️ WE ARE HARDCODING KEYS HERE TO FORCE IT TO WORK
   const supabase = createServerClient(
-    "https://jzekhrjccqdzdcsvllbk.supabase.co",
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp6ZWtocmpjY3FkemRjc3ZsbGJrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjU3MTIxMDUsImV4cCI6MjA4MTI4ODEwNX0.NthujvaYONnOmcKCJD34eSTb5SMNt-BUNEsjRh44cvc",
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookies: {
         getAll() {

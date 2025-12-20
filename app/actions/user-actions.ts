@@ -9,14 +9,23 @@ export async function updateUserStore(formData: FormData) {
   const userId = formData.get("userId") as string;
   const storeId = formData.get("storeId") as string;
   const role = formData.get("role") as string; // 'admin' or 'store_user'
+  const fullName = formData.get("fullName") as string; // 👈 Get the display name
 
-  // Update the profile
+  // Prepare the update object
+  const updates: any = {
+    store_id: storeId === "null" ? null : storeId,
+    role: role,
+  };
+
+  // Only update full_name if it was provided in the form
+  if (fullName !== null && fullName !== undefined) {
+    updates.full_name = fullName;
+  }
+
+  // Update the profile in Supabase
   const { error } = await supabase
     .from("profiles")
-    .update({
-      store_id: storeId === "null" ? null : storeId,
-      role: role,
-    })
+    .update(updates)
     .eq("id", userId);
 
   if (error) throw new Error("Update failed: " + error.message);

@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   Box,
@@ -6,6 +9,7 @@ import {
   Users,
   UserCog,
   LogOut,
+  ShieldCheck, // Admin Logo Icon
 } from "lucide-react";
 import { signOut } from "@/app/actions/auth-actions";
 
@@ -14,61 +18,126 @@ export default function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const pathname = usePathname();
+
   return (
-    <div className="flex h-screen bg-gray-100">
-      {/* Sidebar */}
-      <aside className="w-64 bg-slate-900 text-white p-6 flex flex-col justify-between">
-        <div>
-          <h2 className="text-xl font-bold mb-8">Admin Portal</h2>
-          <nav className="space-y-4">
-            <Link
-              href="/admin-dashboard"
-              className="flex items-center gap-2 hover:text-blue-400"
-            >
-              <LayoutDashboard size={20} /> Dashboard
-            </Link>
-
-            <Link
-              href="/admin-inventory"
-              className="flex items-center gap-2 hover:text-blue-400"
-            >
-              <Box size={20} /> Master Stock
-            </Link>
-
-            <Link
-              href="/admin-pos"
-              className="flex items-center gap-2 hover:text-blue-400"
-            >
-              <FileText size={20} /> Review POs
-            </Link>
-
-            <Link
-              href="/admin-stores"
-              className="flex items-center gap-2 hover:text-blue-400"
-            >
-              <Users size={20} /> Stores
-            </Link>
-
-            {/* ✅ FIXED: Styled the Users link to match the others */}
-            <Link
-              href="/admin-users"
-              className="flex items-center gap-2 hover:text-blue-400"
-            >
-              <UserCog size={20} /> User Management
-            </Link>
-          </nav>
+    <div className="flex h-screen bg-gray-100 overflow-hidden font-sans">
+      {/* --- SIDEBAR --- */}
+      <aside className="w-72 bg-slate-900 text-white flex flex-col border-r border-slate-800 shadow-2xl relative z-20 shrink-0">
+        {/* Logo / Header Area */}
+        <div className="p-8 pb-10 bg-slate-950">
+          <div className="flex items-center gap-3 mb-2 text-blue-500">
+            <ShieldCheck size={32} strokeWidth={2.5} />
+          </div>
+          <h2 className="text-3xl font-black uppercase tracking-tighter leading-none">
+            Admin
+            <br />
+            Portal
+          </h2>
+          <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mt-2">
+            System Control
+          </p>
         </div>
 
+        {/* Navigation Links */}
+        <nav className="flex-1 px-4 space-y-2 overflow-y-auto mt-6 custom-scrollbar">
+          <SidebarLink
+            href="/admin-dashboard"
+            icon={LayoutDashboard}
+            label="Dashboard"
+            isActive={pathname === "/admin-dashboard"}
+          />
+
+          {/* <SidebarLink
+            href="/admin-products"
+            icon={Box}
+            label="Master Stock"
+            isActive={pathname === "/admin-products"}
+          /> */}
+
+          <SidebarLink
+            href="/admin-pos"
+            icon={FileText}
+            label="Review POs"
+            isActive={pathname === "/admin-pos"}
+          />
+
+          <div className="pt-6 pb-2">
+            <div className="border-t border-slate-800 mb-4 mx-2"></div>
+            <p className="px-4 text-xs font-black text-slate-500 uppercase tracking-widest mb-2">
+              Management
+            </p>
+          </div>
+
+          <SidebarLink
+            href="/admin-stores"
+            icon={Users}
+            label="Stores"
+            isActive={pathname === "/admin-stores"}
+          />
+
+          <SidebarLink
+            href="/admin-users"
+            icon={UserCog}
+            label="Users"
+            isActive={pathname === "/admin-users"}
+          />
+        </nav>
+
         {/* Logout Section */}
-        <form action={signOut}>
-          <button className="flex items-center gap-2 text-slate-400 hover:text-white w-full text-left transition hover:bg-slate-800 p-2 rounded">
-            <LogOut size={20} /> Sign Out
-          </button>
-        </form>
+        <div className="p-4 mt-auto bg-slate-950 border-t border-slate-800">
+          <form action={signOut}>
+            <button className="flex items-center gap-3 text-red-400 hover:bg-red-600 hover:text-white w-full text-left transition-all duration-200 p-4 rounded-xl font-bold uppercase tracking-wide group">
+              <LogOut
+                size={20}
+                strokeWidth={3}
+                className="group-hover:stroke-white"
+              />
+              Sign Out
+            </button>
+          </form>
+        </div>
       </aside>
 
-      {/* Main Content */}
-      <main className="flex-1 overflow-auto">{children}</main>
+      {/* --- MAIN CONTENT AREA --- */}
+      <main className="flex-1 overflow-auto bg-gray-50 relative w-full">
+        {children}
+      </main>
     </div>
+  );
+}
+
+// --- Helper Component for Links ---
+function SidebarLink({
+  href,
+  icon: Icon,
+  label,
+  isActive,
+}: {
+  href: string;
+  icon: any;
+  label: string;
+  isActive: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      className={`flex items-center gap-4 px-5 py-4 rounded-xl transition-all duration-200 group active:scale-[0.98]
+        ${
+          isActive
+            ? "bg-blue-600 text-white shadow-lg shadow-blue-900/50" // Active Style
+            : "text-slate-400 hover:bg-slate-800 hover:text-white" // Inactive Style
+        }
+      `}
+    >
+      <Icon
+        size={22}
+        strokeWidth={2.5}
+        className={`transition-colors ${
+          isActive ? "text-white" : "text-slate-500 group-hover:text-white"
+        }`}
+      />
+      <span className="font-bold uppercase tracking-wide text-sm">{label}</span>
+    </Link>
   );
 }

@@ -1,0 +1,34 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dir \"app/\\(store\\)\")",
+      "Bash(dir components)",
+      "Bash(dir \"components\\\\ui\")",
+      "Bash(dir \"components/ui\")",
+      "Bash(dir /s)",
+      "Bash(powershell \"Get-ChildItem -Path . -Recurse -Directory | Select-Object FullName\")",
+      "Bash(dir \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\app\" /s)",
+      "Bash(powershell \"Get-ChildItem -Path ''C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\app'' -Recurse\")",
+      "Bash(mkdir -p specs)",
+      "Bash(SPECIFY_FEATURE=\"1-hardware-management-system\" powershell \".specify/scripts/powershell/setup-plan.ps1 -Json\")",
+      "Bash($env:SPECIFY_FEATURE = \"2-enhanced-inventory-management\")",
+      "Bash(powershell \".specify/scripts/powershell/check-prerequisites.ps1 -Json\")",
+      "Bash(SPECIFY_FEATURE=\"1-hardware-management-system\" powershell \".specify/scripts/powershell/check-prerequisites.ps1 -Json\")",
+      "Bash(SPECIFY_FEATURE=\"1-hardware-management-system\" powershell \".specify/scripts/powershell/check-prerequisites.ps1 -Json -RequireTasks -IncludeTasks\")",
+      "Bash(dir \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\specs\\\\1-hardware-management-system\\\\checklists\")",
+      "Bash(dir *.env*)",
+      "Bash(dir \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\" /s)",
+      "Bash(findstr env)",
+      "Bash(powershell \"Get-ChildItem -Path ''C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1'' -Filter ''.env*''\")",
+      "Bash(\"app/\\(store\\)/pos/create/page.tsx\")",
+      "Bash(\"app/\\(admin\\)/admin-pos/page.tsx\")",
+      "Bash(powershell \".specify/scripts/powershell/check-prerequisites.ps1 -Json -RequireTasks -IncludeTasks\")",
+      "Bash(dir \"specs\" /s)",
+      "Bash(dir \"specs/2-enhanced-inventory-management\")",
+      "Bash(dir \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\app\\\\\\(store\\)\\\\store-inventory\" /s)",
+      "Bash(dir \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\app\\\\\\(admin\\)\" /s)",
+      "Bash(dir \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\app\\\\\\(admin\\)\\\\admin-dashboard\" /s)",
+      "Bash(npm install class-variance-authority clsx tailwind-merge tailwindcss-animate)"
+    ]
+  }
+}

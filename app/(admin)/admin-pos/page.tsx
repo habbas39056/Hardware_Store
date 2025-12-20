@@ -1,129 +1,317 @@
 import { createClient } from "@/lib/supabase/server";
-import { updatePOStatus } from "@/app/actions/po-actions";
-import { CheckCircle, XCircle, Clock, FileText } from "lucide-react";
+import { redirect } from "next/navigation";
+import { PurchaseOrder, PurchaseOrderItem } from "@/types/supabase";
+import Link from "next/link";
+import {
+  Eye,
+  Edit,
+  AlertCircle,
+  CheckCircle2,
+  Clock,
+  FileText,
+  User,
+  Store,
+  Calendar,
+  ArrowRight,
+} from "lucide-react";
+import ProductImage from "@/components/ProductImage";
+
+// Define interfaces to match the query result
+interface PurchaseOrderItemWithImages extends PurchaseOrderItem {
+  image_url?: string | null;
+}
+
+interface PurchaseOrderWithItems extends PurchaseOrder {
+  purchase_order_items: PurchaseOrderItemWithImages[];
+  profiles: {
+    full_name: string | null;
+  } | null;
+}
 
 export default async function AdminPOPage() {
   const supabase = await createClient();
 
-  // 1. Fetch Purchase Orders with Store Name and Items
-  const { data: orders, error } = await supabase
+  // 1. Auth Check
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .single();
+
+  if (!profile || profile.role !== "admin") {
+    redirect("/");
+  }
+
+  // 2. Fetch POs
+  const { data: purchaseOrders, error } = await supabase
     .from("purchase_orders")
     .select(
       `
-      id, 
-      status, 
+      id,
       created_at,
-      stores (name, location),
-      po_items (product_name, quantity)
+      status,
+      admin_note,
+      store_id,
+      created_by,
+      profiles ( full_name ),
+      purchase_order_items (
+        id,
+        product_id,
+        product_name,
+        requested_qty,
+        approved_qty
+      )
     `
     )
+    .in("status", ["pending", "admin_reviewed"])
     .order("created_at", { ascending: false });
 
   if (error) {
-    console.error("Error fetching POs:", error);
     return (
-      <div className="p-8 text-red-500">
-        Error loading requests. Check console.
+      <div className="p-8 text-center">
+        <div className="inline-block p-4 rounded-full bg-red-100 text-red-600 mb-4">
+          <AlertCircle size={48} />
+        </div>
+        <h1 className="text-2xl font-black text-slate-900">System Error</h1>
+        <p className="text-slate-500 mt-2">{error.message}</p>
       </div>
     );
   }
 
-  return (
-    <div className="p-8 max-w-6xl mx-auto">
-      <h1 className="text-3xl font-bold mb-8 flex items-center gap-2">
-        <FileText className="w-8 h-8" /> Stock Requests
-      </h1>
+  // 3. Fetch Images manually
+  const purchaseOrdersWithImages = purchaseOrders
+    ? await Promise.all(
+        purchaseOrders.map(async (po: any) => {
+          const itemsWithImages = await Promise.all(
+            po.purchase_order_items.map(async (item: any) => {
+              const { data: product } = await supabase
+                .from("products")
+                .select("image_url")
+                .eq("id", item.product_id)
+                .single();
 
-      <div className="grid gap-6">
-        {orders?.map((po) => {
-          // FIX: Supabase sometimes returns joined data as an array.
-          // We check if it's an array and grab the first item, or use it directly.
-          const storeData = Array.isArray(po.stores) ? po.stores[0] : po.stores;
-
-          return (
-            <div
-              key={po.id}
-              className={`bg-white p-6 rounded-lg shadow border-l-4 ${
-                po.status === "pending"
-                  ? "border-yellow-400"
-                  : po.status === "approved"
-                  ? "border-green-500"
-                  : "border-red-500"
-              }`}
-            >
-              {/* Header: Store Name & Status */}
-              <div className="flex justify-between items-start mb-4">
-                <div>
-                  <h2 className="text-xl font-bold text-gray-800">
-                    {/* Safe access to store name */}
-                    {storeData?.name || "Unknown Store"}
-                  </h2>
-                  <p className="text-sm text-gray-500">
-                    {/* Safe access to location */}
-                    {storeData?.location || "No Location"}
-                  </p>
-                  <p className="text-xs text-gray-400 mt-1">
-                    {new Date(po.created_at).toLocaleDateString()}
-                  </p>
-                </div>
-
-                <div
-                  className={`px-3 py-1 rounded-full text-sm font-bold capitalize flex items-center gap-2 ${
-                    po.status === "pending"
-                      ? "bg-yellow-100 text-yellow-700"
-                      : po.status === "approved"
-                      ? "bg-green-100 text-green-700"
-                      : "bg-red-100 text-red-700"
-                  }`}
-                >
-                  {po.status === "pending" && <Clock size={16} />}
-                  {po.status === "approved" && <CheckCircle size={16} />}
-                  {po.status === "rejected" && <XCircle size={16} />}
-                  {po.status}
-                </div>
-              </div>
-
-              {/* Items List */}
-              <div className="bg-gray-50 p-4 rounded mb-4">
-                <h3 className="text-xs font-bold text-gray-500 uppercase mb-2">
-                  Requested Items
-                </h3>
-                <ul className="list-disc list-inside space-y-1">
-                  {po.po_items?.map((item: any, idx: number) => (
-                    <li key={idx} className="text-gray-700">
-                      <span className="font-bold">{item.quantity}x</span>{" "}
-                      {item.product_name}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              {/* Admin Buttons (Only show for Pending items) */}
-              {po.status === "pending" && (
-                <div className="flex gap-4 mt-4 border-t pt-4">
-                  <form action={updatePOStatus}>
-                    <input type="hidden" name="poId" value={po.id} />
-                    <input type="hidden" name="status" value="approved" />
-                    <button className="flex items-center gap-2 bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 font-medium transition">
-                      <CheckCircle size={18} /> Approve
-                    </button>
-                  </form>
-
-                  <form action={updatePOStatus}>
-                    <input type="hidden" name="poId" value={po.id} />
-                    <input type="hidden" name="status" value="rejected" />
-                    <button className="flex items-center gap-2 bg-red-100 text-red-600 px-4 py-2 rounded hover:bg-red-200 font-medium transition">
-                      <XCircle size={18} /> Reject
-                    </button>
-                  </form>
-                </div>
-              )}
-            </div>
+              return {
+                ...item,
+                image_url: product?.image_url || null,
+              };
+            })
           );
-        })}
+          return { ...po, purchase_order_items: itemsWithImages };
+        })
+      )
+    : [];
 
-        {orders?.length === 0 && (
-          <p className="text-center text-gray-500 py-10">No requests found.</p>
+  // Helper: Status Styles
+  const getStatusDisplay = (status: string) => {
+    switch (status) {
+      case "pending":
+        return {
+          text: "PENDING REVIEW",
+          bg: "bg-amber-100",
+          textCol: "text-amber-800",
+          border: "border-amber-200",
+          icon: <Clock size={16} strokeWidth={3} />,
+        };
+      case "admin_reviewed":
+        return {
+          text: "REVIEWED",
+          bg: "bg-blue-100",
+          textCol: "text-blue-800",
+          border: "border-blue-200",
+          icon: <CheckCircle2 size={16} strokeWidth={3} />,
+        };
+      default:
+        return {
+          text: status.toUpperCase(),
+          bg: "bg-gray-100",
+          textCol: "text-gray-800",
+          border: "border-gray-200",
+          icon: <AlertCircle size={16} strokeWidth={3} />,
+        };
+    }
+  };
+
+  const pendingCount = purchaseOrdersWithImages.filter(
+    (po) => po.status === "pending"
+  ).length;
+  const reviewedCount = purchaseOrdersWithImages.filter(
+    (po) => po.status === "admin_reviewed"
+  ).length;
+
+  return (
+    <div className="p-8 max-w-[1600px] mx-auto min-h-screen bg-gray-50">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-10 border-b-2 border-gray-200 pb-8 gap-4">
+        <div>
+          <h1 className="text-5xl font-black text-slate-900 uppercase tracking-tighter leading-none">
+            PO Review
+          </h1>
+          <p className="text-slate-500 font-bold text-lg mt-2">
+            Manage Incoming Stock Requests
+          </p>
+        </div>
+
+        {/* Summary Stats */}
+        <div className="flex gap-4">
+          <div className="bg-white p-4 rounded-2xl border-2 border-amber-100 shadow-sm flex items-center gap-4 pr-8">
+            <div className="p-3 bg-amber-100 text-amber-700 rounded-xl">
+              <Clock size={24} strokeWidth={3} />
+            </div>
+            <div>
+              <div className="text-2xl font-black text-slate-900">
+                {pendingCount}
+              </div>
+              <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                Pending
+              </div>
+            </div>
+          </div>
+          <div className="bg-white p-4 rounded-2xl border-2 border-blue-100 shadow-sm flex items-center gap-4 pr-8">
+            <div className="p-3 bg-blue-100 text-blue-700 rounded-xl">
+              <CheckCircle2 size={24} strokeWidth={3} />
+            </div>
+            <div>
+              <div className="text-2xl font-black text-slate-900">
+                {reviewedCount}
+              </div>
+              <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                Reviewed
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Orders Grid */}
+      <div className="bg-white rounded-3xl shadow-sm border-2 border-slate-100 overflow-hidden">
+        {purchaseOrdersWithImages && purchaseOrdersWithImages.length > 0 ? (
+          <div className="overflow-x-auto">
+            <table className="min-w-full">
+              <thead className="bg-slate-50 border-b-2 border-slate-100">
+                <tr>
+                  <th className="px-8 py-5 text-left text-xs font-black text-slate-400 uppercase tracking-widest">
+                    Order Details
+                  </th>
+                  <th className="px-8 py-5 text-left text-xs font-black text-slate-400 uppercase tracking-widest">
+                    Requested By
+                  </th>
+                  <th className="px-8 py-5 text-left text-xs font-black text-slate-400 uppercase tracking-widest">
+                    Status
+                  </th>
+                  <th className="px-8 py-5 text-left text-xs font-black text-slate-400 uppercase tracking-widest">
+                    Preview Items
+                  </th>
+                  <th className="px-8 py-5 text-right text-xs font-black text-slate-400 uppercase tracking-widest">
+                    Action
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {purchaseOrdersWithImages.map((po: PurchaseOrderWithItems) => {
+                  const statusDisplay = getStatusDisplay(po.status);
+                  return (
+                    <tr
+                      key={po.id}
+                      className="group hover:bg-blue-50/50 transition-colors"
+                    >
+                      {/* Order Details */}
+                      <td className="px-8 py-6">
+                        <div className="flex items-center gap-4">
+                          <div className="h-12 w-12 bg-slate-100 rounded-xl flex items-center justify-center text-slate-400 border border-slate-200">
+                            <FileText size={24} />
+                          </div>
+                          <div>
+                            <div className="font-black text-slate-900 uppercase">
+                              #{po.id.substring(0, 8)}
+                            </div>
+                            <div className="flex items-center gap-2 text-xs font-bold text-slate-400 mt-1">
+                              <Calendar size={12} />
+                              {new Date(po.created_at).toLocaleDateString()}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Requested By */}
+                      <td className="px-8 py-6">
+                        <div className="font-bold text-slate-700">
+                          {po.profiles?.full_name || "Unknown User"}
+                        </div>
+                        <div className="flex items-center gap-1 text-xs font-bold text-slate-400 mt-1 uppercase">
+                          <Store size={12} />
+                          Store ID: {po.store_id.substring(0, 4)}...
+                        </div>
+                      </td>
+
+                      {/* Status */}
+                      <td className="px-8 py-6">
+                        <span
+                          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border-2 text-xs font-black ${statusDisplay.bg} ${statusDisplay.textCol} ${statusDisplay.border}`}
+                        >
+                          {statusDisplay.icon}
+                          {statusDisplay.text}
+                        </span>
+                      </td>
+
+                      {/* Item Preview */}
+                      <td className="px-8 py-6">
+                        <div className="flex -space-x-3">
+                          {po.purchase_order_items.slice(0, 4).map((item) => (
+                            <div
+                              key={item.id}
+                              className="relative h-10 w-10 rounded-full border-2 border-white shadow-sm overflow-hidden bg-gray-100 hover:scale-110 hover:z-10 transition-transform"
+                            >
+                              <ProductImage
+                                src={item.image_url || null}
+                                alt="Item"
+                              />
+                            </div>
+                          ))}
+                          {po.purchase_order_items.length > 4 && (
+                            <div className="h-10 w-10 rounded-full border-2 border-white bg-slate-900 text-white flex items-center justify-center text-xs font-bold z-10">
+                              +{po.purchase_order_items.length - 4}
+                            </div>
+                          )}
+                        </div>
+                        <div className="text-xs font-bold text-slate-400 mt-2 pl-1">
+                          {po.purchase_order_items.length} Total Items
+                        </div>
+                      </td>
+
+                      {/* Action */}
+                      <td className="px-8 py-6 text-right">
+                        <Link
+                          href={`/admin-pos/${po.id}`}
+                          className="inline-flex items-center gap-2 bg-white border-2 border-slate-200 hover:border-slate-900 text-slate-900 font-black uppercase text-xs tracking-wide px-5 py-3 rounded-xl transition-all shadow-sm hover:shadow-md active:scale-95"
+                        >
+                          Review Order
+                          <ArrowRight size={16} />
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="p-20 text-center flex flex-col items-center justify-center">
+            <div className="bg-slate-50 p-6 rounded-full mb-6">
+              <CheckCircle2 className="text-slate-300" size={64} />
+            </div>
+            <h3 className="text-2xl font-black text-slate-900 uppercase">
+              All Caught Up!
+            </h3>
+            <p className="text-slate-500 font-medium mt-2 max-w-md">
+              There are no pending purchase orders waiting for your review at
+              this moment.
+            </p>
+          </div>
         )}
       </div>
     </div>
