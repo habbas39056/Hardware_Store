@@ -28,7 +28,11 @@
       "Bash(dir \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\app\\\\\\(store\\)\\\\store-inventory\" /s)",
       "Bash(dir \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\app\\\\\\(admin\\)\" /s)",
       "Bash(dir \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\app\\\\\\(admin\\)\\\\admin-dashboard\" /s)",
-      "Bash(npm install class-variance-authority clsx tailwind-merge tailwindcss-animate)"
+      "Bash(npm install class-variance-authority clsx tailwind-merge tailwindcss-animate)",
+      "Bash(ls -la \"app/\\(store\\)/pos/create/\")",
+      "Bash(ls -la \"app/\\(store\\)/store-sales/\")",
+      "Bash(ls -la \"app/\\(store\\)/\")",
+      "Bash(dir \"app/\\(store\\)/store-sales/edit/[id]/\")"
     ]
   }
 }

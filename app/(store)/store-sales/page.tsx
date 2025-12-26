@@ -12,14 +12,15 @@ export default async function StoreSalesPage() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  // 2. Get User's Store ID
+  // 2. Get User's Profile and Role
   const { data: profile } = await supabase
     .from("profiles")
-    .select("store_id")
+    .select("store_id, role")
     .eq("id", user.id)
     .single();
 
-  if (!profile?.store_id) {
+  // Admins can access any store, regular users need to be assigned to a store
+  if (!profile?.store_id && profile?.role !== 'admin') {
     return (
       <div className="p-12 text-center min-h-screen bg-gray-50 flex flex-col justify-center items-center">
         <h2 className="text-3xl font-black text-red-600 uppercase mb-2">
@@ -32,12 +33,46 @@ export default async function StoreSalesPage() {
     );
   }
 
-  // 3. Fetch Products
-  const { data: products } = await supabase
+  // 3. Fetch Stores for admin (if admin, they can select which store to create sales for)
+  let stores: any[] = [];
+  if (profile?.role === 'admin') {
+    const { data: storesData, error: storesError } = await supabase
+      .from("stores")
+      .select("id, name")
+      .order("name");
+
+    if (storesError) {
+      console.error("Error fetching stores:", storesError);
+    } else {
+      stores = storesData || [];
+    }
+  }
+
+  // 4. Fetch Products - Both store users and admins assigned to a store see only their store's products
+  let productsQuery = supabase
     .from("products")
     .select("id, name, selling_price, current_stock, store_id")
-    .eq("store_id", profile.store_id)
     .order("name");
+
+  // Both store users and admins assigned to a store can only see their store's products
+  if (profile?.store_id) {
+    productsQuery = productsQuery.eq("store_id", profile.store_id);
+  }
+
+  const { data: products, error: productsError } = await productsQuery;
+
+  if (productsError) {
+    return (
+      <div className="p-12 text-center min-h-screen bg-gray-50 flex flex-col justify-center items-center">
+        <h2 className="text-3xl font-black text-red-600 uppercase mb-2">
+          Error Loading Products
+        </h2>
+        <p className="text-xl font-bold text-gray-500">
+          {productsError.message}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="h-screen flex flex-col bg-gray-50 overflow-hidden">
@@ -58,7 +93,7 @@ export default async function StoreSalesPage() {
 
       {/* Main Terminal Area */}
       <div className="flex-1 overflow-hidden p-6 relative">
-        <SalesTerminal products={products || []} storeId={profile.store_id} />
+        <SalesTerminal products={products || []} storeId={profile.store_id} stores={stores} />
       </div>
     </div>
   );

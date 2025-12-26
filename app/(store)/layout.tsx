@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import {
   LayoutDashboard,
   ShoppingCart,
@@ -10,8 +11,10 @@ import {
   LogOut,
   ClipboardList,
   Store,
+  ArrowLeft,
 } from "lucide-react";
 import { signOut } from "@/app/actions/auth-actions";
+import { createClient } from "@/lib/supabase/client";
 
 export default function StoreLayout({
   children,
@@ -19,6 +22,48 @@ export default function StoreLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const checkUserRole = async () => {
+      setLoading(true);
+      try {
+        const supabase = createClient();
+        const { data: { user } } = await supabase.auth.getUser();
+
+        if (!user) return;
+
+        const { data: profile, error } = await supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", user.id)
+          .single();
+
+        if (error) {
+          console.error("Error fetching profile:", error);
+        } else if (profile?.role === 'admin') {
+          setIsAdmin(true);
+        }
+      } catch (error) {
+        console.error("Error checking user role:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    checkUserRole();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="flex h-screen bg-gray-50 overflow-hidden font-sans">
+        <div className="flex-1 flex items-center justify-center">
+          <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-screen bg-gray-50 overflow-hidden font-sans">
@@ -63,7 +108,7 @@ export default function StoreLayout({
           {/* Section Divider */}
           <div className="pt-6 pb-2">
             <div className="border-t border-slate-800 mb-4 mx-2"></div>
-            <p className="px-4 text-xs font-black text-slate-500 uppercase tracking-widest mb-2">
+            <p className="px-4 text-xs font-bold text-slate-500 uppercase tracking-widest mb-2">
               Orders
             </p>
           </div>
@@ -80,7 +125,26 @@ export default function StoreLayout({
             label="Request Stock"
             isActive={pathname === "/pos/create"}
           />
+          <SidebarLink
+            href="/sales"
+            icon={ShoppingCart}
+            label="Sale History"
+            isActive={pathname === "/sales"}
+          />
         </nav>
+
+        {/* Admin Back Button - Only show if user is admin */}
+        {isAdmin && (
+          <div className="p-4 border-t border-slate-800">
+            <Link
+              href="/admin-dashboard"
+              className="flex items-center gap-4 px-5 py-4 rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white transition-all duration-200 group"
+            >
+              <ArrowLeft size={22} strokeWidth={2.5} className="transition-colors text-slate-500 group-hover:text-white" />
+              <span className="font-bold uppercase tracking-wide text-sm">Back to Admin</span>
+            </Link>
+          </div>
+        )}
 
         {/* Logout Section */}
         <div className="p-4 mt-auto bg-slate-950 border-t border-slate-800">
