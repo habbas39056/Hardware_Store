@@ -6,6 +6,52 @@ type SearchParams = {
   query?: string | string[];
 };
 
+// Define the raw type from Supabase
+interface RawSale {
+  id: string;
+  receipt_number: string;
+  total_amount: number;
+  discount: number;
+  final_amount: number;
+  payment_type: string;
+  created_at: string;
+  is_admin_sale: boolean;
+  is_credit_sale: boolean;
+  credit_customer_name: string;
+  credit_paid: boolean;
+  credit_amount_paid: number;
+  customer: Array<{ name: string }> | null;
+  store: Array<{ name: string }> | null;
+  items: Array<{
+    quantity: number;
+    unit_price: number;
+    product: Array<{ name: string }> | null;
+  }> | null;
+}
+
+// Define the expected type
+interface Sale {
+  id: string;
+  receipt_number: string;
+  total_amount: number;
+  discount: number;
+  final_amount: number;
+  payment_type: string;
+  created_at: string;
+  is_admin_sale: boolean;
+  is_credit_sale: boolean;
+  credit_customer_name: string;
+  credit_paid: boolean;
+  credit_amount_paid: number;
+  customer: { name: string } | null;
+  store: { name: string } | null;
+  items: Array<{
+    quantity: number;
+    unit_price: number;
+    product: { name: string };
+  }> | null;
+}
+
 export default async function AdminSalesPage({
   searchParams,
 }: {
@@ -64,12 +110,12 @@ export default async function AdminSalesPage({
       credit_customer_name,
       credit_paid,
       credit_amount_paid,
-      customer:customers ( name ),
-      store:stores ( name ),
+      customer:customers!inner ( name ),
+      store:stores!inner ( name ),
       items:sale_items (
         quantity,
         unit_price,
-        product:products ( name )
+        product:products!inner ( name )
       )
     `
     )
@@ -83,7 +129,19 @@ export default async function AdminSalesPage({
     );
   }
 
-  const { data: sales, error } = await salesQuery;
+  const { data: rawSales, error } = await salesQuery;
+
+  /* ================= TRANSFORM DATA ================= */
+
+  const sales: Sale[] = (rawSales || []).map(sale => ({
+    ...sale,
+    customer: sale.customer && sale.customer.length > 0 ? sale.customer[0] : null,
+    store: sale.store && sale.store.length > 0 ? sale.store[0] : null,
+    items: sale.items ? sale.items.map(item => ({
+      ...item,
+      product: item.product && item.product.length > 0 ? item.product[0] : { name: "Unknown Product" }
+    })) : null
+  }));
 
   /* ================= ERROR UI ================= */
 
@@ -102,5 +160,5 @@ export default async function AdminSalesPage({
 
   /* ================= RENDER CLIENT ================= */
 
-  return <AdminSalesClient sales={sales ?? []} searchQuery={searchQuery} />;
+  return <AdminSalesClient sales={sales} searchQuery={searchQuery} />;
 }

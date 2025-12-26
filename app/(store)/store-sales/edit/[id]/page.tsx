@@ -3,6 +3,38 @@ import { redirect } from "next/navigation";
 import { updateCreditSale } from "@/app/actions/sales-actions";
 import { ReceiptText, User, CreditCard, Save, ArrowLeft } from "lucide-react";
 
+// Define the raw type from Supabase
+interface RawSale {
+  id: string;
+  receipt_number: string;
+  total_amount: number;
+  discount: number;
+  final_amount: number;
+  created_at: string;
+  is_credit_sale: boolean;
+  credit_customer_name: string;
+  credit_paid: boolean;
+  credit_amount_paid: number;
+  store_id: string;
+  store: Array<{ name: string }> | null;
+}
+
+// Define the expected type
+interface Sale {
+  id: string;
+  receipt_number: string;
+  total_amount: number;
+  discount: number;
+  final_amount: number;
+  created_at: string;
+  is_credit_sale: boolean;
+  credit_customer_name: string;
+  credit_paid: boolean;
+  credit_amount_paid: number;
+  store_id: string;
+  store: { name: string } | null;
+}
+
 export default async function EditCreditSalePage({
   params
 }: {
@@ -38,7 +70,7 @@ export default async function EditCreditSalePage({
       redirect("/sales"); // Redirect if no ID provided
     }
 
-    const { data: sale, error: saleError } = await supabase
+    const { data: rawSale, error: saleError } = await supabase
       .from("sales")
       .select(`
         id,
@@ -51,14 +83,21 @@ export default async function EditCreditSalePage({
         credit_customer_name,
         credit_paid,
         credit_amount_paid,
-        store:stores (name)
+        store_id,
+        store:stores!inner (name)
       `)
       .eq("id", params.id)
       .single();
 
-    if (saleError || !sale) {
+    if (saleError || !rawSale) {
       redirect("/sales"); // Redirect if sale not found
     }
+
+    // Transform the data to match expected interface
+    const sale: Sale = {
+      ...rawSale,
+      store: rawSale.store && rawSale.store.length > 0 ? rawSale.store[0] : null
+    };
 
     // Check authorization - admins can edit sales from any store they have access to,
     // regular users can only edit sales from their assigned store

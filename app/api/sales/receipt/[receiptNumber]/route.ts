@@ -8,10 +8,10 @@ const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { receiptNumber: string } }
+  { params }: { params: Promise<{ receiptNumber: string }> }
 ) {
   try {
-    const { receiptNumber } = params;
+    const { receiptNumber } = await params;
 
     // Get user session
     const token = request.headers.get('Authorization')?.replace('Bearer ', '');
@@ -41,8 +41,9 @@ export async function GET(
         credit_customer_name,
         credit_paid,
         credit_amount_paid,
-        customer:customers(name, email),
-        items:sale_items(quantity, unit_price, product:products(name))
+        store_id,
+        customer:customers!inner(name, email),
+        items:sale_items(quantity, unit_price, product:products!inner(name))
       `)
       .eq('receipt_number', receiptNumber)
       .single();

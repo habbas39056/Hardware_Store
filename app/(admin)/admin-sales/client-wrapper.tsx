@@ -312,7 +312,7 @@ export default function AdminSalesClient({
             sale={editingSale}
             isOpen={true}
             onClose={handleModalClose}
-            onUpdated={handleSaleUpdated}
+            onUpdated={() => handleSaleUpdated(editingSale!)}
           />
         )}
       </div>

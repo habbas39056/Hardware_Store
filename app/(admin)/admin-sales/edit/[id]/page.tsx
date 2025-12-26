@@ -42,7 +42,8 @@ export default async function EditCreditSalePage({
       credit_customer_name,
       credit_paid,
       credit_amount_paid,
-      store:stores (name)
+      store_id,
+      stores!inner (name)
     `)
     .eq("id", params.id)
     .single();
@@ -119,7 +120,7 @@ export default async function EditCreditSalePage({
                 </div>
                 <div>
                   <span className="text-gray-500 text-sm font-bold uppercase">Store</span>
-                  <p className="font-black text-black">{sale.store?.name || 'N/A'}</p>
+                  <p className="font-black text-black">{sale.stores?.[0]?.name || 'N/A'}</p>
                 </div>
                 <div>
                   <span className="text-gray-500 text-sm font-bold uppercase">Date</span>

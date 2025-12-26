@@ -8,10 +8,10 @@ const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { receiptNumber: string } }
+  { params }: { params: Promise<{ receiptNumber: string }> }
 ) {
   try {
-    const { receiptNumber } = params;
+    const { receiptNumber } = await params;
 
     // Get user session
     const token = request.headers.get('Authorization')?.replace('Bearer ', '');
@@ -41,8 +41,9 @@ export async function GET(
         credit_customer_name,
         credit_paid,
         credit_amount_paid,
-        customer:customers(name, email),
-        items:sale_items(quantity, unit_price, product:products(name))
+        store_id,
+        customer:customers!inner(name, email),
+        items:sale_items(quantity, unit_price, product:products!inner(name))
       `)
       .eq('receipt_number', receiptNumber)
       .single();
@@ -112,15 +113,15 @@ export async function GET(
             <p><strong>Time:</strong> ${new Date(sale.created_at).toLocaleTimeString()}</p>
           </div>
 
-          ${sale.customer ? `<div class="customer">
-            <p><strong>Customer:</strong> ${sale.customer.name}</p>
+          ${sale.customer && sale.customer.length > 0 ? `<div class="customer">
+            <p><strong>Customer:</strong> ${sale.customer[0].name}</p>
           </div>` : ''}
 
           <div class="items">
             <h3>Items:</h3>
             ${sale.items.map((item: any) => `
               <div class="item-details">
-                <span>${item.product.name}</span>
+                <span>${item.product && item.product.length > 0 ? item.product[0].name : 'Unknown Product'}</span>
                 <span>${item.quantity} x $${item.unit_price.toFixed(2)}</span>
               </div>
             `).join('')}
