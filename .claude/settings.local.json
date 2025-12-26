@@ -28,7 +28,25 @@
       "Bash(dir \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\app\\\\\\(store\\)\\\\store-inventory\" /s)",
       "Bash(dir \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\app\\\\\\(admin\\)\" /s)",
       "Bash(dir \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\app\\\\\\(admin\\)\\\\admin-dashboard\" /s)",
-      "Bash(npm install class-variance-authority clsx tailwind-merge tailwindcss-animate)"
+      "Bash(npm install class-variance-authority clsx tailwind-merge tailwindcss-animate)",
+      "Bash(ls -la \"app/\\(store\\)/pos/create/\")",
+      "Bash(ls -la \"app/\\(store\\)/store-sales/\")",
+      "Bash(ls -la \"app/\\(store\\)/\")",
+      "Bash(dir \"app/\\(store\\)/store-sales/edit/[id]/\")",
+      "Bash(type \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\app\\\\\\(admin\\)\\\\admin-sales\\\\client-wrapper.tsx\")",
+      "Bash(findstr /n /C:\"onUpdated\")",
+      "Bash(powershell -Command \"Get-Content ''C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\app\\\\\\(admin\\)\\\\admin-sales\\\\client-wrapper.tsx'' | Select-String ''onUpdated''\")",
+      "Bash(npm run build)",
+      "Bash(powershell -Command \"\\(Get-Content ''C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\app\\\\\\(admin\\)\\\\admin-sales\\\\edit\\\\[id]\\\\page.tsx''\\)[44]\")",
+      "Bash(type \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\app^\\(admin^\\)\\\\admin-sales\\\\edit\\\\[id]\\\\page.tsx\")",
+      "Bash(findstr /n \"store:stores\")",
+      "Bash(copy \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\temp_page.tsx\" \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\app\\\\\\(admin\\)\\\\admin-sales\\\\edit\\\\[id]\\\\page.tsx\")",
+      "Bash(powershell -Command \"Copy-Item -Path ''C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\temp_page.tsx'' -Destination ''C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\app\\\\\\(admin\\)\\\\admin-sales\\\\edit\\\\[id]\\\\page.tsx''\")",
+      "Bash(powershell -Command \"Copy-Item -Path ''C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\temp_admin_sales.tsx'' -Destination ''C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\app\\\\\\(admin\\)\\\\admin-sales\\\\page.tsx''\")",
+      "Bash(powershell -Command \"Copy-Item -Path ''C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\temp_store_sales.tsx'' -Destination ''C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\app\\\\\\(store\\)\\\\sales\\\\page.tsx''\")",
+      "Bash(powershell -Command \"Copy-Item -Path ''C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\temp_store_edit_sales.tsx'' -Destination ''C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\app\\\\\\(store\\)\\\\store-sales\\\\edit\\\\[id]\\\\page.tsx''\")",
+      "Bash(del \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\temp_page.tsx\" \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\temp_admin_sales.tsx\" \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\temp_store_sales.tsx\" \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\temp_store_edit_sales.tsx\")",
+      "Bash(powershell -Command \"Remove-Item -Path ''C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\temp_*.tsx'' -ErrorAction SilentlyContinue\")"
     ]
   }
 }

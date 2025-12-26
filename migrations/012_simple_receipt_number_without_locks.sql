@@ -1,0 +1,59 @@
+-- Simple receipt number generation without complex locking
+-- Format: RCP-[STORE_PREFIX]-YYYYMMDD-NNNN
+
+CREATE OR REPLACE FUNCTION generate_receipt_number()
+RETURNS TRIGGER AS $$
+DECLARE
+  receipt_seq INTEGER;
+  receipt_number TEXT;
+  store_prefix TEXT;
+  current_date_str TEXT;
+  prefix_pattern TEXT;
+  seq_key TEXT;
+BEGIN
+  -- Get the store's name to create a prefix for the receipt number
+  SELECT LEFT(UPPER(REGEXP_REPLACE(s.name, '[^A-Z0-9]', '', 'g')), 3)
+  INTO store_prefix
+  FROM stores s
+  WHERE s.id = NEW.store_id;
+
+  -- If for some reason the store name is not found, use a default
+  IF store_prefix IS NULL OR store_prefix = '' THEN
+    store_prefix := 'DEF';
+  END IF;
+
+  -- Get current date string
+  current_date_str := TO_CHAR(NOW(), 'YYYYMMDD');
+
+  -- Build the prefix pattern we're looking for
+  prefix_pattern := 'RCP-' || store_prefix || '-' || current_date_str || '-';
+
+  -- Get today's sequence number for this specific store
+  -- Use a simpler approach: look for records with the exact prefix pattern and extract the numeric suffix
+  SELECT COALESCE(MAX(
+    CAST(
+      CASE
+        WHEN LENGTH(s.receipt_number) > LENGTH(prefix_pattern)
+        THEN SUBSTRING(s.receipt_number FROM LENGTH(prefix_pattern) + 1)
+        ELSE '0'
+      END AS INTEGER)
+  ), 0) + 1
+  INTO receipt_seq
+  FROM sales s
+  WHERE s.receipt_number LIKE prefix_pattern || '%'  -- Pattern: 'RCP-XXX-YYYYMMDD-%'
+  AND s.store_id = NEW.store_id; -- Ensure we only count receipts from the same store
+
+  -- Generate receipt number in format: RCP-[STORE_PREFIX]-YYYYMMDD-NNNN
+  receipt_number := prefix_pattern || LPAD(receipt_seq::TEXT, 4, '0');
+
+  NEW.receipt_number := receipt_number;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Update the trigger to use the simpler function
+DROP TRIGGER IF EXISTS receipt_number_trigger ON sales;
+CREATE TRIGGER receipt_number_trigger
+  BEFORE INSERT ON sales
+  FOR EACH ROW
+  EXECUTE FUNCTION generate_receipt_number();

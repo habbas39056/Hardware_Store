@@ -74,6 +74,14 @@ export interface Sale {
   amount_paid?: number;
   payment_type?: string;
   created_at: string;
+  discount?: number;
+  final_amount?: number;
+  is_credit_sale?: boolean;
+  credit_customer_name?: string;
+  credit_paid?: boolean;
+  credit_amount_paid?: number;
+  is_admin_sale?: boolean;
+  receipt_number?: string;
 }
 
 export interface SaleItem {

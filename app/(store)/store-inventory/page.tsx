@@ -63,9 +63,8 @@ export default function InventoryPage() {
           created_at
         `);
 
-      if (profile.role === "store_user") {
-        query = query.eq("store_id", profile.store_id);
-      }
+      // Both store users and admins assigned to a store can only see their store's products
+      query = query.eq("store_id", profile.store_id);
 
       const { data, error } = await query.order("created_at", {
         ascending: false,

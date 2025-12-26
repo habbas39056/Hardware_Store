@@ -10,6 +10,7 @@ import {
   UserCog,
   LogOut,
   ShieldCheck, // Admin Logo Icon
+  Store,
 } from "lucide-react";
 import { signOut } from "@/app/actions/auth-actions";
 
@@ -48,6 +49,13 @@ export default function AdminLayout({
             isActive={pathname === "/admin-dashboard"}
           />
 
+          <SidebarLink
+            href="/store-sales"
+            icon={FileText}
+            label="POS Terminal"
+            isActive={pathname === "/store-sales"}
+          />
+
           {/* <SidebarLink
             href="/admin-products"
             icon={Box}
@@ -62,6 +70,13 @@ export default function AdminLayout({
             isActive={pathname === "/admin-pos"}
           />
 
+          <SidebarLink
+            href="/admin-sales"
+            icon={FileText}
+            label="Sales"
+            isActive={pathname === "/admin-sales"}
+          />
+
           <div className="pt-6 pb-2">
             <div className="border-t border-slate-800 mb-4 mx-2"></div>
             <p className="px-4 text-xs font-black text-slate-500 uppercase tracking-widest mb-2">
@@ -70,9 +85,23 @@ export default function AdminLayout({
           </div>
 
           <SidebarLink
+            href="/admin-inventory"
+            icon={Box}
+            label="Store Inventory"
+            isActive={pathname === "/admin-inventory"}
+          />
+
+          <SidebarLink
+            href="/admin-store"
+            icon={Store}
+            label="My Store"
+            isActive={pathname === "/admin-store"}
+          />
+
+          <SidebarLink
             href="/admin-stores"
             icon={Users}
-            label="Stores"
+            label="All Stores"
             isActive={pathname === "/admin-stores"}
           />
 

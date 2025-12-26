@@ -165,23 +165,18 @@ export async function updatePOStatus(
       | "completed";
 
     // 3. Check if user has permission to update this PO
-    let hasPermission = false;
-    if (profile.role === "admin") {
-      hasPermission = true;
-    } else if (profile.role === "store_user") {
-      // Check if PO belongs to user's store
-      const { data: po, error: poError } = await supabase
-        .from("purchase_orders")
-        .select("store_id")
-        .eq("id", poId)
-        .single();
+    // Both store users and admins assigned to a store can only update POs from their store
+    const { data: po, error: poError } = await supabase
+      .from("purchase_orders")
+      .select("store_id")
+      .eq("id", poId)
+      .single();
 
-      if (poError || !po) {
-        return { success: false, error: "Purchase order not found" };
-      }
-
-      hasPermission = po.store_id === profile.store_id;
+    if (poError || !po) {
+      return { success: false, error: "Purchase order not found" };
     }
+
+    const hasPermission = po.store_id === profile.store_id;
 
     if (!hasPermission) {
       return {
@@ -451,11 +446,8 @@ export async function getPOsWithImageRefs(): Promise<
       )
       .order("created_at", { ascending: false });
 
-    if (profile.role === "store_user") {
-      // Store users can only see their own POs
-      query = query.eq("store_id", profile.store_id);
-    }
-    // Admins can see all POs (no additional filter needed)
+    // Both store users and admins assigned to a store can only see their own POs
+    query = query.eq("store_id", profile.store_id);
 
     const { data, error } = await query;
 
@@ -534,15 +526,20 @@ export async function updatePOReview(
       return { success: false, error: "Only admins can review POs" };
     }
 
-    // 3. Verify PO exists
+    // 3. Verify PO exists and belongs to admin's store
     const { data: po, error: poError } = await supabase
       .from("purchase_orders")
-      .select("id")
+      .select("store_id")
       .eq("id", poId)
       .single();
 
     if (poError || !po) {
       return { success: false, error: "Purchase order not found" };
+    }
+
+    // Verify PO belongs to admin's assigned store
+    if (po.store_id !== profile.store_id) {
+      return { success: false, error: "You can only review POs from your own store" };
     }
 
     // 4. Update Each Item's Quantity
