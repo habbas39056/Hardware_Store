@@ -1,8 +1,20 @@
-import { createClient } from '@/lib/supabase/server';
-import { redirect } from 'next/navigation';
-import { User, ReceiptText, CreditCard, Search } from 'lucide-react';
+import { createClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
+import {
+  User,
+  ReceiptText,
+  CreditCard,
+  Search,
+  Printer,
+  Edit,
+  Filter,
+  CheckCircle2,
+  XCircle,
+  Banknote,
+} from "lucide-react";
+import Link from "next/link";
 
-// Define the raw type from Supabase
+// ... (Your interface definitions remain the same) ...
 interface RawSale {
   id: string;
   receipt_number: string;
@@ -25,7 +37,6 @@ interface RawSale {
   }> | null;
 }
 
-// Define the expected type
 interface Sale {
   id: string;
   receipt_number: string;
@@ -50,6 +61,7 @@ interface Sale {
 
 type SearchParams = {
   query?: string | string[];
+  status?: string | string[];
 };
 
 export default async function SalesPage({
@@ -63,13 +75,13 @@ export default async function SalesPage({
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect('/login');
+  if (!user) redirect("/login");
 
-  // 2. Get User's Profile and Store ID
+  // 2. Get User's Profile
   const { data: profile } = await supabase
-    .from('profiles')
-    .select('store_id, role')
-    .eq('id', user.id)
+    .from("profiles")
+    .select("store_id, role")
+    .eq("id", user.id)
     .single();
 
   if (!profile?.store_id) {
@@ -85,22 +97,26 @@ export default async function SalesPage({
     );
   }
 
-  // 3. Get search query from URL params
+  // 3. Get URL Params
   const params = await searchParams;
 
-  let searchQuery = '';
+  // Handle Search Query
+  let searchQuery = "";
   const q = params.query;
+  if (Array.isArray(q)) searchQuery = q[0] ?? "";
+  else if (typeof q === "string") searchQuery = q;
 
-  if (Array.isArray(q)) {
-    searchQuery = q[0] ?? '';
-  } else if (typeof q === 'string') {
-    searchQuery = q;
-  }
+  // Handle Status Filter ('all', 'paid', 'unpaid')
+  let statusFilter = "all";
+  const s = params.status;
+  if (Array.isArray(s)) statusFilter = s[0] ?? "all";
+  else if (typeof s === "string") statusFilter = s;
 
-  // 4. Fetch sales data for the user's store
+  // 4. Fetch sales data
   let salesQuery = supabase
-    .from('sales')
-    .select(`
+    .from("sales")
+    .select(
+      `
       id,
       receipt_number,
       total_amount,
@@ -113,62 +129,76 @@ export default async function SalesPage({
       credit_customer_name,
       credit_paid,
       credit_amount_paid,
-      customer:customers!inner (name),
-      store:stores!inner (name),
+      customer:customers (name),
+      store:stores (name),
       items:sale_items (
         quantity,
         unit_price,
-        product:products!inner (name)
+        product:products (name)
       )
-    `)
-    .eq('store_id', profile.store_id)
-    .order('created_at', { ascending: false });
-
-  // Apply search filter if query exists
-  if (searchQuery) {
-    // Build a more flexible search query using proper Supabase syntax
-    salesQuery = salesQuery.or(
-      `receipt_number.ilike.%${searchQuery}%,credit_customer_name.ilike.%${searchQuery}%`
-    );
-  }
+    `
+    )
+    .eq("store_id", profile.store_id)
+    .order("created_at", { ascending: false });
 
   const { data: rawSales, error } = await salesQuery;
 
-  // Transform the data to match expected interface
-  const sales: Sale[] = (rawSales || []).map(sale => ({
-    ...sale,
-    customer: sale.customer && sale.customer.length > 0 ? sale.customer[0] : null,
-    store: sale.store && sale.store.length > 0 ? sale.store[0] : null,
-    items: sale.items ? sale.items.map(item => ({
-      ...item,
-      product: item.product && item.product.length > 0 ? item.product[0] : { name: "Unknown Product" }
-    })) : null
-  }));
+  const sales: Sale[] = ((rawSales as unknown as RawSale[]) || []).map(
+    (sale) => ({
+      ...sale,
+      customer:
+        sale.customer && sale.customer.length > 0 ? sale.customer[0] : null,
+      store: sale.store && sale.store.length > 0 ? sale.store[0] : null,
+      items: sale.items
+        ? sale.items.map((item) => ({
+            ...item,
+            product:
+              item.product && item.product.length > 0
+                ? item.product[0]
+                : { name: "Unknown Product" },
+          }))
+        : null,
+    })
+  );
 
   if (error) {
-    console.error('Error fetching sales:', error);
+    console.error("Error fetching sales:", error);
     return (
-      <div className="p-12 text-center min-h-screen bg-gray-50 flex flex-col justify-center items-center">
-        <h2 className="text-3xl font-black text-red-600 uppercase mb-2">
-          Error Loading Sales
-        </h2>
-        <p className="text-xl font-bold text-gray-500">
-          {error.message}
-        </p>
+      <div className="p-12 text-center">
+        <h2 className="text-xl font-bold text-red-600">Error Loading Sales</h2>
       </div>
     );
   }
 
-  // Filter sales based on search query
+  // ==========================================
+  // 5. FILTER LOGIC (UPDATED)
+  // ==========================================
   const filteredSales = sales.filter((sale) => {
-    if (!searchQuery) return true;
-    return (
-      sale.receipt_number.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (sale.credit_customer_name &&
-        sale.credit_customer_name
-          .toLowerCase()
-          .includes(searchQuery.toLowerCase()))
-    );
+    // A. Search Query Match
+    const matchesSearch = !searchQuery
+      ? true
+      : sale.receipt_number.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (sale.credit_customer_name &&
+          sale.credit_customer_name
+            .toLowerCase()
+            .includes(searchQuery.toLowerCase())) ||
+        (sale.customer?.name &&
+          sale.customer.name.toLowerCase().includes(searchQuery.toLowerCase()));
+
+    if (!matchesSearch) return false;
+
+    // B. Status Filter Logic
+    if (statusFilter === "paid") {
+      // Show if it is NOT a credit sale (Cash) OR if it is a Credit sale that is paid
+      return !sale.is_credit_sale || sale.credit_paid;
+    }
+
+    if (statusFilter === "unpaid") {
+      // Show ONLY if it is a credit sale AND it is NOT paid
+      return sale.is_credit_sale && !sale.credit_paid;
+    }
+
+    return true; // 'all'
   });
 
   return (
@@ -185,23 +215,63 @@ export default async function SalesPage({
             </h1>
           </div>
           <p className="text-slate-700 font-black text-lg ml-16 uppercase tracking-wide">
-            View all sales for your store
+            View all sales history
           </p>
         </div>
 
-        {/* Search Bar */}
-        <div className="mb-8">
-          <form className="max-w-md">
+        {/* Controls */}
+        <div className="mb-8 flex flex-col md:flex-row gap-4 items-start md:items-center justify-between">
+          <form className="max-w-md w-full">
             <div className="relative">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
+              <Search
+                className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+                size={20}
+              />
               <input
                 name="query"
                 defaultValue={searchQuery}
-                placeholder="Search by receipt # or customer name..."
+                placeholder="Search receipt # or customer..."
                 className="w-full pl-12 pr-4 py-4 border-2 border-gray-200 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-black bg-white"
               />
+              <input type="hidden" name="status" value={statusFilter} />
             </div>
           </form>
+
+          {/* Filter Buttons */}
+          <div className="flex gap-2 bg-white p-1 rounded-xl border-2 border-gray-200">
+            <Link
+              href={`?status=all${searchQuery ? `&query=${searchQuery}` : ""}`}
+              className={`px-4 py-2 rounded-lg font-black text-sm uppercase transition-all flex items-center gap-2 ${
+                statusFilter === "all"
+                  ? "bg-black text-white"
+                  : "text-gray-500 hover:bg-gray-100"
+              }`}
+            >
+              <Filter size={16} /> All
+            </Link>
+            <Link
+              href={`?status=paid${searchQuery ? `&query=${searchQuery}` : ""}`}
+              className={`px-4 py-2 rounded-lg font-black text-sm uppercase transition-all flex items-center gap-2 ${
+                statusFilter === "paid"
+                  ? "bg-green-600 text-white"
+                  : "text-gray-500 hover:bg-gray-100"
+              }`}
+            >
+              <CheckCircle2 size={16} /> Paid
+            </Link>
+            <Link
+              href={`?status=unpaid${
+                searchQuery ? `&query=${searchQuery}` : ""
+              }`}
+              className={`px-4 py-2 rounded-lg font-black text-sm uppercase transition-all flex items-center gap-2 ${
+                statusFilter === "unpaid"
+                  ? "bg-red-600 text-white"
+                  : "text-gray-500 hover:bg-gray-100"
+              }`}
+            >
+              <XCircle size={16} /> Unpaid
+            </Link>
+          </div>
         </div>
 
         {/* Sales Table */}
@@ -228,84 +298,133 @@ export default async function SalesPage({
                   <th className="text-left py-4 px-6 font-black text-black uppercase text-sm tracking-wider">
                     Status
                   </th>
+                  <th className="text-right py-4 px-6 font-black text-black uppercase text-sm tracking-wider">
+                    Actions
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {filteredSales.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="text-center py-12 text-gray-500 font-bold text-lg">
-                      No sales found
+                    <td
+                      colSpan={7}
+                      className="text-center py-12 text-gray-500 font-bold text-lg"
+                    >
+                      No {statusFilter !== "all" ? statusFilter : ""} sales
+                      found
                     </td>
                   </tr>
                 ) : (
-                  filteredSales.map((sale) => (
-                    <tr key={sale.id} className="border-b border-gray-100 hover:bg-gray-50">
-                      <td className="py-4 px-6">
-                        <div className="flex items-center gap-2">
-                          <ReceiptText size={16} className="text-black" />
-                          <span className="font-black text-black uppercase">
-                            {sale.receipt_number}
+                  filteredSales.map((sale) => {
+                    // Calculate PAID status specifically for this row
+                    const isPaid = !sale.is_credit_sale || sale.credit_paid;
+
+                    return (
+                      <tr
+                        key={sale.id}
+                        className="border-b border-gray-100 hover:bg-gray-50"
+                      >
+                        <td className="py-4 px-6">
+                          <div className="flex items-center gap-2">
+                            <ReceiptText size={16} className="text-black" />
+                            <span className="font-black text-black uppercase">
+                              {sale.receipt_number}
+                            </span>
+                          </div>
+                        </td>
+
+                        <td className="py-4 px-6">
+                          <span className="font-black text-black">
+                            {new Date(sale.created_at).toLocaleDateString()}
                           </span>
-                        </div>
-                      </td>
-                      <td className="py-4 px-6">
-                        <div className="flex items-center gap-2">
-                          <span>{new Date(sale.created_at).toLocaleDateString()}</span>
-                        </div>
-                      </td>
-                      <td className="py-4 px-6">
-                        <div className="flex items-center gap-2">
-                          <User size={16} className="text-black" />
-                          <span>{sale.customer?.name || 'N/A'}</span>
-                        </div>
-                      </td>
-                      <td className="py-4 px-6">
-                        <div className="font-black text-black">
-                          Rs {sale.final_amount.toFixed(2)}
-                        </div>
-                      </td>
-                      <td className="py-4 px-6">
-                        <div className="flex items-center gap-2">
-                          {sale.is_credit_sale ? (
-                            <>
-                              <CreditCard size={16} className="text-black" />
-                              <span className="font-black text-black uppercase">
-                                Credit
+                        </td>
+
+                        <td className="py-4 px-6">
+                          <div className="flex items-center gap-2">
+                            <User size={16} className="text-black" />
+                            <span className="font-black text-black">
+                              {sale.credit_customer_name
+                                ? `${sale.credit_customer_name} (Credit)`
+                                : sale.customer?.name || "Walk-in"}
+                            </span>
+                          </div>
+                        </td>
+
+                        <td className="py-4 px-6">
+                          <div className="font-black text-black">
+                            Rs {sale.final_amount.toFixed(2)}
+                          </div>
+                        </td>
+
+                        <td className="py-4 px-6">
+                          <div className="flex items-center gap-2">
+                            {sale.is_credit_sale ? (
+                              <>
+                                <CreditCard size={16} className="text-black" />
+                                <span className="font-black text-black uppercase">
+                                  Credit
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <Banknote size={16} className="text-black" />
+                                <span className="font-black text-black uppercase">
+                                  Cash
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        </td>
+
+                        {/* ========================================== */}
+                        {/* 6. BADGE LOGIC (UPDATED)                   */}
+                        {/* ========================================== */}
+                        <td className="py-4 px-6">
+                          <div className="flex items-center gap-2">
+                            {sale.is_admin_sale ? (
+                              <span className="bg-blue-100 text-blue-900 font-black px-3 py-1 rounded-full uppercase text-xs">
+                                Admin
                               </span>
-                            </>
-                          ) : (
-                            <>
-                              <div className="w-4 h-4 rounded-full bg-green-500 border-2 border-black" />
-                              <span className="font-black text-black uppercase">
-                                Cash
+                            ) : isPaid ? (
+                              // PAID BADGE (Green)
+                              <span className="bg-green-500 text-white font-black px-3 py-1 rounded-full uppercase text-xs tracking-wide shadow-sm flex items-center gap-1">
+                                <CheckCircle2
+                                  size={12}
+                                  className="text-white"
+                                />
+                                Paid
                               </span>
-                            </>
-                          )}
-                        </div>
-                      </td>
-                      <td className="py-4 px-6">
-                        <div className="flex items-center gap-2">
-                          {sale.is_admin_sale ? (
-                            <span className="bg-red-100 text-red-800 font-black px-3 py-1 rounded-full uppercase text-xs">
-                              Admin
-                            </span>
-                          ) : sale.is_credit_sale && sale.credit_paid ? (
-                            <span className="bg-green-100 text-green-800 font-black px-3 py-1 rounded-full uppercase text-xs">
-                              Paid
-                            </span>
-                          ) : sale.is_credit_sale ? (
-                            <span className="bg-yellow-100 text-yellow-800 font-black px-3 py-1 rounded-full uppercase text-xs">
-                              Pending
-                            </span>
-                          ) : (
-                            <span className="bg-blue-100 text-blue-800 font-black px-3 py-1 rounded-full uppercase text-xs">
-                              Completed
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))
+                            ) : (
+                              // UNPAID BADGE (Red)
+                              <span className="bg-red-500 text-white font-black px-3 py-1 rounded-full uppercase text-xs tracking-wide shadow-sm flex items-center gap-1">
+                                <XCircle size={12} className="text-white" />
+                                Unpaid
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                        <td className="py-4 px-6 text-right">
+                          <div className="flex justify-end items-center gap-2">
+                            <Link
+                              href={`/sales/${sale.id}/print`}
+                              className="p-2 bg-gray-100 text-black hover:bg-black hover:text-white rounded-lg transition-colors group"
+                              title="Print Receipt"
+                            >
+                              <Printer size={18} strokeWidth={2.5} />
+                            </Link>
+                            <Link
+                              href={`/store-sales/edit/${sale.id}`}
+                              className="p-2 bg-gray-100 text-black hover:bg-black hover:text-white rounded-lg transition-colors"
+                              title="Edit Sale"
+                            >
+                              <Edit size={18} strokeWidth={2.5} />
+                            </Link>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>

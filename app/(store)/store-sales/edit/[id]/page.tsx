@@ -3,22 +3,6 @@ import { redirect } from "next/navigation";
 import { updateCreditSale } from "@/app/actions/sales-actions";
 import { ReceiptText, User, CreditCard, Save, ArrowLeft } from "lucide-react";
 
-// Define the raw type from Supabase
-interface RawSale {
-  id: string;
-  receipt_number: string;
-  total_amount: number;
-  discount: number;
-  final_amount: number;
-  created_at: string;
-  is_credit_sale: boolean;
-  credit_customer_name: string;
-  credit_paid: boolean;
-  credit_amount_paid: number;
-  store_id: string;
-  store: Array<{ name: string }> | null;
-}
-
 // Define the expected type
 interface Sale {
   id: string;
@@ -36,43 +20,34 @@ interface Sale {
 }
 
 export default async function EditCreditSalePage({
-  params
+  params,
 }: {
-  params: { id: string }
+  params: Promise<{ id: string }>;
 }) {
+  // Await params for Next.js 15 support
+  const { id } = await params;
   const supabase = await createClient();
 
-  try {
-    // 1. Verify User
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) redirect("/login");
+  // 1. Verify User
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
 
-    // 2. Get User's Profile and Role
-    const { data: profile, error: profileError } = await supabase
-      .from("profiles")
-      .select("store_id, role")
-      .eq("id", user.id)
-      .single();
+  // 2. Get User's Profile
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("store_id, role")
+    .eq("id", user.id)
+    .single();
 
-    if (profileError) {
-      console.error("Profile fetch error:", profileError);
-      redirect("/login");
-    }
+  if (!profile) redirect("/login");
 
-    if (!profile) {
-      redirect("/login");
-    }
-
-    // 3. Fetch the specific sale
-    if (!params.id) {
-      redirect("/sales"); // Redirect if no ID provided
-    }
-
-    const { data: rawSale, error: saleError } = await supabase
-      .from("sales")
-      .select(`
+  // 3. Fetch the specific sale
+  const { data: rawSale, error: saleError } = await supabase
+    .from("sales")
+    .select(
+      `
         id,
         receipt_number,
         total_amount,
@@ -84,52 +59,52 @@ export default async function EditCreditSalePage({
         credit_paid,
         credit_amount_paid,
         store_id,
-        store:stores!inner (name)
-      `)
-      .eq("id", params.id)
-      .single();
+        store:stores (name)
+      `
+    )
+    .eq("id", id)
+    .single();
 
-    if (saleError || !rawSale) {
-      redirect("/sales"); // Redirect if sale not found
-    }
+  if (saleError || !rawSale) {
+    redirect("/store-sales"); // Redirect if not found
+  }
 
-    // Transform the data to match expected interface
-    const sale: Sale = {
-      ...rawSale,
-      store: rawSale.store && rawSale.store.length > 0 ? rawSale.store[0] : null
-    };
+  // Transform Data
+  const sale: Sale = {
+    ...rawSale,
+    store:
+      rawSale.store && Array.isArray(rawSale.store)
+        ? rawSale.store[0]
+        : rawSale.store,
+  };
 
-    // Check authorization - admins can edit sales from any store they have access to,
-    // regular users can only edit sales from their assigned store
-    if (profile.role !== 'admin' && sale.store_id !== profile.store_id) {
-      redirect("/"); // Unauthorized access
-    }
+  // 4. Authorization Check
+  if (profile.role !== "admin" && sale.store_id !== profile.store_id) {
+    redirect("/store-sales");
+  }
 
-    // Handle form submission
-    const updateSale = async (formData: FormData) => {
-      "use server";
+  // 5. Server Action Wrapper
+  const handleUpdate = async (formData: FormData) => {
+    "use server";
 
-      const creditCustomerName = formData.get("creditCustomerName") as string;
-      const creditPaid = formData.get("creditPaid") === "on";
-      const creditAmountPaid = parseFloat(formData.get("creditAmountPaid") as string) || 0;
+    const creditCustomerName = formData.get("creditCustomerName") as string;
+    const creditPaid = formData.get("creditPaid") === "on";
+    const creditAmountPaid =
+      parseFloat(formData.get("creditAmountPaid") as string) || 0;
 
-      try {
-        await updateCreditSale(
-          sale.id,
-          creditCustomerName,
-          creditPaid,
-          creditAmountPaid
-        );
+    // Call the server action
+    await updateCreditSale(
+      sale.id,
+      creditCustomerName,
+      creditPaid,
+      creditAmountPaid
+    );
 
-        // Redirect back to sales page
-        redirect("/sales");
-      } catch (error) {
-        console.error("Error updating credit sale:", error);
-        // In a real app, you would show an error message
-      }
-    };
+    // Redirect to the correct history page
+    redirect("/store-sales");
+  };
 
-    return (
+  return (
     <div className="min-h-screen bg-gray-50 p-8">
       <div className="max-w-3xl mx-auto">
         {/* Header */}
@@ -148,7 +123,7 @@ export default async function EditCreditSalePage({
         {/* Back Button */}
         <div className="mb-6">
           <a
-            href="/sales"
+            href="/store-sales"
             className="inline-flex items-center gap-2 bg-gray-200 hover:bg-gray-300 text-black font-bold py-3 px-6 rounded-xl transition-colors"
           >
             <ArrowLeft size={20} />
@@ -160,36 +135,64 @@ export default async function EditCreditSalePage({
         <div className="bg-white p-6 rounded-2xl shadow-sm border-2 border-gray-200 mb-8">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-              <h3 className="font-black text-black uppercase text-lg mb-4">Sale Information</h3>
+              <h3 className="font-black text-black uppercase text-lg mb-4">
+                Sale Information
+              </h3>
               <div className="space-y-3">
                 <div>
-                  <span className="text-gray-500 text-sm font-bold uppercase">Receipt #</span>
-                  <p className="font-black text-black uppercase">{sale.receipt_number}</p>
+                  <span className="text-gray-500 text-sm font-bold uppercase">
+                    Receipt #
+                  </span>
+                  <p className="font-black text-black uppercase">
+                    {sale.receipt_number}
+                  </p>
                 </div>
                 <div>
-                  <span className="text-gray-500 text-sm font-bold uppercase">Store</span>
-                  <p className="font-black text-black">{sale.store?.name || 'N/A'}</p>
+                  <span className="text-gray-500 text-sm font-bold uppercase">
+                    Store
+                  </span>
+                  <p className="font-black text-black">
+                    {sale.store?.name || "N/A"}
+                  </p>
                 </div>
                 <div>
-                  <span className="text-gray-500 text-sm font-bold uppercase">Date</span>
-                  <p className="font-black text-black">{new Date(sale.created_at).toLocaleDateString()}</p>
+                  <span className="text-gray-500 text-sm font-bold uppercase">
+                    Date
+                  </span>
+                  <p className="font-black text-black">
+                    {new Date(sale.created_at).toLocaleDateString()}
+                  </p>
                 </div>
               </div>
             </div>
             <div>
-              <h3 className="font-black text-black uppercase text-lg mb-4">Financial Summary</h3>
+              <h3 className="font-black text-black uppercase text-lg mb-4">
+                Financial Summary
+              </h3>
               <div className="space-y-3">
                 <div>
-                  <span className="text-gray-500 text-sm font-bold uppercase">Total Amount</span>
-                  <p className="font-black text-black">Rs {sale.total_amount.toFixed(2)}</p>
+                  <span className="text-gray-500 text-sm font-bold uppercase">
+                    Total Amount
+                  </span>
+                  <p className="font-black text-black">
+                    Rs {sale.total_amount.toFixed(2)}
+                  </p>
                 </div>
                 <div>
-                  <span className="text-gray-500 text-sm font-bold uppercase">Discount</span>
-                  <p className="font-black text-red-600">-Rs {sale.discount.toFixed(2)}</p>
+                  <span className="text-gray-500 text-sm font-bold uppercase">
+                    Discount
+                  </span>
+                  <p className="font-black text-red-600">
+                    -Rs {sale.discount.toFixed(2)}
+                  </p>
                 </div>
                 <div>
-                  <span className="text-gray-500 text-sm font-bold uppercase">Final Amount</span>
-                  <p className="font-black text-2xl">Rs {sale.final_amount.toFixed(2)}</p>
+                  <span className="text-gray-500 text-sm font-bold uppercase">
+                    Final Amount
+                  </span>
+                  <p className="font-black text-2xl">
+                    Rs {sale.final_amount.toFixed(2)}
+                  </p>
                 </div>
               </div>
             </div>
@@ -197,8 +200,13 @@ export default async function EditCreditSalePage({
         </div>
 
         {/* Edit Form */}
-        <form action={updateSale} className="bg-white p-6 rounded-2xl shadow-sm border-2 border-gray-200">
-          <h3 className="font-black text-black uppercase text-xl mb-6">Credit Sale Details</h3>
+        <form
+          action={handleUpdate}
+          className="bg-white p-6 rounded-2xl shadow-sm border-2 border-gray-200"
+        >
+          <h3 className="font-black text-black uppercase text-xl mb-6">
+            Credit Sale Details
+          </h3>
 
           <div className="space-y-6">
             <div>
@@ -206,11 +214,14 @@ export default async function EditCreditSalePage({
                 Customer Name
               </label>
               <div className="relative">
-                <User className="absolute left-4 top-1/2 -translate-y-1/2 text-black" size={20} />
+                <User
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-black"
+                  size={20}
+                />
                 <input
                   type="text"
                   name="creditCustomerName"
-                  defaultValue={sale.credit_customer_name || ''}
+                  defaultValue={sale.credit_customer_name || ""}
                   className="w-full pl-12 pr-4 py-4 border-2 border-gray-200 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-black bg-white"
                   placeholder="Enter customer name"
                   required
@@ -239,17 +250,20 @@ export default async function EditCreditSalePage({
                 name="creditPaid"
                 id="creditPaid"
                 defaultChecked={sale.credit_paid}
-                className="h-5 w-5 text-blue-600 rounded focus:ring-blue-500"
+                className="h-5 w-5 text-black rounded focus:ring-black accent-black"
               />
-              <label htmlFor="creditPaid" className="ml-3 font-bold text-black uppercase">
-                Mark as Paid
+              <label
+                htmlFor="creditPaid"
+                className="ml-3 font-bold text-black uppercase cursor-pointer"
+              >
+                Mark as Fully Paid
               </label>
             </div>
           </div>
 
           <div className="flex gap-4 mt-8">
             <a
-              href="/sales"
+              href="/store-sales"
               className="flex-1 bg-gray-200 hover:bg-gray-300 text-black font-black py-4 px-6 rounded-xl uppercase tracking-wider transition-colors text-center"
             >
               Cancel
@@ -266,8 +280,4 @@ export default async function EditCreditSalePage({
       </div>
     </div>
   );
-} catch (error) {
-  console.error("Error in EditCreditSalePage:", error);
-  redirect("/sales"); // Redirect to sales page on any error
-}
 }

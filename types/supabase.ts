@@ -24,6 +24,38 @@ export interface Product {
   selling_price?: number;
   current_stock?: number;
   image_url?: string;
+  product_type?: 'hardware' | 'wooden_sheet';
+  company?: string;
+  category?: string;
+  warehouse?: string;
+  specifications?: {
+    // For hardware items
+    units?: {
+      primary_unit?: string;
+      bulk_unit?: string;
+      ratio?: number;
+    };
+    // For wooden sheets
+    dimensions?: {
+      thickness?: number;
+      size?: string;
+    };
+    grading?: 'A' | 'B' | 'C';
+    front_side?: {
+      image_url?: string;
+      lamination?: boolean;
+      veneering?: boolean;
+      color?: string;
+      finish?: string;
+    };
+    back_side?: {
+      image_url?: string;
+      lamination?: boolean;
+      veneering?: boolean;
+      color?: string;
+      finish?: string;
+    };
+  };
   created_at: string;
 }
 

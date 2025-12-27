@@ -1,0 +1,156 @@
+# Product API Contract
+
+## Create Product
+- **Endpoint**: `POST /api/products`
+- **Description**: Create a new product with specified type and attributes
+
+### Request
+```json
+{
+  "name": "Product Name",
+  "sku": "UNIQUE-SKU-123",
+  "cost_price": 10.99,
+  "selling_price": 19.99,
+  "current_stock": 100,
+  "image_url": "https://storage.example.com/image.jpg",
+  "product_type": "hardware", // or "wooden_sheet"
+  "company": "Company Name",
+  "category": "Category Name",
+  "warehouse": "Warehouse Location",
+  "specifications": {
+    // For hardware items
+    "units": {
+      "primary_unit": "pcs",
+      "bulk_unit": "box",
+      "ratio": 10
+    }
+    // For wooden sheets
+    // "dimensions": {
+    //   "thickness": 18,
+    //   "size": "4x8 feet"
+    // },
+    // "grading": "A",
+    // "front_side": {
+    //   "image_url": "https://storage.example.com/front.jpg",
+    //   "lamination": true,
+    //   "veneering": false,
+    //   "color": "Natural",
+    //   "finish": "Matte"
+    // },
+    // "back_side": {
+    //   "image_url": "https://storage.example.com/back.jpg",
+    //   "lamination": false,
+    //   "veneering": true,
+    //   "color": "Natural",
+    //   "finish": "Glossy"
+    // }
+  }
+}
+```
+
+### Response (Success)
+```json
+{
+  "id": "uuid-string",
+  "store_id": "store-uuid",
+  "name": "Product Name",
+  "sku": "UNIQUE-SKU-123",
+  "cost_price": 10.99,
+  "selling_price": 19.99,
+  "current_stock": 100,
+  "image_url": "https://storage.example.com/image.jpg",
+  "product_type": "hardware",
+  "company": "Company Name",
+  "category": "Category Name",
+  "warehouse": "Warehouse Location",
+  "specifications": {
+    "units": {
+      "primary_unit": "pcs",
+      "bulk_unit": "box",
+      "ratio": 10
+    }
+  },
+  "created_at": "2025-12-27T10:00:00Z",
+  "updated_at": "2025-12-27T10:00:00Z"
+}
+```
+
+## Get Products List
+- **Endpoint**: `GET /api/products`
+- **Description**: Get list of products with optional filtering by product type
+
+### Query Parameters
+- `product_type`: Optional filter ('hardware', 'wooden_sheet')
+- `limit`: Number of results (default: 20)
+- `offset`: Offset for pagination (default: 0)
+
+### Response
+```json
+{
+  "data": [
+    {
+      "id": "uuid-string",
+      "name": "Product Name",
+      "sku": "UNIQUE-SKU-123",
+      "cost_price": 10.99,
+      "selling_price": 19.99,
+      "current_stock": 100,
+      "image_url": "https://storage.example.com/image.jpg",
+      "product_type": "hardware",
+      "company": "Company Name",
+      "category": "Category Name",
+      "warehouse": "Warehouse Location"
+      // specifications omitted from list view for performance
+    }
+  ],
+  "total": 150,
+  "limit": 20,
+  "offset": 0
+}
+```
+
+## Update Product
+- **Endpoint**: `PUT /api/products/{id}`
+- **Description**: Update an existing product
+
+### Request
+```json
+{
+  "name": "Updated Product Name",
+  "current_stock": 95,
+  "specifications": {
+    "units": {
+      "primary_unit": "pcs",
+      "bulk_unit": "box",
+      "ratio": 10
+    }
+  }
+}
+```
+
+### Response (Success)
+```json
+{
+  "id": "uuid-string",
+  "store_id": "store-uuid",
+  "name": "Updated Product Name",
+  "sku": "UNIQUE-SKU-123",
+  "cost_price": 10.99,
+  "selling_price": 19.99,
+  "current_stock": 95,
+  "image_url": "https://storage.example.com/image.jpg",
+  "product_type": "hardware",
+  "company": "Company Name",
+  "category": "Category Name",
+  "warehouse": "Warehouse Location",
+  "specifications": {
+    "units": {
+      "primary_unit": "pcs",
+      "bulk_unit": "box",
+      "ratio": 10
+    }
+  },
+  "created_at": "2025-12-27T10:00:00Z",
+  "updated_at": "2025-12-27T11:00:00Z"
+}
+```

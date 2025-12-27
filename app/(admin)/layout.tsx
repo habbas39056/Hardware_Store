@@ -49,12 +49,12 @@ export default function AdminLayout({
             isActive={pathname === "/admin-dashboard"}
           />
 
-          <SidebarLink
+          {/* <SidebarLink
             href="/store-sales"
             icon={FileText}
             label="POS Terminal"
             isActive={pathname === "/store-sales"}
-          />
+          /> */}
 
           {/* <SidebarLink
             href="/admin-products"
