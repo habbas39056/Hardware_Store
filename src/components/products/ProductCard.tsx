@@ -26,14 +26,14 @@ export default function ProductCard({ product, onProductUpdate }: ProductCardPro
     : null;
 
   // Format price with currency symbol
-  const formatPrice = (price: number | null) => {
-    if (price === null) return 'N/A';
+  const formatPrice = (price: number | null | undefined) => {
+    if (price === null || price === undefined) return 'N/A';
     return `Rs ${price.toFixed(2)}`;
   };
 
   // Format stock with appropriate text
-  const formatStock = (stock: number | null) => {
-    if (stock === null) return 'N/A';
+  const formatStock = (stock: number | null | undefined) => {
+    if (stock === null || stock === undefined) return 'N/A';
     return stock;
   };
 

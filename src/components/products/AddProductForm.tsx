@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Product, createProductSchema } from '@/types/supabase';
+import { Product } from '@/types/supabase';
 import { createProduct } from '@/app/actions/product-actions';
 import { useRouter } from 'next/navigation';
 

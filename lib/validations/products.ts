@@ -40,9 +40,7 @@ export const baseProductSchema = z.object({
   selling_price: z.number().nonnegative('Selling price must be non-negative'),
   current_stock: z.number().int().nonnegative('Current stock must be a non-negative integer'),
   image_url: z.string().url().optional().or(z.literal('')),
-  product_type: z.enum(['hardware', 'wooden_sheet'], {
-    required_error: 'Product type is required',
-  }),
+  product_type: z.enum(['hardware', 'wooden_sheet']).describe('Product type is required'),
   company: z.string().optional(),
   category: z.string().optional(),
   warehouse: z.string().optional(),
