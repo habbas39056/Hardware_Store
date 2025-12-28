@@ -13,6 +13,26 @@ import {
   CheckCircle2,
 } from "lucide-react";
 
+// Define types for the data we'll fetch
+interface Sale {
+  id: string;
+  receipt_number: string;
+  final_amount: number;
+  created_at: string;
+  customer: { name: string } | null;
+}
+
+interface TopProduct {
+  product: { name: string } | null;
+  total_sold: number;
+}
+
+interface SaleItem {
+  product_id: string;
+  product: { name: string };
+  quantity: number;
+}
+
 export default async function AdminDashboard() {
   const supabase = await createClient();
 
@@ -52,29 +72,75 @@ export default async function AdminDashboard() {
     .from("products")
     .select("*", { count: "exact", head: true });
 
-  // Products with images
-  const { data: productsWithImages } = await supabase
-    .from("products")
-    .select("id, name, image_url")
-    .not("image_url", "is", null)
-    .limit(6);
-
-  // Image Health Calculation
-  const { count: productsWithoutImagesCount } = await supabase
-    .from("products")
-    .select("*", { count: "exact", head: true })
-    .is("image_url", null);
-
-  const realImgCount = (totalProducts || 0) - (productsWithoutImagesCount || 0);
-  const imagePercentage = totalProducts
-    ? Math.round((realImgCount / totalProducts) * 100)
-    : 0;
-
   // Pending POs
   const { count: pendingPOs } = await supabase
     .from("purchase_orders")
     .select("*", { count: "exact", head: true })
     .eq("status", "pending");
+
+  // Recent Sales
+  const { data: recentSalesRaw, error: salesError } = await supabase
+    .from("sales")
+    .select(`
+      id,
+      receipt_number,
+      final_amount,
+      created_at,
+      customer:customers (name)
+    `)
+    .order("created_at", { ascending: false })
+    .limit(5);
+  const recentSales = recentSalesRaw as Sale[] | null;
+
+  // Sales Statistics
+  const { count: totalSales } = await supabase
+    .from("sales")
+    .select("*", { count: "exact", head: true });
+
+  const { data: salesStats } = await supabase
+    .from("sales")
+    .select("final_amount")
+    .gte("created_at", new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()); // Last 30 days
+
+  const monthlyRevenue = salesStats?.reduce((sum, sale) => sum + (sale.final_amount || 0), 0) || 0;
+
+  // Get top selling products for the last 30 days
+  // First get the sales_ids for the last 30 days
+  const { data: recentSalesIds } = await supabase
+    .from("sales")
+    .select("id")
+    .gte("created_at", new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString());
+
+  const saleIds = recentSalesIds?.map(sale => sale.id) || [];
+
+  const { data: allSaleItems, error: topProductsError } = await supabase
+    .from("sale_items")
+    .select(`
+      product_id,
+      product:products!inner (name),
+      quantity
+    `)
+    .in("sale_id", saleIds) // Filter by recent sales
+    .gt("quantity", 0); // Only include items with positive quantities
+  const allSaleItemsTyped = allSaleItems as SaleItem[] | null;
+
+  // Manually group and sum on the client side
+  const groupedProducts = allSaleItemsTyped?.reduce((acc, item: SaleItem) => {
+    const productId = item.product_id;
+    if (!acc[productId]) {
+      acc[productId] = {
+        product: item.product,
+        total_sold: 0
+      };
+    }
+    acc[productId].total_sold += item.quantity;
+    return acc;
+  }, {} as Record<string, { product: { name: string }, total_sold: number }>);
+
+  // Convert to array and sort
+  const topProducts = Object.values(groupedProducts || {})
+    .sort((a, b) => b.total_sold - a.total_sold)
+    .slice(0, 5);
 
   return (
     <div className="p-8 max-w-[1600px] mx-auto min-h-screen bg-gray-50">
@@ -175,101 +241,119 @@ export default async function AdminDashboard() {
         </div>
       </div>
 
-      {/* Inventory & Image Health Section */}
+      {/* Sales History Section */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-10">
-        {/* Left: Image Stats */}
+        {/* Left: Recent Sales */}
         <div className="lg:col-span-5 bg-slate-900 text-white rounded-3xl p-8 shadow-xl flex flex-col justify-between relative overflow-hidden">
           {/* Decorative Circle */}
           <div className="absolute -top-20 -right-20 w-64 h-64 bg-slate-800 rounded-full blur-3xl opacity-50 pointer-events-none"></div>
 
           <div>
             <div className="flex items-center gap-3 mb-6">
-              <ImageIcon className="text-blue-400" size={28} />
+              <FileText className="text-blue-400" size={28} />
               <h2 className="text-2xl font-black uppercase tracking-tight">
-                Image Health
+                Recent Sales
               </h2>
             </div>
 
-            <div className="space-y-6">
-              <div>
-                <div className="flex justify-between text-sm font-bold uppercase mb-2">
-                  <span className="text-slate-400">Database Coverage</span>
-                  <span className="text-white">{imagePercentage}%</span>
+            <div className="space-y-4">
+              {salesError ? (
+                <div className="text-center py-4 text-gray-400">
+                  Error loading sales data
                 </div>
-                <div className="w-full bg-slate-800 rounded-full h-4 overflow-hidden">
-                  <div
-                    className="bg-blue-500 h-full rounded-full transition-all duration-1000 ease-out"
-                    style={{ width: `${imagePercentage}%` }}
-                  ></div>
+              ) : recentSales && recentSales.length > 0 ? (
+                <div className="space-y-3">
+                  {recentSales.map((sale) => (
+                    <div key={sale.id} className="bg-slate-800/50 p-3 rounded-xl border border-slate-700">
+                      <div className="flex justify-between items-center">
+                        <div>
+                          <div className="font-bold text-white">{sale.receipt_number}</div>
+                          <div className="text-xs text-slate-400">
+                            {new Date(sale.created_at).toLocaleDateString()}
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="font-black text-green-400">
+                            Rs {sale.final_amount?.toFixed(2)}
+                          </div>
+                          <div className="text-xs text-slate-400 truncate max-w-[100px]">
+                            {sale.customer?.name || 'Cash Sale'}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="bg-slate-800/50 p-4 rounded-2xl border border-slate-700">
-                  <div className="text-2xl font-black text-green-400">
-                    {realImgCount}
-                  </div>
-                  <div className="text-xs font-bold text-slate-500 uppercase mt-1">
-                    With Images
-                  </div>
+              ) : (
+                <div className="text-center py-4 text-gray-400">
+                  No recent sales found
                 </div>
-                <div className="bg-slate-800/50 p-4 rounded-2xl border border-slate-700">
-                  <div className="text-2xl font-black text-orange-400">
-                    {productsWithoutImagesCount || 0}
-                  </div>
-                  <div className="text-xs font-bold text-slate-500 uppercase mt-1">
-                    Missing Images
-                  </div>
-                </div>
-              </div>
+              )}
             </div>
           </div>
 
           <div className="mt-8 pt-6 border-t border-slate-800">
             <Link
-              href="/admin-products"
+              href="/admin-sales"
               className="flex items-center justify-between text-sm font-bold uppercase hover:text-blue-400 transition-colors"
             >
-              <span>Manage Product Images</span>
+              <span>View All Sales</span>
               <ArrowRight size={18} />
             </Link>
           </div>
         </div>
 
-        {/* Right: Recent Products with Images */}
+        {/* Right: Sales Overview */}
         <div className="lg:col-span-7 bg-white rounded-3xl border-2 border-slate-100 p-8 shadow-sm">
           <h2 className="text-xl font-black text-slate-900 uppercase tracking-tight mb-6 flex items-center gap-2">
-            <CheckCircle2 size={24} className="text-blue-600" />
-            Recently Updated Products
+            <Activity size={24} className="text-blue-600" />
+            Sales Overview
           </h2>
 
-          {productsWithImages && productsWithImages.length > 0 ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4">
-              {productsWithImages.map((product) => (
-                <div key={product.id} className="group">
-                  <div className="relative aspect-square mb-3 bg-gray-50 rounded-xl border-2 border-gray-100 overflow-hidden group-hover:border-blue-500 transition-all">
-                    {product.image_url ? (
-                      <ProductImage
-                        src={product.image_url}
-                        alt={product.name}
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-gray-300">
-                        <ImageIcon size={24} />
-                      </div>
-                    )}
-                  </div>
-                  <div className="text-xs font-bold text-slate-600 uppercase truncate px-1 group-hover:text-blue-600 transition-colors">
-                    {product.name}
-                  </div>
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="bg-blue-50 p-6 rounded-2xl border border-blue-100">
+                <div className="text-3xl font-black text-blue-700">
+                  {totalSales || 0}
                 </div>
-              ))}
+                <div className="text-sm font-bold text-blue-600 uppercase mt-1">
+                  Total Sales
+                </div>
+              </div>
+              <div className="bg-green-50 p-6 rounded-2xl border border-green-100">
+                <div className="text-3xl font-black text-green-700">
+                  Rs {monthlyRevenue.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                </div>
+                <div className="text-sm font-bold text-green-600 uppercase mt-1">
+                  Monthly Revenue
+                </div>
+              </div>
             </div>
-          ) : (
-            <div className="text-center py-10 text-gray-400 italic">
-              No products with images found.
+
+            <div>
+              <h3 className="font-black text-lg text-slate-900 uppercase mb-3">
+                Top Selling Products (Last 30 Days)
+              </h3>
+              {topProducts && topProducts.length > 0 ? (
+                <div className="space-y-3">
+                  {topProducts.map((item, index) => (
+                    <div key={index} className="flex justify-between items-center p-3 bg-gray-50 rounded-xl">
+                      <div className="font-bold text-slate-700">
+                        {item.product?.name || 'Unknown Product'}
+                      </div>
+                      <div className="font-black text-slate-900">
+                        {item.total_sold} sold
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-4 text-gray-400 italic">
+                  No top selling products found
+                </div>
+              )}
             </div>
-          )}
+          </div>
         </div>
       </div>
 

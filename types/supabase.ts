@@ -10,7 +10,7 @@ export interface Store {
 export interface Profile {
   id: string;
   email: string;
-  role: 'admin' | 'store_user';
+  role: "admin" | "store_user";
   store_id: string;
   full_name: string;
 }
@@ -24,6 +24,38 @@ export interface Product {
   selling_price?: number;
   current_stock?: number;
   image_url?: string;
+  product_type?: "hardware" | "wooden_sheet";
+  company?: string;
+  category?: string;
+  warehouse?: string;
+  specifications?: {
+    // For hardware items
+    units?: {
+      primary_unit?: string;
+      bulk_unit?: string;
+      ratio?: number;
+    };
+    // For wooden sheets
+    dimensions?: {
+      thickness?: number;
+      size?: string;
+    };
+    grading?: "A" | "B" | "C";
+    front_side?: {
+      image_url?: string;
+      lamination?: boolean;
+      veneering?: boolean;
+      color?: string;
+      finish?: string;
+    };
+    back_side?: {
+      image_url?: string;
+      lamination?: boolean;
+      veneering?: boolean;
+      color?: string;
+      finish?: string;
+    };
+  };
   created_at: string;
 }
 
@@ -40,7 +72,13 @@ export interface PurchaseOrder {
   id: string;
   store_id: string;
   created_by?: string;
-  status: 'pending' | 'admin_reviewed' | 'store_accepted' | 'shipped' | 'partial_received' | 'completed';
+  status:
+    | "pending"
+    | "admin_reviewed"
+    | "store_accepted"
+    | "shipped"
+    | "partial_received"
+    | "completed";
   admin_note?: string;
   created_at: string;
   updated_at: string;
@@ -90,6 +128,85 @@ export interface SaleItem {
   product_id?: string;
   quantity: number;
   unit_price: number;
+}
+
+// Input types for product operations
+export interface CreateProductInput {
+  name: string;
+  sku: string;
+  cost_price: number;
+  selling_price: number;
+  current_stock: number;
+  image_url?: string;
+  product_type: 'hardware' | 'wooden_sheet';
+  company?: string;
+  category?: string;
+  warehouse?: string;
+  specifications?: {
+    units?: {
+      primary_unit?: string;
+      bulk_unit?: string;
+      ratio?: number;
+    };
+    dimensions?: {
+      thickness?: number;
+      size?: string;
+    };
+    grading?: "A" | "B" | "C";
+    front_side?: {
+      image_url?: string;
+      lamination?: boolean;
+      veneering?: boolean;
+      color?: string;
+      finish?: string;
+    };
+    back_side?: {
+      image_url?: string;
+      lamination?: boolean;
+      veneering?: boolean;
+      color?: string;
+      finish?: string;
+    };
+  };
+}
+
+export interface UpdateProductInput {
+  name?: string;
+  sku?: string;
+  cost_price?: number;
+  selling_price?: number;
+  current_stock?: number;
+  image_url?: string;
+  product_type?: 'hardware' | 'wooden_sheet';
+  company?: string;
+  category?: string;
+  warehouse?: string;
+  specifications?: {
+    units?: {
+      primary_unit?: string;
+      bulk_unit?: string;
+      ratio?: number;
+    };
+    dimensions?: {
+      thickness?: number;
+      size?: string;
+    };
+    grading?: "A" | "B" | "C";
+    front_side?: {
+      image_url?: string;
+      lamination?: boolean;
+      veneering?: boolean;
+      color?: string;
+      finish?: string;
+    };
+    back_side?: {
+      image_url?: string;
+      lamination?: boolean;
+      veneering?: boolean;
+      color?: string;
+      finish?: string;
+    };
+  };
 }
 
 // Response type for all server actions

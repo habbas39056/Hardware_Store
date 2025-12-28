@@ -93,7 +93,7 @@ export default async function StoreSalesPage() {
 
       {/* Main Terminal Area */}
       <div className="flex-1 overflow-hidden p-6 relative">
-        <SalesTerminal products={products || []} storeId={profile.store_id} stores={stores} />
+        <SalesTerminal products={products || []} storeId={profile?.store_id} stores={stores} />
       </div>
     </div>
   );

@@ -6,7 +6,7 @@ type SearchParams = {
   query?: string | string[];
 };
 
-// Define the raw type from Supabase
+// Define the raw type from Supabase (Flexible to handle Array or Object)
 interface RawSale {
   id: string;
   receipt_number: string;
@@ -20,16 +20,17 @@ interface RawSale {
   credit_customer_name: string;
   credit_paid: boolean;
   credit_amount_paid: number;
-  customer: Array<{ name: string }> | null;
-  store: Array<{ name: string }> | null;
+  // Supabase might return an object OR an array depending on query
+  customer: { name: string } | Array<{ name: string }> | null;
+  store: { name: string } | Array<{ name: string }> | null;
   items: Array<{
     quantity: number;
     unit_price: number;
-    product: Array<{ name: string }> | null;
+    product: { name: string } | Array<{ name: string }> | null;
   }> | null;
 }
 
-// Define the expected type
+// Define the expected type for the Client Component
 interface Sale {
   id: string;
   receipt_number: string;
@@ -60,7 +61,6 @@ export default async function AdminSalesPage({
   const supabase = await createClient();
 
   /* ================= AUTH CHECK ================= */
-
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -68,7 +68,6 @@ export default async function AdminSalesPage({
   if (!user) redirect("/login");
 
   /* ================= ADMIN CHECK ================= */
-
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
     .select("role")
@@ -80,9 +79,7 @@ export default async function AdminSalesPage({
   }
 
   /* ================= SEARCH PARAMS ================= */
-
   const params = await searchParams;
-
   let searchQuery = "";
   const q = params.query;
 
@@ -93,8 +90,8 @@ export default async function AdminSalesPage({
   }
 
   /* ================= SALES QUERY ================= */
-
-  let salesQuery = supabase
+  // Removed '!inner' to ensure we see sales even if customer/store data is missing
+  const { data: rawSales, error } = await supabase
     .from("sales")
     .select(
       `
@@ -110,41 +107,18 @@ export default async function AdminSalesPage({
       credit_customer_name,
       credit_paid,
       credit_amount_paid,
-      customer:customers!inner ( name ),
-      store:stores!inner ( name ),
+      customer:customers ( name ),
+      store:stores ( name ),
       items:sale_items (
         quantity,
         unit_price,
-        product:products!inner ( name )
+        product:products ( name )
       )
     `
     )
     .order("created_at", { ascending: false });
 
-  /* ================= SEARCH FILTER ================= */
-
-  if (searchQuery) {
-    salesQuery = salesQuery.or(
-      `receipt_number.ilike.%${searchQuery}%,credit_customer_name.ilike.%${searchQuery}%`
-    );
-  }
-
-  const { data: rawSales, error } = await salesQuery;
-
-  /* ================= TRANSFORM DATA ================= */
-
-  const sales: Sale[] = (rawSales || []).map(sale => ({
-    ...sale,
-    customer: sale.customer && sale.customer.length > 0 ? sale.customer[0] : null,
-    store: sale.store && sale.store.length > 0 ? sale.store[0] : null,
-    items: sale.items ? sale.items.map(item => ({
-      ...item,
-      product: item.product && item.product.length > 0 ? item.product[0] : { name: "Unknown Product" }
-    })) : null
-  }));
-
   /* ================= ERROR UI ================= */
-
   if (error) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
@@ -158,7 +132,58 @@ export default async function AdminSalesPage({
     );
   }
 
-  /* ================= RENDER CLIENT ================= */
+  /* ================= TRANSFORM DATA ================= */
+  // Helper to safely extract name from Object OR Array
+  const extractName = (
+    entity: { name: string } | Array<{ name: string }> | null
+  ): { name: string } | null => {
+    if (!entity) return null;
+    if (Array.isArray(entity)) {
+      return entity.length > 0 ? { name: entity[0].name } : null;
+    }
+    return { name: entity.name };
+  };
 
-  return <AdminSalesClient sales={sales} searchQuery={searchQuery} />;
+  const allSales: Sale[] = (rawSales as unknown as RawSale[]).map((sale) => ({
+    id: sale.id,
+    receipt_number: sale.receipt_number,
+    total_amount: sale.total_amount,
+    discount: sale.discount,
+    final_amount: sale.final_amount,
+    payment_type: sale.payment_type,
+    created_at: sale.created_at,
+    is_admin_sale: sale.is_admin_sale,
+    is_credit_sale: sale.is_credit_sale,
+    credit_customer_name: sale.credit_customer_name,
+    credit_paid: sale.credit_paid,
+    credit_amount_paid: sale.credit_amount_paid,
+    // Use helper to fix array/object issues
+    customer: extractName(sale.customer),
+    store: extractName(sale.store),
+    items:
+      sale.items && Array.isArray(sale.items)
+        ? sale.items.map((item) => ({
+            quantity: item.quantity,
+            unit_price: item.unit_price,
+            product: extractName(item.product) || { name: "Unknown Product" },
+          }))
+        : null,
+  }));
+
+  /* ================= JS FILTERING ================= */
+  // Filtering in JS allows checking Customer Name AND Store Name
+  const filteredSales = searchQuery
+    ? allSales.filter((sale) => {
+        const query = searchQuery.toLowerCase();
+        return (
+          sale.receipt_number.toLowerCase().includes(query) ||
+          sale.customer?.name.toLowerCase().includes(query) ||
+          sale.store?.name.toLowerCase().includes(query) ||
+          sale.credit_customer_name?.toLowerCase().includes(query)
+        );
+      })
+    : allSales;
+
+  /* ================= RENDER CLIENT ================= */
+  return <AdminSalesClient sales={filteredSales} searchQuery={searchQuery} />;
 }
