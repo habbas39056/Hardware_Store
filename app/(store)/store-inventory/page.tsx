@@ -4,7 +4,7 @@ import { Product } from "@/types/supabase";
 import { Button } from "@/components/ui/button";
 import { Plus, AlertCircle } from "lucide-react";
 import Link from "next/link";
-import InventoryList from "@/components/products/InventoryList";
+import InventoryList from "@/src/components/products/InventoryList";
 
 export default async function InventoryPage() {
   // 1. Initialize Supabase Client (Server-side)
@@ -73,7 +73,7 @@ export default async function InventoryPage() {
 
   // 7. Calculate Stats for the Dashboard
   const productsWithImages = products.filter((p) => {
-    // Check main image_url or nested front_image_url in specifications
+    // Check main image_url or nested image URLs in specifications
     if (p.image_url) return true;
 
     try {
@@ -81,7 +81,15 @@ export default async function InventoryPage() {
         typeof p.specifications === "string"
           ? JSON.parse(p.specifications)
           : p.specifications;
-      return !!specs?.front_image_url;
+
+      // Check for various image URL fields that could exist in specifications
+      return !!(
+        specs?.front_image_url ||
+        specs?.back_image_url ||
+        specs?.shiny_finish_image_url ||
+        specs?.textured_finish_image_url ||
+        specs?.image_url
+      );
     } catch (e) {
       return false;
     }

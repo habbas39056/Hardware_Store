@@ -24,37 +24,35 @@ export interface Product {
   selling_price?: number;
   current_stock?: number;
   image_url?: string;
-  product_type?: "hardware" | "wooden_sheet";
+  product_type?: "hardware" | "sheet" | "wooden_sheet";
   company?: string;
   category?: string;
   warehouse?: string;
   specifications?: {
     // For hardware items
     units?: {
-      primary_unit?: string;
-      bulk_unit?: string;
-      ratio?: number;
+      cartons?: number;
+      pieces_per_carton?: number;
+      total_pieces?: number;
     };
-    // For wooden sheets
+    // For sheet items
+    finish_type?: string;
+    color?: string;
+    lamination?: string;
+    front_texture?: string;
+    back_texture?: string;
+    // For wooden sheet items
+    front_image_url?: string;
+    back_image_url?: string;
+    // For sheet items (legacy)
+    shiny_finish_image_url?: string;
+    textured_finish_image_url?: string;
+    image_url?: string;
     dimensions?: {
-      thickness?: number;
       size?: string;
+      thickness?: number;
     };
-    grading?: "A" | "B" | "C";
-    front_side?: {
-      image_url?: string;
-      lamination?: boolean;
-      veneering?: boolean;
-      color?: string;
-      finish?: string;
-    };
-    back_side?: {
-      image_url?: string;
-      lamination?: boolean;
-      veneering?: boolean;
-      color?: string;
-      finish?: string;
-    };
+    grading?: string;
   };
   created_at: string;
 }
@@ -138,35 +136,31 @@ export interface CreateProductInput {
   selling_price: number;
   current_stock: number;
   image_url?: string;
-  product_type: 'hardware' | 'wooden_sheet';
+  product_type: 'hardware' | 'sheet' | 'wooden_sheet';
   company?: string;
   category?: string;
   warehouse?: string;
   specifications?: {
     units?: {
-      primary_unit?: string;
-      bulk_unit?: string;
-      ratio?: number;
+      cartons?: number;
+      pieces_per_carton?: number;
+      total_pieces?: number;
     };
+    finish_type?: string;
+    color?: string;
+    lamination?: string;
+    front_texture?: string;
+    back_texture?: string;
+    front_image_url?: string;
+    back_image_url?: string;
+    shiny_finish_image_url?: string;
+    textured_finish_image_url?: string;
+    image_url?: string;
     dimensions?: {
-      thickness?: number;
       size?: string;
+      thickness?: number;
     };
-    grading?: "A" | "B" | "C";
-    front_side?: {
-      image_url?: string;
-      lamination?: boolean;
-      veneering?: boolean;
-      color?: string;
-      finish?: string;
-    };
-    back_side?: {
-      image_url?: string;
-      lamination?: boolean;
-      veneering?: boolean;
-      color?: string;
-      finish?: string;
-    };
+    grading?: string;
   };
 }
 
@@ -177,35 +171,31 @@ export interface UpdateProductInput {
   selling_price?: number;
   current_stock?: number;
   image_url?: string;
-  product_type?: 'hardware' | 'wooden_sheet';
+  product_type?: 'hardware' | 'sheet' | 'wooden_sheet';
   company?: string;
   category?: string;
   warehouse?: string;
   specifications?: {
     units?: {
-      primary_unit?: string;
-      bulk_unit?: string;
-      ratio?: number;
+      cartons?: number;
+      pieces_per_carton?: number;
+      total_pieces?: number;
     };
+    finish_type?: string;
+    color?: string;
+    lamination?: string;
+    front_texture?: string;
+    back_texture?: string;
+    front_image_url?: string;
+    back_image_url?: string;
+    shiny_finish_image_url?: string;
+    textured_finish_image_url?: string;
+    image_url?: string;
     dimensions?: {
-      thickness?: number;
       size?: string;
+      thickness?: number;
     };
-    grading?: "A" | "B" | "C";
-    front_side?: {
-      image_url?: string;
-      lamination?: boolean;
-      veneering?: boolean;
-      color?: string;
-      finish?: string;
-    };
-    back_side?: {
-      image_url?: string;
-      lamination?: boolean;
-      veneering?: boolean;
-      color?: string;
-      finish?: string;
-    };
+    grading?: string;
   };
 }
 

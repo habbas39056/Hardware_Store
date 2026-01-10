@@ -80,7 +80,10 @@
       "Bash(powershell -Command \"$content = Get-Content ''C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\lib/services/product-service.ts''; $content[0] = ''import { createClient } from ''''@/lib/supabase/client'''';''; $content[1] = ''import { Product } from ''''@/types/supabase'''';''; $content[2] = ''import { CreateProductInput, UpdateProductInput, createProductSchema, updateProductSchema } from ''''@/lib/validations/products'''';''; $content | Set-Content ''C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\lib/services/product-service.ts''\")",
       "Bash(powershell -Command \"$content = Get-Content ''C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\lib/services/product-service.ts''; $content[1] = ''import { Product } from ''''@/types/supabase'''';''; $content[2] = ''import { CreateProductInput, UpdateProductInput, createProductSchema, updateProductSchema } from ''''@/lib/validations/products'''';''; $content | Set-Content ''C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\lib/services/product-service.ts''\")",
       "Bash(powershell -Command \"Copy-Item ''C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\lib/services/product-service.ts'' ''C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\lib/services/product-service.ts.bak''\")",
-      "Bash(git add .)"
+      "Bash(git add .)",
+      "Bash(powershell \"Copy-Item ''app/\\(store\\)/store-inventory/page.tsx.new'' ''app/\\(store\\)/store-inventory/page.tsx'' -Force\")",
+      "Bash(powershell \"Remove-Item ''__tests__'' -Recurse -Force\")",
+      "Bash(powershell \"Remove-Item ''app/\\(store\\)/store-inventory/edit/[id]/page.tsx.new'', ''app/\\(store\\)/store-inventory/page.tsx.backup'', ''app/\\(store\\)/store-inventory/page.tsx.new'', ''app/\\(store\\)/store-inventory/page.tsx.temp'' -Force\")"
     ]
   }
 }

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AlertCircle, ArrowLeft } from "lucide-react";
-import AddProductForm from "@/components/products/AddProductForm";
+import AddProductForm from "@/src/components/products/AddProductForm";
 
 export default function AddProductPage() {
   const router = useRouter();
