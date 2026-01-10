@@ -343,71 +343,128 @@ export default function ViewProductPage({
 
         {/* Specifications for Sheet Items */}
         {product.product_type === "sheet" && specifications && (
-          <div className="space-y-4">
+          <div className="space-y-6">
             <h2 className="text-2xl font-black text-black uppercase border-b-2 border-gray-200 pb-2">
               Sheet Specifications
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {/* Added Thickness and Size here */}
               <div className="p-4 bg-gray-50 rounded-xl border border-gray-200">
-                <div className="font-bold text-gray-600 uppercase tracking-wider text-sm">
-                  Size
+                <div className="font-bold text-gray-600 uppercase tracking-wider text-[10px] mb-1">
+                  Overall Grading
                 </div>
-                <div className="font-bold text-black">
-                  {specifications.dimensions?.size ||
-                    specifications.size ||
-                    "N/A"}
+                <div className="font-black text-xl text-black">
+                  {specifications.grading || "N/A"}
                 </div>
               </div>
 
               <div className="p-4 bg-gray-50 rounded-xl border border-gray-200">
-                <div className="font-bold text-gray-600 uppercase tracking-wider text-sm">
+                <div className="font-bold text-gray-600 uppercase tracking-wider text-[10px] mb-1">
+                  Dimensions (Size)
+                </div>
+                <div className="font-black text-xl text-black">
+                  {specifications.dimensions?.size || "N/A"}
+                </div>
+              </div>
+
+              <div className="p-4 bg-gray-50 rounded-xl border border-gray-200">
+                <div className="font-bold text-gray-600 uppercase tracking-wider text-[10px] mb-1">
                   Thickness
                 </div>
-                <div className="font-bold text-black">
-                  {specifications.dimensions?.thickness ||
-                  specifications.thickness
-                    ? `${
-                        specifications.dimensions?.thickness ||
-                        specifications.thickness
-                      } mm`
+                <div className="font-black text-xl text-black">
+                  {specifications.dimensions?.thickness
+                    ? `${specifications.dimensions.thickness} mm`
                     : "N/A"}
                 </div>
               </div>
+            </div>
 
-              {specifications.finish_type && (
-                <div className="p-4 bg-gray-50 rounded-xl border border-gray-200">
-                  <div className="font-bold text-gray-600 uppercase tracking-wider text-sm">
-                    Finish Type
-                  </div>
-                  <div className="font-bold text-black capitalize">
-                    {specifications.finish_type}
-                  </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              {/* Front Side Feature */}
+              <div className="space-y-3 p-4 bg-blue-50/50 rounded-xl border border-blue-100">
+                <h3 className="font-black text-blue-800 uppercase tracking-widest text-xs border-b border-blue-200 pb-1">
+                  Front Side Details
+                </h3>
+                <div className="flex justify-between">
+                  <span className="text-sm font-bold text-gray-600 uppercase">
+                    Color:
+                  </span>
+                  <span className="text-sm font-black text-black">
+                    {specifications.front_side?.color || "N/A"}
+                  </span>
                 </div>
-              )}
+                <div className="flex justify-between">
+                  <span className="text-sm font-bold text-gray-600 uppercase">
+                    Treatment:
+                  </span>
+                  <span className="text-sm font-black text-black capitalize">
+                    {specifications.front_side?.treatment || "N/A"}
+                  </span>
+                </div>
+                {specifications.front_side?.treatment === "lamination" && (
+                  <div className="flex justify-between">
+                    <span className="text-sm font-bold text-gray-600 uppercase">
+                      Finish:
+                    </span>
+                    <span className="text-sm font-black text-black capitalize">
+                      {specifications.front_side?.finish || "Standard"}
+                    </span>
+                  </div>
+                )}
+                {specifications.front_side?.treatment === "veneering" && (
+                  <div className="flex justify-between">
+                    <span className="text-sm font-bold text-gray-600 uppercase">
+                      Wood Type:
+                    </span>
+                    <span className="text-sm font-black text-black capitalize">
+                      {specifications.front_side?.wood_type || "N/A"}
+                    </span>
+                  </div>
+                )}
+              </div>
 
-              {specifications.color && (
-                <div className="p-4 bg-gray-50 rounded-xl border border-gray-200">
-                  <div className="font-bold text-gray-600 uppercase tracking-wider text-sm">
-                    Color
-                  </div>
-                  <div className="font-bold text-black">
-                    {specifications.color}
-                  </div>
+              {/* Back Side Feature */}
+              <div className="space-y-3 p-4 bg-orange-50/50 rounded-xl border border-orange-100">
+                <h3 className="font-black text-orange-800 uppercase tracking-widest text-xs border-b border-orange-200 pb-1">
+                  Back Side Details
+                </h3>
+                <div className="flex justify-between">
+                  <span className="text-sm font-bold text-gray-600 uppercase">
+                    Color:
+                  </span>
+                  <span className="text-sm font-black text-black">
+                    {specifications.back_side?.color || "N/A"}
+                  </span>
                 </div>
-              )}
-
-              {specifications.lamination && (
-                <div className="p-4 bg-gray-50 rounded-xl border border-gray-200">
-                  <div className="font-bold text-gray-600 uppercase tracking-wider text-sm">
-                    Lamination
-                  </div>
-                  <div className="font-bold text-black capitalize">
-                    {specifications.lamination}
-                  </div>
+                <div className="flex justify-between">
+                  <span className="text-sm font-bold text-gray-600 uppercase">
+                    Treatment:
+                  </span>
+                  <span className="text-sm font-black text-black capitalize">
+                    {specifications.back_side?.treatment || "N/A"}
+                  </span>
                 </div>
-              )}
+                {specifications.back_side?.treatment === "lamination" && (
+                  <div className="flex justify-between">
+                    <span className="text-sm font-bold text-gray-600 uppercase">
+                      Finish:
+                    </span>
+                    <span className="text-sm font-black text-black capitalize">
+                      {specifications.back_side?.finish || "Standard"}
+                    </span>
+                  </div>
+                )}
+                {specifications.back_side?.treatment === "veneering" && (
+                  <div className="flex justify-between">
+                    <span className="text-sm font-bold text-gray-600 uppercase">
+                      Wood Type:
+                    </span>
+                    <span className="text-sm font-black text-black capitalize">
+                      {specifications.back_side?.wood_type || "N/A"}
+                    </span>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         )}

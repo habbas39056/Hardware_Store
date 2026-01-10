@@ -30,21 +30,32 @@ export default function EditProductForm({
     company: product.company || "",
     category: product.category || "",
     warehouse: product.warehouse || "",
+    // Hardware Specs
     primary_unit: "pcs",
     bulk_unit: "",
     ratio: "1",
     cartons: "0",
     pieces_per_carton: "1",
-    finish_type: "",
-    color: "",
-    lamination: "",
-    front_texture: "",
-    back_texture: "",
+    // Sheet Specs (Common)
+    grading: "A",
+    thickness: "",
+    size: "",
+    // Front Side
+    front_color: "",
+    front_treatment: "",
+    front_finish: "",
+    front_wood_type: "",
+    // Back Side
+    back_color: "",
+    back_treatment: "",
+    back_finish: "",
+    back_wood_type: "",
   });
 
   const [existingImages, setExistingImages] = useState({
-    shiny_finish_image_url: "",
-    textured_finish_image_url: "",
+    main_image_url: product.image_url || "",
+    shiny_finish_image_url: "", // Mapping to Front
+    textured_finish_image_url: "", // Mapping to Back
   });
 
   const [restockCartons, setRestockCartons] = useState<string>("0");
@@ -64,7 +75,11 @@ export default function EditProductForm({
             : product.specifications;
 
         if (product.product_type === "sheet") {
+          const front = specs.front_side || {};
+          const back = specs.back_side || {};
+
           setExistingImages({
+            main_image_url: product.image_url || "",
             shiny_finish_image_url:
               specs.shiny_finish_image_url || specs.front_image_url || "",
             textured_finish_image_url:
@@ -73,11 +88,19 @@ export default function EditProductForm({
 
           setFormData((prev) => ({
             ...prev,
-            finish_type: specs.finish_type || "",
-            color: specs.color || "",
-            lamination: specs.lamination || "",
-            front_texture: specs.front_texture || "",
-            back_texture: specs.back_texture || "",
+            grading: specs.grading || "A",
+            size: specs.dimensions?.size || "",
+            thickness: specs.dimensions?.thickness || "",
+            front_color: front.color || specs.color || "",
+            front_treatment:
+              front.treatment ||
+              (specs.lamination === "yes" ? "lamination" : ""),
+            front_finish: front.finish || specs.finish_type || "",
+            front_wood_type: front.wood_type || "",
+            back_color: back.color || "",
+            back_treatment: back.treatment || "",
+            back_finish: back.finish || "",
+            back_wood_type: back.wood_type || "",
           }));
         }
 
@@ -119,19 +142,17 @@ export default function EditProductForm({
 
     try {
       const fd = new FormData();
-
-      // 1. Calculate and Prepare Stock
       let finalStock = parseInt(formData.current_stock) || 0;
+
       if (productType === "hardware") {
-        const addCtns = parseInt(restockCartons) || 0;
-        const addUnits = parseInt(restockUnits) || 0;
-        const ppc = parseInt(formData.pieces_per_carton) || 1;
-        finalStock += addCtns * ppc + addUnits;
+        finalStock +=
+          (parseInt(restockCartons) || 0) *
+            (parseInt(formData.pieces_per_carton) || 1) +
+          (parseInt(restockUnits) || 0);
       } else {
         finalStock += parseInt(restockPcs) || 0;
       }
 
-      // 2. Add Standard Fields
       fd.append("id", product.id);
       fd.append("name", formData.name);
       fd.append("sku", formData.sku);
@@ -143,14 +164,12 @@ export default function EditProductForm({
       fd.append("category", formData.category);
       fd.append("warehouse", formData.warehouse);
 
-      // 3. Handle Images - FIXED LOGIC
-      // If a new file is selected, append it.
+      // --- FIXED IMAGE HANDLING ---
       if (images["main_image"]) fd.append("main_image", images["main_image"]);
       if (images["front_image"])
         fd.append("front_image", images["front_image"]);
       if (images["back_image"]) fd.append("back_image", images["back_image"]);
 
-      // 4. Handle Specifications - FIXED TO ALLOW URL UPDATES
       let specs: any = {};
       if (productType === "hardware") {
         specs = {
@@ -165,19 +184,45 @@ export default function EditProductForm({
         };
       } else {
         specs = {
-          finish_type: formData.finish_type,
-          color: formData.color,
-          lamination: formData.lamination,
-          front_texture: formData.front_texture,
-          back_texture: formData.back_texture,
-          // CRITICAL: If new file uploaded, don't send the old URL in the JSON
-          // This allows the server action to replace it properly
+          dimensions: { thickness: formData.thickness, size: formData.size },
+          grading: formData.grading,
+          // Legacy keys for DB Compatibility
+          color: formData.front_color || "Standard",
+          lamination: formData.front_treatment === "lamination" ? "yes" : "no",
+          finish_type: formData.front_finish || "smooth",
+
+          // CRITICAL IMAGE LOGIC: Replace old URLs with undefined if a new file is selected
           shiny_finish_image_url: images["front_image"]
             ? undefined
             : existingImages.shiny_finish_image_url,
           textured_finish_image_url: images["back_image"]
             ? undefined
             : existingImages.textured_finish_image_url,
+
+          front_side: {
+            color: formData.front_color,
+            treatment: formData.front_treatment,
+            finish:
+              formData.front_treatment === "lamination"
+                ? formData.front_finish
+                : null,
+            wood_type:
+              formData.front_treatment === "veneering"
+                ? formData.front_wood_type
+                : null,
+          },
+          back_side: {
+            color: formData.back_color,
+            treatment: formData.back_treatment,
+            finish:
+              formData.back_treatment === "lamination"
+                ? formData.back_finish
+                : null,
+            wood_type:
+              formData.back_treatment === "veneering"
+                ? formData.back_wood_type
+                : null,
+          },
         };
       }
       fd.append("specifications", JSON.stringify(specs));
@@ -194,152 +239,214 @@ export default function EditProductForm({
     }
   };
 
+  const renderSideSpecs = (side: "front" | "back") => {
+    const prefix = side === "front" ? "front_" : "back_";
+    const treatment = (formData as any)[`${prefix}treatment`];
+    const hasExisting =
+      side === "front"
+        ? existingImages.shiny_finish_image_url
+        : existingImages.textured_finish_image_url;
+
+    return (
+      <div className="space-y-4 p-4 rounded-xl border-2 border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+        <h4 className="text-xs font-black uppercase tracking-wider border-b border-black pb-1 flex justify-between items-center">
+          {side === "front" ? "Front Side" : "Back Side"}
+          {hasExisting && (
+            <span className="text-[8px] bg-green-100 text-green-700 px-1 rounded">
+              IMAGE SAVED
+            </span>
+          )}
+        </h4>
+        <div className="grid grid-cols-1 gap-3">
+          <div className="space-y-1">
+            <label className="text-[10px] font-black uppercase">Color</label>
+            <input
+              name={`${prefix}color`}
+              value={(formData as any)[`${prefix}color`]}
+              onChange={handleChange}
+              className="w-full border-2 border-black p-2 rounded-lg font-bold text-sm"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-[10px] font-black uppercase">
+              Treatment
+            </label>
+            <select
+              name={`${prefix}treatment`}
+              value={treatment}
+              onChange={handleChange}
+              className="w-full border-2 border-black p-2 rounded-lg font-bold text-sm"
+            >
+              <option value="">Select</option>
+              <option value="lamination">Lamination</option>
+              <option value="veneering">Veneering</option>
+            </select>
+          </div>
+          {treatment === "lamination" && (
+            <div className="space-y-1">
+              <label className="text-[10px] font-black uppercase text-blue-600">
+                Finish
+              </label>
+              <select
+                name={`${prefix}finish`}
+                value={(formData as any)[`${prefix}finish`]}
+                onChange={handleChange}
+                className="w-full border-2 border-black p-2 rounded-lg font-bold text-sm bg-blue-50"
+              >
+                <option value="">Select Finish</option>
+                <option value="smooth">Smooth</option>
+                <option value="textured">Textured</option>
+              </select>
+            </div>
+          )}
+          {treatment === "veneering" && (
+            <div className="space-y-1">
+              <label className="text-[10px] font-black uppercase text-orange-600">
+                Wood Type
+              </label>
+              <select
+                name={`${prefix}wood_type`}
+                value={(formData as any)[`${prefix}wood_type`]}
+                onChange={handleChange}
+                className="w-full border-2 border-black p-2 rounded-lg font-bold text-sm bg-orange-50"
+              >
+                <option value="">Select Wood</option>
+                <option value="oak">Oak</option>
+                <option value="ash">Ash</option>
+                <option value="walnut">Walnut</option>
+                <option value="teak">Teak</option>
+              </select>
+            </div>
+          )}
+          <div className="pt-2 border-t border-dashed border-black">
+            <label className="block text-[10px] font-black uppercase mb-1">
+              Update {side} Image
+            </label>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => handleFileChange(e, `${side}_image`)}
+              className="w-full text-[10px] font-bold"
+            />
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-8 text-black">
-      {/* 1. Stock Arrival Section */}
-      <div className="bg-white border-4 border-black p-6 rounded-2xl shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
-        <div className="flex items-center gap-2 mb-6 border-b-2 border-black pb-4">
-          <Truck className="w-6 h-6" />
-          <h2 className="text-xl font-black uppercase italic tracking-tighter">
+    <form
+      onSubmit={handleSubmit}
+      className="space-y-8 text-black max-h-[80vh] overflow-y-auto px-2"
+    >
+      {/* Stock Arrival Section */}
+      <div className="bg-white border-4 border-black p-6 rounded-2xl shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]">
+        <div className="flex items-center gap-2 mb-4 border-b-2 border-black pb-2">
+          <Truck className="w-5 h-5" />
+          <h2 className="text-lg font-black uppercase italic tracking-tighter">
             Stock Arrival
           </h2>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="space-y-2">
-            <label className="block text-[10px] font-black uppercase text-gray-400 italic">
-              Inventory Balance
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="bg-gray-100 p-4 border-2 border-black rounded-xl">
+            <label className="text-[10px] font-black uppercase text-gray-400 italic">
+              Balance
             </label>
-            <div className="w-full border-2 border-black p-4 rounded-xl font-black text-2xl bg-gray-100 flex items-center justify-between">
-              <span>{formData.current_stock}</span> <Package size={20} />
-            </div>
+            <div className="text-2xl font-black">{formData.current_stock}</div>
           </div>
           {productType === "hardware" ? (
             <>
-              <div className="space-y-2">
-                <label className="block text-[10px] font-black uppercase text-blue-600">
-                  Add Cartons
-                </label>
-                <input
-                  type="number"
-                  value={restockCartons}
-                  onChange={(e) => setRestockCartons(e.target.value)}
-                  className="w-full border-2 border-black p-4 rounded-xl font-bold text-2xl"
-                  placeholder="0"
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="block text-[10px] font-black uppercase text-blue-600">
-                  Add Units
-                </label>
-                <input
-                  type="number"
-                  value={restockUnits}
-                  onChange={(e) => setRestockUnits(e.target.value)}
-                  className="w-full border-2 border-black p-4 rounded-xl font-bold text-2xl"
-                  placeholder="0"
-                />
-              </div>
+              <input
+                type="number"
+                value={restockCartons}
+                onChange={(e) => setRestockCartons(e.target.value)}
+                className="border-2 border-black p-4 rounded-xl font-bold text-xl"
+                placeholder="+ Cartons"
+              />
+              <input
+                type="number"
+                value={restockUnits}
+                onChange={(e) => setRestockUnits(e.target.value)}
+                className="border-2 border-black p-4 rounded-xl font-bold text-xl"
+                placeholder="+ Units"
+              />
             </>
           ) : (
-            <div className="md:col-span-2 space-y-2">
-              <label className="block text-[10px] font-black uppercase text-blue-600">
-                Add Sheets
-              </label>
+            <div className="md:col-span-2">
               <input
                 type="number"
                 value={restockPcs}
                 onChange={(e) => setRestockPcs(e.target.value)}
-                className="w-full border-2 border-black p-4 rounded-xl font-bold text-2xl"
-                placeholder="0"
+                className="w-full border-2 border-black p-4 rounded-xl font-bold text-xl"
+                placeholder="+ Add Sheets"
               />
             </div>
           )}
         </div>
-        <p className="mt-4 text-[10px] font-black text-gray-400 italic underline uppercase">
-          * Values added on save.
-        </p>
       </div>
 
-      {/* 2. Image Management */}
-      <div className="bg-gray-50 border-2 border-black p-6 rounded-2xl space-y-4">
-        <div className="flex items-center gap-2 mb-2">
-          <ImageIcon className="w-5 h-5" />
-          <h3 className="font-black uppercase tracking-widest text-sm">
-            Update Images
-          </h3>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {productType === "hardware" ? (
-            <div className="col-span-2">
-              <label className="block text-[10px] font-black uppercase mb-2">
-                Main Image
+      {/* Sheet Specific Grid */}
+      {productType === "sheet" && (
+        <div className="space-y-6">
+          <div className="p-4 border-2 border-black rounded-xl bg-gray-50 grid grid-cols-3 gap-4">
+            <div>
+              <label className="text-[10px] font-black uppercase">
+                Grading
+              </label>
+              <select
+                name="grading"
+                value={formData.grading}
+                onChange={handleChange}
+                className="w-full border-2 border-black p-2 rounded-lg font-bold"
+              >
+                <option value="A">Grade A</option>
+                <option value="B">Grade B</option>
+                <option value="C">Grade C</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-[10px] font-black uppercase">Size</label>
+              <input
+                name="size"
+                value={formData.size}
+                onChange={handleChange}
+                className="w-full border-2 border-black p-2 rounded-lg font-bold"
+              />
+            </div>
+            <div>
+              <label className="text-[10px] font-black uppercase">
+                Thickness
               </label>
               <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => handleFileChange(e, "main_image")}
-                className="w-full border-2 border-dashed border-black p-4 rounded-xl bg-white font-bold cursor-pointer"
+                name="thickness"
+                value={formData.thickness}
+                onChange={handleChange}
+                className="w-full border-2 border-black p-2 rounded-lg font-bold"
               />
             </div>
-          ) : (
-            <>
-              <div className="space-y-2">
-                <label className="block text-[10px] font-black uppercase mb-1">
-                  Front Image
-                </label>
-                {existingImages.shiny_finish_image_url && (
-                  <p className="text-[9px] text-green-600 font-bold mb-1 uppercase">
-                    ✓ Image Exists
-                  </p>
-                )}
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => handleFileChange(e, "front_image")}
-                  className="w-full border-2 border-dashed border-black p-3 rounded-xl bg-white text-xs font-bold"
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="block text-[10px] font-black uppercase mb-1">
-                  Back Image
-                </label>
-                {existingImages.textured_finish_image_url && (
-                  <p className="text-[9px] text-green-600 font-bold mb-1 uppercase">
-                    ✓ Image Exists
-                  </p>
-                )}
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => handleFileChange(e, "back_image")}
-                  className="w-full border-2 border-dashed border-black p-3 rounded-xl bg-white text-xs font-bold"
-                />
-              </div>
-            </>
-          )}
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {renderSideSpecs("front")}
+            {renderSideSpecs("back")}
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* 3. Basic Info Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+      {/* Basic Info */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {[
           { field: "name", label: "Product Name" },
           { field: "sku", label: "SKU" },
           { field: "cost_price", label: "Cost Price ($)" },
           { field: "selling_price", label: "Selling Price (Rs)" },
-          { field: "company", label: "Company" },
-          { field: "category", label: "Category" },
-          { field: "warehouse", label: "Warehouse" },
         ].map(({ field, label }) => (
-          <div key={field} className="space-y-2">
-            <label className="block text-sm font-extrabold uppercase tracking-wider">
-              {label}
-            </label>
+          <div key={field} className="space-y-1">
+            <label className="text-xs font-black uppercase">{label}</label>
             <input
               name={field}
               value={(formData as any)[field]}
               onChange={handleChange}
-              className="w-full border-2 border-black p-4 rounded-xl outline-none font-bold text-lg bg-white"
+              className="w-full border-2 border-black p-3 rounded-xl font-bold"
             />
           </div>
         ))}
@@ -349,16 +456,16 @@ export default function EditProductForm({
         <button
           type="button"
           onClick={onCancel}
-          className="px-6 py-4 border-2 border-black font-black rounded-xl uppercase hover:bg-gray-100 transition-all"
+          className="px-6 py-3 border-2 border-black font-black rounded-xl uppercase hover:bg-gray-100 transition-all"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={isLoading}
-          className="px-10 py-4 bg-black text-white font-black rounded-xl uppercase shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] hover:shadow-none hover:translate-x-1 hover:translate-y-1 transition-all disabled:opacity-50"
+          className="px-10 py-3 bg-black text-white font-black rounded-xl uppercase shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:shadow-none transition-all disabled:opacity-50"
         >
-          {isLoading ? "Saving..." : "Save All Changes"}
+          {isLoading ? "Saving..." : "Update Product"}
         </button>
       </div>
     </form>

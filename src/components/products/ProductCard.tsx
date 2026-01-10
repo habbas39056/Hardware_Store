@@ -3,7 +3,7 @@
 import React from "react";
 import { Product } from "@/types/supabase";
 import Link from "next/link";
-import { Edit, Eye, Package, DollarSign, Hash } from "lucide-react";
+import { Edit, Eye, Package, Hash } from "lucide-react";
 
 interface ProductCardProps {
   product: Product;
@@ -44,104 +44,40 @@ export default function ProductCard({
     <div className="bg-white border-2 border-gray-200 rounded-xl p-6 hover:shadow-lg transition-shadow flex flex-col h-full">
       {/* Product Image */}
       <div className="flex justify-center mb-4">
-        {product.product_type === "sheet" &&
-        specifications &&
-        (specifications.shiny_finish_image_url ||
-          specifications.textured_finish_image_url ||
-          specifications.front_image_url ||
-          specifications.back_image_url ||
-          specifications.image_url ||
-          product.image_url) ? (
+        {product.product_type === "sheet" && specifications ? (
           <div className="flex space-x-2">
-            {(specifications.shiny_finish_image_url ||
+            {(specifications.front_side?.image_url ||
+              specifications.shiny_finish_image_url ||
               specifications.front_image_url) && (
               <img
                 src={
+                  specifications.front_side?.image_url ||
                   specifications.shiny_finish_image_url ||
                   specifications.front_image_url
                 }
                 alt={`${product.name} front`}
                 className="w-16 h-16 object-contain rounded-lg border border-gray-200"
                 onError={(e) => {
-                  const target = e.target as HTMLImageElement;
-                  target.src = "/placeholder-image.jpg";
+                  (e.target as HTMLImageElement).src = "/placeholder-image.jpg";
                 }}
               />
             )}
-            {(specifications.textured_finish_image_url ||
+            {(specifications.back_side?.image_url ||
+              specifications.textured_finish_image_url ||
               specifications.back_image_url) && (
               <img
                 src={
+                  specifications.back_side?.image_url ||
                   specifications.textured_finish_image_url ||
                   specifications.back_image_url
                 }
                 alt={`${product.name} back`}
                 className="w-16 h-16 object-contain rounded-lg border border-gray-200"
                 onError={(e) => {
-                  const target = e.target as HTMLImageElement;
-                  target.src = "/placeholder-image.jpg";
+                  (e.target as HTMLImageElement).src = "/placeholder-image.jpg";
                 }}
               />
             )}
-            {/* Fallback for single image sheets */}
-            {!specifications.shiny_finish_image_url &&
-              !specifications.textured_finish_image_url &&
-              !specifications.front_image_url &&
-              !specifications.back_image_url &&
-              (specifications.image_url || product.image_url) && (
-                <img
-                  src={specifications.image_url || product.image_url}
-                  alt={product.name}
-                  className="w-32 h-32 object-contain rounded-lg"
-                  onError={(e) => {
-                    const target = e.target as HTMLImageElement;
-                    target.src = "/placeholder-image.jpg";
-                  }}
-                />
-              )}
-          </div>
-        ) : product.product_type === "wooden_sheet" &&
-          specifications &&
-          (specifications.front_image_url ||
-            specifications.back_image_url ||
-            specifications.image_url ||
-            product.image_url) ? (
-          <div className="flex space-x-2">
-            {specifications.front_image_url && (
-              <img
-                src={specifications.front_image_url}
-                alt={`${product.name} front`}
-                className="w-16 h-16 object-contain rounded-lg border border-gray-200"
-                onError={(e) => {
-                  const target = e.target as HTMLImageElement;
-                  target.src = "/placeholder-image.jpg";
-                }}
-              />
-            )}
-            {specifications.back_image_url && (
-              <img
-                src={specifications.back_image_url}
-                alt={`${product.name} back`}
-                className="w-16 h-16 object-contain rounded-lg border border-gray-200"
-                onError={(e) => {
-                  const target = e.target as HTMLImageElement;
-                  target.src = "/placeholder-image.jpg";
-                }}
-              />
-            )}
-            {!specifications.front_image_url &&
-              !specifications.back_image_url &&
-              (specifications.image_url || product.image_url) && (
-                <img
-                  src={specifications.image_url || product.image_url}
-                  alt={product.name}
-                  className="w-32 h-32 object-contain rounded-lg"
-                  onError={(e) => {
-                    const target = e.target as HTMLImageElement;
-                    target.src = "/placeholder-image.jpg";
-                  }}
-                />
-              )}
           </div>
         ) : product.image_url ? (
           <img
@@ -149,13 +85,14 @@ export default function ProductCard({
             alt={product.name}
             className="w-32 h-32 object-contain rounded-lg"
             onError={(e) => {
-              const target = e.target as HTMLImageElement;
-              target.src = "/placeholder-image.jpg";
+              (e.target as HTMLImageElement).src = "/placeholder-image.jpg";
             }}
           />
         ) : (
           <div className="w-32 h-32 bg-gray-100 rounded-lg flex items-center justify-center">
-            <span className="text-gray-400 text-sm">No Image</span>
+            <span className="text-gray-400 text-sm font-bold uppercase">
+              No Image
+            </span>
           </div>
         )}
       </div>
@@ -168,12 +105,10 @@ export default function ProductCard({
           </h3>
           {product.product_type && (
             <span
-              className={`text-xs px-2 py-1 rounded-full capitalize ${
+              className={`text-[10px] px-2 py-1 rounded-full font-black uppercase border ${
                 product.product_type === "hardware"
-                  ? "bg-blue-100 text-blue-800"
-                  : product.product_type === "sheet"
-                  ? "bg-purple-100 text-purple-800"
-                  : "bg-green-100 text-green-800"
+                  ? "bg-blue-50 text-blue-700 border-blue-100"
+                  : "bg-purple-50 text-purple-700 border-purple-100"
               }`}
             >
               {product.product_type.replace("_", " ")}
@@ -182,120 +117,83 @@ export default function ProductCard({
         </div>
 
         {product.sku && (
-          <div className="flex items-center text-black text-sm mb-1">
+          <div className="flex items-center text-gray-400 text-sm mb-3">
             <Hash size={12} className="mr-1" />
             <span className="truncate">{product.sku}</span>
           </div>
         )}
 
-        {/* Product-specific details */}
-        {product.product_type === "wooden_sheet" && specifications && (
-          <div className="text-sm text-black mb-2">
-            {specifications.dimensions?.size && (
-              <div>
-                <span className="font-bold">Size:</span>{" "}
-                {specifications.dimensions.size}
-              </div>
-            )}
-            {specifications.dimensions?.thickness && (
-              <div>
-                <span className="font-bold">Thickness:</span>{" "}
-                {specifications.dimensions.thickness}mm
-              </div>
-            )}
-            {specifications.grading && (
-              <div>
-                <span className="font-bold">Grade:</span>{" "}
-                {specifications.grading}
-              </div>
-            )}
-          </div>
-        )}
-
+        {/* Sheet Details (Grade, Thickness, Color) */}
         {product.product_type === "sheet" && specifications && (
-          <div className="text-sm text-black mb-2">
-            {specifications.finish_type && (
-              <div>
-                <span className="font-bold">Finish:</span>{" "}
-                {specifications.finish_type}
-              </div>
-            )}
-            {specifications.color && (
-              <div>
-                <span className="font-bold">Color:</span> {specifications.color}
-              </div>
-            )}
-            {specifications.lamination && (
-              <div>
-                <span className="font-bold">Lamination:</span>{" "}
-                {specifications.lamination}
-              </div>
-            )}
-            {specifications.front_texture && (
-              <div>
-                <span className="font-bold">Front Texture:</span>{" "}
-                {specifications.front_texture}
-              </div>
-            )}
-            {specifications.back_texture && (
-              <div>
-                <span className="font-bold">Back Texture:</span>{" "}
-                {specifications.back_texture}
-              </div>
-            )}
+          <div className="text-sm text-black mb-2 space-y-1 bg-gray-50 p-3 rounded-lg border border-gray-100">
+            <div className="flex justify-between">
+              <span className="font-bold">Grade:</span>
+              <span>{specifications.grading || "N/A"}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="font-bold">Size:</span>
+              <span>{specifications.dimensions?.size || "N/A"}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="font-bold">Color:</span>
+              <span className="truncate ml-4 capitalize">
+                {specifications.front_side?.color ||
+                  specifications.color ||
+                  "N/A"}
+              </span>
+            </div>
           </div>
         )}
 
-        {product.product_type === "hardware" &&
-          specifications &&
-          specifications.units && (
-            <div className="text-sm text-black mb-2">
-              <div>
-                <span className="font-bold">Cartons:</span>{" "}
-                {specifications.units.cartons || "N/A"}
-              </div>
-              <div>
-                <span className="font-bold">Pieces/Carton:</span>{" "}
-                {specifications.units.pieces_per_carton || "N/A"}
-              </div>
-              <div>
-                <span className="font-bold">Total Pieces:</span>{" "}
-                {specifications.units.total_pieces || "N/A"}
-              </div>
+        {/* Hardware Details */}
+        {product.product_type === "hardware" && specifications?.units && (
+          <div className="text-sm text-black mb-2">
+            <div>
+              <span className="font-bold">Total Pieces:</span>{" "}
+              {specifications.units.total_pieces || "N/A"}
             </div>
-          )}
+            <div className="text-xs text-gray-500">
+              {specifications.units.cartons} Cartons x{" "}
+              {specifications.units.pieces_per_carton}
+            </div>
+          </div>
+        )}
 
         {/* Price and Stock */}
-        <div className="flex justify-between items-center mt-3">
-          <div className="flex items-center">
+        <div className="flex justify-between items-center mt-3 pt-3 border-t border-gray-100">
+          <div className="flex flex-col">
+            <span className="text-[9px] font-black uppercase text-gray-400">
+              Price
+            </span>
             <span className="font-bold text-black">
               {formatPrice(product.selling_price)}
             </span>
           </div>
-          <div className="flex items-center">
-            <Package size={14} className="text-black mr-1" />
-            <span className="text-black">
-              {formatStock(product.current_stock)}
+          <div className="flex flex-col items-end">
+            <span className="text-[9px] font-black uppercase text-gray-400">
+              Stock
             </span>
+            <div className="flex items-center font-bold">
+              <Package size={14} className="text-gray-400 mr-1" />
+              {formatStock(product.current_stock)}
+            </div>
           </div>
         </div>
       </div>
 
       {/* Action Buttons */}
-      <div className="flex space-x-2 mt-4 pt-4 border-t border-gray-100">
+      <div className="flex space-x-2 mt-4">
         <Link
           href={`/store-inventory/edit/${product.id}`}
-          className="flex-1 flex items-center justify-center px-3 py-2 bg-gray-100 text-black rounded-lg hover:bg-gray-200 transition-colors text-sm font-bold uppercase tracking-wide"
+          className="flex-1 flex items-center justify-center px-3 py-2 bg-gray-100 text-black rounded-lg hover:bg-gray-200 transition-colors text-xs font-bold uppercase"
         >
-          <Edit size={16} className="mr-1" />
-          Edit
+          <Edit size={14} className="mr-1" /> Edit
         </Link>
         <Link
           href={`/store-inventory/${product.id}`}
-          className="flex-1 flex items-center justify-center px-3 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors text-sm font-bold uppercase tracking-wide"
+          className="flex-1 flex items-center justify-center px-3 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors text-xs font-bold uppercase"
         >
-          <Eye size={16} className="mr-1" />
-          View
+          <Eye size={14} className="mr-1" /> View
         </Link>
       </div>
     </div>
