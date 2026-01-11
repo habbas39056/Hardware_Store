@@ -126,6 +126,12 @@ export default function StoreLayout({
             isActive={pathname === "/pos/create"}
           />
           <SidebarLink
+            href="/store-receive-purchase"
+            icon={ClipboardList}
+            label="Receive Purchase"
+            isActive={pathname === "/store-receive-purchase" || pathname.startsWith("/store-receive-purchase/")}
+          />
+          <SidebarLink
             href="/sales"
             icon={ShoppingCart}
             label="Sale History"

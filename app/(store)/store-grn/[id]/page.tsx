@@ -1,0 +1,328 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { getGRNById } from "@/app/actions/grn-actions";
+import {
+  Calendar,
+  User,
+  Truck,
+  Package,
+  Eye,
+  ArrowLeft,
+  FileText,
+  Image as ImageIcon,
+} from "lucide-react";
+import Link from "next/link";
+
+export default function StoreGRNDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const [grn, setGrn] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchGRN = async () => {
+      try {
+        setLoading(true);
+        const result = await getGRNById(id);
+
+        if (result.success && result.grn) {
+          setGrn(result.grn);
+        } else {
+          setError(result.error || "Failed to load GRN");
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to load GRN");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    if (id) {
+      fetchGRN();
+    }
+  }, [id]);
+
+  if (loading) {
+    return (
+      <div className="p-6 max-w-4xl mx-auto">
+        <Card>
+          <CardContent className="py-12 text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-900 mx-auto mb-4"></div>
+            <p className="text-black">Loading GRN details...</p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (error || !grn) {
+    return (
+      <div className="p-6 max-w-4xl mx-auto">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-red-600">Error Loading GRN</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-black mb-4">{error || "GRN not found"}</p>
+            <Button className="text-black" asChild>
+              <Link href="/store-receive-purchase">
+                Back to Receive Purchase
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6 max-w-6xl mx-auto">
+      <div className="flex justify-between items-center mb-6">
+        <div>
+          <Button variant="outline" asChild className="mb-4">
+            <Link href="/store-receive-purchase">
+              <ArrowLeft className="mr-2 h-4 w-4 text-black" />
+              Back to Receive Purchase
+            </Link>
+          </Button>
+          <h1 className="text-3xl font-bold text-black">GRN Details</h1>
+          <p className="text-black mt-1">View details of Goods Received Note</p>
+        </div>
+      </div>
+
+      <Card className="mb-6">
+        <CardHeader className="border-b">
+          <div className="flex justify-between items-start">
+            <div>
+              <div className="flex items-center gap-3">
+                <CardTitle className="text-2xl text-black">
+                  GRN: {grn.rp_number}
+                </CardTitle>
+                <Badge
+                  className="text-black"
+                  variant={
+                    grn.status === "received"
+                      ? "default"
+                      : grn.status === "partial"
+                      ? "secondary"
+                      : grn.status === "completed"
+                      ? "default"
+                      : "outline"
+                  }
+                >
+                  {grn.status.replace("_", " ").toUpperCase()}
+                </Badge>
+              </div>
+              <div className="flex items-center gap-6 mt-3 text-black">
+                <div className="flex items-center gap-2">
+                  <Calendar className="h-4 w-4" />
+                  <span>
+                    Received:{" "}
+                    {new Date(
+                      grn.received_date || grn.received_at
+                    ).toLocaleDateString()}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <User className="h-4 w-4" />
+                  <span>By: {grn.profiles?.full_name || "Unknown"}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <FileText className="h-4 w-4" />
+                  <span>
+                    PO: {grn.purchase_orders?.id?.slice(0, 8) || "N/A"}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div className="text-right">
+              <div className="flex items-center gap-4">
+                <div className="flex items-center gap-2">
+                  <Truck className="h-4 w-4 text-black" />
+                  <span className="text-black">
+                    {grn.vehicle_number || "N/A"}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <User className="h-4 w-4 text-black" />
+                  <span className="text-black">{grn.driver_name || "N/A"}</span>
+                </div>
+              </div>
+              <p className="text-sm text-black mt-2">
+                Created: {new Date(grn.created_at).toLocaleString()}
+              </p>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="pt-6">
+          {grn.notes && (
+            <div className="mb-6 p-4 bg-muted rounded-md">
+              <h3 className="font-medium text-black mb-2 flex items-center gap-2">
+                <FileText className="h-4 w-4" />
+                Notes
+              </h3>
+              <p className="text-black">{grn.notes}</p>
+            </div>
+          )}
+
+          {/* Delivery Images */}
+          {(grn.driver_image_url || grn.vehicle_image_url) && (
+            <div className="mb-6">
+              <h3 className="text-lg font-medium text-black mb-3 flex items-center gap-2">
+                <ImageIcon className="h-5 w-5" />
+                Delivery Images
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {grn.driver_image_url && (
+                  <div className="border rounded-lg overflow-hidden">
+                    <div className="p-2 bg-muted text-sm font-medium text-black capitalize">
+                      Driver Image
+                    </div>
+                    <img
+                      src={grn.driver_image_url}
+                      alt="Driver image"
+                      className="w-full h-48 object-contain bg-white"
+                    />
+                  </div>
+                )}
+                {grn.vehicle_image_url && (
+                  <div className="border rounded-lg overflow-hidden">
+                    <div className="p-2 bg-muted text-sm font-medium text-black capitalize">
+                      Vehicle Image
+                    </div>
+                    <img
+                      src={grn.vehicle_image_url}
+                      alt="Vehicle image"
+                      className="w-full h-48 object-contain bg-white"
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Items Section */}
+          <div>
+            <h3 className="text-lg font-medium text-black mb-3 flex items-center gap-2">
+              <Package className="h-5 w-5" />
+              Received Items ({grn.grn_items?.length || 0})
+            </h3>
+
+            <div className="border rounded-lg overflow-hidden">
+              <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-black uppercase tracking-wider">
+                      Product
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-black uppercase tracking-wider">
+                      Ordered Qty
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-black uppercase tracking-wider">
+                      Received Qty
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-black uppercase tracking-wider">
+                      Status
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-black uppercase tracking-wider">
+                      Type
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {grn.grn_items && grn.grn_items.length > 0 ? (
+                    grn.grn_items.map((item: any) => {
+                      const isShortage =
+                        item.ordered_qty > 0 &&
+                        item.received_qty < item.ordered_qty;
+                      const isExcess =
+                        item.ordered_qty > 0 &&
+                        item.received_qty > item.ordered_qty;
+
+                      return (
+                        <tr
+                          key={item.id}
+                          className={item.is_extra ? "bg-blue-50" : ""}
+                        >
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="text-sm font-medium text-black">
+                              {item.product_name}
+                            </div>
+                            {item.notes && (
+                              <div className="text-xs text-black italic">
+                                {item.notes}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-black">
+                            {item.ordered_qty}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                            {item.received_qty}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm">
+                            {isShortage && (
+                              <span className="inline-flex items-center gap-1 text-red-600">
+                                <span>
+                                  Short by{" "}
+                                  {item.ordered_qty - item.received_qty}
+                                </span>
+                              </span>
+                            )}
+                            {isExcess && (
+                              <span className="inline-flex items-center gap-1 text-yellow-600">
+                                <span>
+                                  Excess by{" "}
+                                  {item.received_qty - item.ordered_qty}
+                                </span>
+                              </span>
+                            )}
+                            {!isShortage &&
+                              !isExcess &&
+                              item.ordered_qty > 0 && (
+                                <span className="inline-flex items-center gap-1 text-green-600">
+                                  <span>Exact Match</span>
+                                </span>
+                              )}
+                            {item.is_extra && (
+                              <span className="inline-flex items-center gap-1 text-blue-600">
+                                <span>Extra Item</span>
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap ">
+                            <Badge
+                              className="text-black"
+                              variant={item.is_extra ? "secondary" : "outline"}
+                            >
+                              {item.is_extra ? "Extra" : "Original"}
+                            </Badge>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  ) : (
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className="px-6 py-4 text-center text-sm text-black"
+                      >
+                        No items recorded for this GRN.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

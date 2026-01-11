@@ -89,16 +89,42 @@ export interface PurchaseOrderItem {
   product_name: string;
   requested_qty: number;
   approved_qty?: number;
-  received_qty?: number;
+  received_qty: number;
 }
 
 export interface GRN {
   id: string;
-  po_id?: string;
-  store_id?: string;
+  po_id: string;
+  store_id: string;
+  rp_number: string;
+  received_at: string;  // Changed from received_date to match your schema
+  received_date?: string;  // Optional alias for compatibility
+  driver_name?: string;
+  vehicle_number?: string;
+  notes?: string;
   received_by?: string;
-  image_url?: string;
-  uploaded_at: string;
+  status: "pending" | "received" | "partial" | "completed";
+  driver_image_url?: string;  // Direct image URL in grns table
+  vehicle_image_url?: string;  // Direct image URL in grns table
+  created_at: string;
+  updated_at: string;
+}
+
+// GRNImage interface removed as your schema stores image URLs directly in the grns table
+// driver_image_url and vehicle_image_url are now part of the GRN interface
+
+export interface GRNItem {
+  id: string;
+  grn_id: string;
+  po_item_id?: string;
+  product_id: string;
+  product_name: string;
+  ordered_qty: number;
+  received_qty: number;
+  is_extra: boolean;
+  notes?: string;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface Sale {

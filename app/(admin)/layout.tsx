@@ -71,6 +71,13 @@ export default function AdminLayout({
           />
 
           <SidebarLink
+            href="/admin-grn"
+            icon={FileText}
+            label="View GRNs"
+            isActive={pathname === "/admin-grn"}
+          />
+
+          <SidebarLink
             href="/admin-sales"
             icon={FileText}
             label="Sales"
