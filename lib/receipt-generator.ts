@@ -42,7 +42,7 @@ export async function generatePOReceiptHTML(poId: string): Promise<string> {
 
   // Calculate totals
   let totalAmount = 0;
-  po.purchase_order_items.forEach(item => {
+  po.purchase_order_items.forEach((item: any) => {
     const price = item.products?.cost_price || 0;
     totalAmount += (price * (item.approved_qty || item.requested_qty));
   });
@@ -101,7 +101,7 @@ export async function generatePOReceiptHTML(poId: string): Promise<string> {
       </tr>
     </thead>
     <tbody>
-      ${po.purchase_order_items.map(item => `
+      ${po.purchase_order_items.map((item: any) => `
         <tr>
           <td>${item.products?.name || item.product_name}</td>
           <td>${item.products?.sku || "N/A"}</td>
@@ -166,7 +166,7 @@ export async function generateGRNReceiptHTML(grnId: string): Promise<string> {
 
   // Calculate totals
   let totalReceived = 0;
-  grn.grn_items.forEach(item => {
+  grn.grn_items.forEach((item: any) => {
     totalReceived += item.received_qty;
   });
 
@@ -225,7 +225,7 @@ export async function generateGRNReceiptHTML(grnId: string): Promise<string> {
       </tr>
     </thead>
     <tbody>
-      ${grn.grn_items.map(item => `
+      ${grn.grn_items.map((item: any) => `
         <tr>
           <td>${item.product_name}</td>
           <td>${item.products?.sku || "N/A"}</td>

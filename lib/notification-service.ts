@@ -145,7 +145,7 @@ export async function getUnreadNotificationCount(): Promise<number> {
 
     const { count, error } = await supabase
       .from("notifications")
-      .select("*", { count: true, head: true })
+      .select("*", { count: 'exact', head: true })
       .eq("user_id", user.id)
       .eq("read", false);
 

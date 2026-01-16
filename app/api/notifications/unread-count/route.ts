@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
     // Get count
     const { count, error: countError } = await supabase
       .from("notifications")
-      .select("*", { count: true, head: true })
+      .select("*", { count: 'exact', head: true })
       .eq("user_id", user.id)
       .eq("read", false);
 
