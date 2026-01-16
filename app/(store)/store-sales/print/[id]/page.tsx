@@ -1,7 +1,34 @@
 import { createClient } from "@/lib/supabase/server";
 import { notFound, redirect } from "next/navigation";
 
-// ... (Interface remains same as your snippet)
+interface SaleWithItems {
+  id: string;
+  receipt_number: string;
+  total_amount: number;
+  discount: number;
+  final_amount: number;
+  payment_type: string;
+  created_at: string;
+  is_admin_sale: boolean;
+  is_credit_sale: boolean;
+  is_online_sale: boolean;
+  online_sale_image_url: string | null;
+  credit_customer_name: string;
+  credit_paid: boolean;
+  credit_amount_paid: number;
+  store_id: string;
+  customer: { name: string } | null;
+  store: { name: string } | null;
+  items: Array<{
+    quantity: number;
+    unit_price: number;
+    item_size: string;
+    item_length: string;
+    item_width: string;
+    item_thickness: string;
+    product: { name: string; product_type: string | null } | null;
+  }> | null;
+}
 
 export default async function PrintSaleReceipt({
   params,
@@ -22,14 +49,12 @@ export default async function PrintSaleReceipt({
     .eq("id", user.id)
     .single();
 
-  if (!profile) redirect("/login");
-
   const { data: rawSale, error } = await supabase
     .from("sales")
     .select(
       `
       id, receipt_number, total_amount, discount, final_amount, payment_type, created_at,
-      is_admin_sale, is_credit_sale, is_online_sale, credit_customer_name, credit_paid,
+      is_admin_sale, is_credit_sale, is_online_sale, online_sale_image_url, credit_customer_name, credit_paid,
       credit_amount_paid, store_id,
       customer:customers (name),
       store:stores (name),
@@ -43,6 +68,10 @@ export default async function PrintSaleReceipt({
     .single();
 
   if (error || !rawSale) notFound();
+
+  if (!profile || (profile.role !== "admin" && rawSale.store_id !== profile.store_id)) {
+    notFound();
+  }
 
   const sale: SaleWithItems = {
     ...rawSale,

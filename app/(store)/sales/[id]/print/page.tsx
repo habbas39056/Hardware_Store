@@ -12,6 +12,7 @@ interface SaleWithItems {
   is_admin_sale: boolean;
   is_credit_sale: boolean;
   is_online_sale: boolean;
+  online_sale_image_url: string | null;
   credit_customer_name: string;
   credit_paid: boolean;
   credit_amount_paid: number;
@@ -25,7 +26,7 @@ interface SaleWithItems {
     item_length: string;
     item_width: string;
     item_thickness: string;
-    product: { name: string; product_type: string } | null;
+    product: { name: string; product_type: string | null } | null;
   }> | null;
 }
 
@@ -66,6 +67,7 @@ export default async function PrintReceiptPage({ params }: { params: Promise<{ i
       is_admin_sale,
       is_credit_sale,
       is_online_sale,
+      online_sale_image_url,
       credit_customer_name,
       credit_paid,
       credit_amount_paid,

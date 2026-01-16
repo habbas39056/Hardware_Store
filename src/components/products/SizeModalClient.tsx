@@ -222,8 +222,6 @@ export default function SizeModalClient({ products, storeId, stores = [] }: Size
           setCreditCustomerName("");
           setIsOnlineSale(false);
           setOnlineSaleImage(null);
-        } else {
-          alert(result.error || "Failed to record sale");
         }
       } catch (error) {
         console.error("Error processing sale:", error);

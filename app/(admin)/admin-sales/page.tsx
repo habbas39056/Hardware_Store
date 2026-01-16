@@ -154,15 +154,19 @@ export default async function AdminSalesPage({
   }
 
   /* ================= TRANSFORM DATA ================= */
-  // Helper to safely extract name from Object OR Array
+  // Helper to safely extract name and product_type from Object OR Array
   const extractName = (
-    entity: { name: string } | Array<{ name: string }> | null
-  ): { name: string } | null => {
+    entity: { name: string; product_type?: string | null } | Array<{ name: string; product_type?: string | null }> | null
+  ): { name: string; product_type: string | null } | null => {
     if (!entity) return null;
     if (Array.isArray(entity)) {
-      return entity.length > 0 ? { name: entity[0].name } : null;
+      if (entity.length > 0) {
+        const item = entity[0];
+        return { name: item.name, product_type: item.product_type ?? null };
+      }
+      return null;
     }
-    return { name: entity.name };
+    return { name: entity.name, product_type: entity.product_type ?? null };
   };
 
   const allSales: Sale[] = (rawSales as unknown as RawSale[]).map((sale) => ({
@@ -193,7 +197,7 @@ export default async function AdminSalesPage({
             item_length: item.item_length,
             item_width: item.item_width,
             item_thickness: item.item_thickness,
-            product: extractName(item.product) || { name: "Unknown Product", product_type: null as string | null },
+            product: extractName(item.product) || { name: "Unknown Product", product_type: null },
           }))
         : null,
   }));
