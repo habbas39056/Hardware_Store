@@ -9,9 +9,14 @@ import {
   ReceiptText,
   User,
   CreditCard,
+  Banknote,
   Search,
   FileText,
+  Printer,
+  Eye,
+  Edit,
 } from "lucide-react";
+import Link from "next/link";
 
 /* ================= TYPES ================= */
 
@@ -25,15 +30,22 @@ interface Sale {
   created_at: string;
   is_admin_sale: boolean;
   is_credit_sale: boolean;
+  is_online_sale: boolean;
+  online_sale_image_url: string | null;
   credit_customer_name: string;
   credit_paid: boolean;
   credit_amount_paid: number;
+  store_id: string;
   customer: { name: string } | null;
   store: { name: string } | null;
   items: Array<{
     quantity: number;
     unit_price: number;
-    product: { name: string };
+    item_size: string;
+    item_length: string;
+    item_width: string;
+    item_thickness: string;
+    product: { name: string; product_type: string | null };
   }> | null;
 }
 
@@ -86,68 +98,67 @@ export default function AdminSalesClient({
   /* ================= RENDER ================= */
 
   return (
-    // Background allows high contrast
-    <div className="min-h-screen bg-white p-8 pb-20 font-sans">
+    <div className="min-h-screen bg-gray-50 p-4 md:p-8 pb-20 font-sans">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
         <div className="mb-10 border-b-4 border-black pb-8">
           <div className="flex items-center gap-4 mb-2">
-            <div className="bg-black text-white p-2 rounded-none">
+            <div className="bg-black text-white p-2 rounded-none shrink-0">
               <ReceiptText size={40} strokeWidth={3} />
             </div>
-            <h1 className="text-5xl font-black text-black uppercase tracking-tighter">
+            <h1 className="text-3xl md:text-5xl font-black text-black uppercase tracking-tighter">
               Sales Dashboard
             </h1>
           </div>
-          <p className="text-black font-black text-lg ml-16 uppercase tracking-wide">
+          <p className="text-black font-black text-sm md:text-lg ml-2 md:ml-16 uppercase tracking-wide">
             View all sales across all stores
           </p>
         </div>
 
         {/* Stats Overview */}
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-6 mb-12">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-12">
           <StatCard
             title="Total Sales"
             value={filteredSales.length}
-            icon={<Package size={24} />}
+            icon={<Package size={20} />}
           />
           <StatCard
-            title="Total Revenue"
+            title="Revenue"
             value={`Rs ${filteredSales
-              .reduce((sum, sale) => sum + (sale.final_amount || 0), 0)
-              .toFixed(2)}`}
-            icon={<DollarSign size={24} />}
+              .reduce((sum, s) => sum + (s.final_amount || 0), 0)
+              .toLocaleString()}`}
+            icon={<DollarSign size={20} />}
           />
           <StatCard
-            title="Total Discounts"
+            title="Discounts"
             value={`Rs ${filteredSales
-              .reduce((sum, sale) => sum + (sale.discount || 0), 0)
-              .toFixed(2)}`}
-            icon={<DollarSign size={24} />}
+              .reduce((sum, s) => sum + (s.discount || 0), 0)
+              .toLocaleString()}`}
+            icon={<DollarSign size={20} />}
           />
           <StatCard
-            title="Avg. Sale"
+            title="Avg Sale"
             value={`Rs ${
               filteredSales.length
                 ? (
                     filteredSales.reduce(
-                      (sum, sale) => sum + (sale.final_amount || 0),
+                      (sum, s) => sum + (s.final_amount || 0),
                       0
                     ) / filteredSales.length
-                  ).toFixed(2)
-                : "0.00"
+                  ).toFixed(0)
+                : 0
             }`}
-            icon={<CreditCard size={24} />}
+            icon={<CreditCard size={20} />}
           />
           <StatCard
-            title="Credit Sales"
+            title="Credit"
             value={creditSalesCount}
-            icon={<CreditCard size={24} />}
+            icon={<CreditCard size={20} />}
           />
         </div>
 
         {/* Search */}
-        <div className="bg-white p-6 mb-8 border-4 border-black shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
+        <div className="bg-white p-4 md:p-6 mb-8 border-4 border-black shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
           <form action="/admin-sales" method="get">
             <div className="flex flex-col md:flex-row gap-4">
               <div className="relative flex-1">
@@ -160,44 +171,44 @@ export default function AdminSalesClient({
                   type="text"
                   name="query"
                   defaultValue={searchQuery}
-                  placeholder="SEARCH RECEIPT # OR CREDIT CUSTOMER..."
-                  className="w-full pl-14 pr-4 py-4 border-4 border-black text-black font-black placeholder:text-gray-500 uppercase focus:outline-none focus:ring-4 focus:ring-black/20"
+                  placeholder="SEARCH RECEIPT # OR CUSTOMER..."
+                  className="w-full pl-14 pr-4 py-4 border-4 border-black text-black font-black placeholder:text-gray-500 uppercase focus:outline-none"
                 />
               </div>
-              <button className="bg-black text-white text-xl font-black py-4 px-8 uppercase border-4 border-black hover:bg-white hover:text-black transition-colors shadow-[4px_4px_0px_0px_rgba(0,0,0,0.2)]">
+              <button className="bg-black text-white text-xl font-black py-4 px-8 uppercase border-4 border-black hover:bg-white hover:text-black transition-all active:translate-y-1">
                 Search
               </button>
             </div>
           </form>
         </div>
 
-        {/* Table */}
-        <div className="border-4 border-black overflow-hidden shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
+        {/* Table Container */}
+        <div className="border-4 border-black bg-white shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
           <div className="overflow-x-auto">
-            <table className="w-full bg-white">
-              <thead className="bg-black border-b-4 border-black">
+            <table className="w-full text-left border-collapse">
+              <thead className="bg-black text-white">
                 <tr>
-                  {[
-                    "Receipt #",
-                    "Store",
-                    "Date",
-                    "Customer",
-                    "Status",
-                    "Items",
-                    "Total",
-                    "Discount",
-                    "Final",
-                    "Type",
-                    "Admin",
-                    "Action",
-                  ].map((h) => (
-                    <th
-                      key={h}
-                      className="py-5 px-6 text-left text-white font-black text-sm uppercase tracking-wider"
-                    >
-                      {h}
-                    </th>
-                  ))}
+                  <th className="py-4 px-4 font-black uppercase text-xs">
+                    Receipt #
+                  </th>
+                  <th className="py-4 px-4 font-black uppercase text-xs hidden md:table-cell">
+                    Store
+                  </th>
+                  <th className="py-4 px-4 font-black uppercase text-xs hidden lg:table-cell">
+                    Date
+                  </th>
+                  <th className="py-4 px-4 font-black uppercase text-xs">
+                    Customer
+                  </th>
+                  <th className="py-4 px-4 font-black uppercase text-xs hidden sm:table-cell">
+                    Status
+                  </th>
+                  <th className="py-4 px-4 font-black uppercase text-xs">
+                    Final
+                  </th>
+                  <th className="py-4 px-4 font-black uppercase text-xs text-center sticky right-0 bg-black">
+                    Actions
+                  </th>
                 </tr>
               </thead>
 
@@ -205,99 +216,88 @@ export default function AdminSalesClient({
                 {filteredSales.map((sale) => (
                   <tr
                     key={sale.id}
-                    className="hover:bg-gray-100 transition-colors"
+                    className="hover:bg-yellow-50 transition-colors"
                   >
-                    <td className="py-4 px-6 font-black text-black uppercase">
+                    <td className="py-4 px-4 font-black text-black text-sm">
                       {sale.receipt_number}
                     </td>
 
-                    <td className="py-4 px-6 font-bold text-black">
+                    <td className="py-4 px-4 font-bold text-gray-700 text-sm hidden md:table-cell">
                       {sale.store?.name || "N/A"}
                     </td>
 
-                    <td className="py-4 px-6">
-                      <div className="flex items-center gap-2 font-bold text-black">
-                        <Calendar size={18} strokeWidth={3} />
+                    <td className="text-black py-4 px-4 text-sm hidden lg:table-cell">
+                      <div className="flex items-center gap-1 font-bold">
+                        <Calendar size={14} />
                         {new Date(sale.created_at).toLocaleDateString()}
                       </div>
                     </td>
 
-                    <td className="py-4 px-6">
-                      <div className="flex items-center gap-2 font-bold text-black">
-                        <User size={18} strokeWidth={3} />
-                        {sale.customer?.name || "N/A"}
+                    <td className="py-4 px-4">
+                      <div className="text-sm font-black text-black truncate max-w-[120px]">
+                        {sale.customer?.name ||
+                          sale.credit_customer_name ||
+                          "Guest"}
                       </div>
                     </td>
 
-                    <td className="py-4 px-6">
+                    <td className="py-4 px-4 hidden sm:table-cell">
                       {sale.is_credit_sale ? (
-                        <div className="space-y-1">
-                          <span className="inline-block border-2 border-black bg-white px-2 py-0.5 text-xs font-black uppercase text-black">
-                            Credit
-                          </span>
-                          <span className="text-xs font-black block text-black uppercase">
-                            {sale.credit_customer_name}
-                          </span>
-                          <span className="text-xs font-black block uppercase">
-                            {sale.credit_paid ? (
-                              <span className="text-black bg-green-200 px-1 border border-black">
-                                PAID
-                              </span>
-                            ) : (
-                              <span className="text-black bg-red-200 px-1 border border-black">
-                                UNPAID
-                              </span>
-                            )}
-                          </span>
-                        </div>
+                        <span
+                          className={`text-[10px] font-black px-2 py-1 border-2 border-black uppercase ${
+                            sale.credit_paid ? "bg-green-400" : "bg-red-400"
+                          }`}
+                        >
+                          {sale.credit_paid ? "Paid" : "Unpaid"}
+                        </span>
                       ) : (
-                        <span className="font-bold text-black uppercase">
+                        <span className="text-black text-[10px] font-black px-2 py-1 border-2 border-black bg-gray-200 uppercase">
                           Cash
                         </span>
                       )}
                     </td>
 
-                    <td className="py-4 px-6 text-black font-bold">
-                      {sale.items?.slice(0, 2).map((item, i) => (
-                        <div key={i} className="text-sm">
-                          {item.product.name} ({item.quantity})
-                        </div>
-                      ))}
+                    <td className="py-4 px-4 font-black text-black">
+                      Rs {sale.final_amount.toFixed(0)}
                     </td>
 
-                    <td className="py-4 px-6 font-bold text-black">
-                      Rs {sale.total_amount.toFixed(2)}
-                    </td>
-
-                    <td className="py-4 px-6 font-black text-black">
-                      {/* Kept negative sign, removed red color */}
-                      {sale.discount > 0
-                        ? `-${sale.discount.toFixed(2)}`
-                        : "0.00"}
-                    </td>
-
-                    <td className="py-4 px-6 font-black text-black text-lg">
-                      Rs {sale.final_amount.toFixed(2)}
-                    </td>
-
-                    <td className="py-4 px-6 font-black uppercase text-black">
-                      {sale.payment_type}
-                    </td>
-
-                    <td className="py-4 px-6 font-bold text-black uppercase">
-                      {sale.is_admin_sale ? "Yes" : "No"}
-                    </td>
-
-                    <td className="py-4 px-6">
-                      {sale.is_credit_sale && (
-                        <button
-                          onClick={() => handleEditClick(sale)}
-                          className="bg-black text-white hover:bg-white hover:text-black border-2 border-black font-black py-2 px-4 inline-flex items-center gap-2 uppercase text-xs transition-all"
+                    {/* ACTION BUTTONS: Sticky for visibility */}
+                    <td className="py-4 px-4 sticky right-0 bg-white border-l-2 border-black">
+                      <div className="flex items-center justify-center gap-2">
+                        <Link
+                          href={`/admin-sales/view/${sale.id}`}
+                          className="p-2 bg-black text-white hover:bg-white hover:text-black border-2 border-black transition-colors"
+                          title="View"
                         >
-                          <FileText size={14} />
-                          Edit
-                        </button>
-                      )}
+                          <Eye size={18} strokeWidth={3} />
+                        </Link>
+
+                        <Link
+                          href={`/admin-sales/print/${sale.id}`}
+                          className="p-2 bg-blue-500 text-white hover:bg-white hover:text-blue-500 border-2 border-black transition-colors"
+                          title="Print"
+                        >
+                          <Printer size={18} strokeWidth={3} />
+                        </Link>
+
+                        {sale.is_credit_sale ? (
+                          <button
+                            onClick={() => handleEditClick(sale)}
+                            className="p-2 bg-yellow-400 text-black hover:bg-black hover:text-yellow-400 border-2 border-black transition-colors"
+                            title="Edit Credit"
+                          >
+                            <FileText size={18} strokeWidth={3} />
+                          </button>
+                        ) : (
+                          <Link
+                            href={`/admin-sales/edit/${sale.id}`}
+                            className="p-2 bg-green-500 text-white hover:bg-white hover:text-green-500 border-2 border-black transition-colors"
+                            title="Edit"
+                          >
+                            <Edit size={18} strokeWidth={3} />
+                          </Link>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -332,19 +332,15 @@ function StatCard({
   icon: React.ReactNode;
 }) {
   return (
-    <div className="bg-white p-6 border-4 border-black shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] hover:translate-x-1 hover:translate-y-1 hover:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] transition-all">
-      <div className="flex items-start justify-between">
+    <div className="bg-white p-4 border-4 border-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+      <div className="flex items-center justify-between gap-2">
         <div>
-          <p className="text-black font-black uppercase text-xs tracking-wider mb-2">
+          <p className="text-[10px] font-black uppercase text-gray-500 tracking-wider leading-none mb-1">
             {title}
           </p>
-          <p className="text-3xl font-black text-black break-all leading-none">
-            {value}
-          </p>
+          <p className="text-xl font-black text-black leading-none">{value}</p>
         </div>
-        <div className="bg-black text-white p-3 border-2 border-black">
-          {icon}
-        </div>
+        <div className="bg-black text-white p-2 shrink-0">{icon}</div>
       </div>
     </div>
   );
