@@ -17,11 +17,13 @@ import {
   Image,
   Plus,
   Minus,
+  Download,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { getGRNsForStore } from "@/app/actions/grn-actions";
+import DownloadReceiptButton from "@/components/DownloadReceiptButton";
 
 // Define interfaces to match the query result
 interface GRNItemWithProduct extends GRNItem {
@@ -152,23 +154,31 @@ export default async function AdminGRNPage() {
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="flex items-center gap-2">
-                      <div className="flex items-center gap-1">
-                        <Truck className="h-4 w-4 text-muted-foreground text-black" />
-                        <span className="text-sm text-black">
-                          {grn.vehicle_number || "N/A"}
-                        </span>
+                    <div className="flex flex-col items-end gap-2">
+                      <div className="flex items-center gap-2">
+                        <DownloadReceiptButton id={grn.id} type="grn">
+                          <button className="px-3 py-1 bg-gray-100 hover:bg-gray-200 rounded text-xs text-gray-700 font-medium flex items-center gap-1">
+                            <Download className="h-3 w-3" />
+                            Receipt
+                          </button>
+                        </DownloadReceiptButton>
+                        <div className="flex items-center gap-1">
+                          <Truck className="h-4 w-4 text-muted-foreground text-black" />
+                          <span className="text-sm text-black">
+                            {grn.vehicle_number || "N/A"}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <User className="h-4 w-4 text-muted-foreground text-black" />
+                          <span className="text-sm text-black">
+                            {grn.driver_name || "N/A"}
+                          </span>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1">
-                        <User className="h-4 w-4 text-muted-foreground text-black" />
-                        <span className="text-sm text-black">
-                          {grn.driver_name || "N/A"}
-                        </span>
-                      </div>
+                      <p className="text-sm text-black mt-1">
+                        Created: {new Date(grn.created_at).toLocaleString()}
+                      </p>
                     </div>
-                    <p className="text-sm text-black mt-1">
-                      Created: {new Date(grn.created_at).toLocaleString()}
-                    </p>
                   </div>
                 </div>
                 {grn.notes && (

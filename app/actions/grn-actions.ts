@@ -10,6 +10,8 @@ import { revalidatePath } from "next/cache";
 
 import { redirect } from "next/navigation";
 
+import { sendNotification } from "@/lib/notification-service";
+
 export async function createGRN(
   formData: FormData
 ): Promise<ServerActionResponse> {
@@ -629,6 +631,9 @@ export async function createGRN(
       }
     }
 
+    // Send notification to store users about the new GRN
+    await notifyStoreUsersOfNewGRN(newGRN.id, profile.store_id);
+
     return { success: true, message: "GRN created successfully" };
   } catch (error) {
     return {
@@ -636,6 +641,36 @@ export async function createGRN(
 
       error: error instanceof Error ? error.message : "Unknown error occurred",
     };
+  }
+}
+
+async function notifyStoreUsersOfNewGRN(grnId: string, storeId: string) {
+  try {
+    const supabase = await createClient();
+
+    // Get all users for this store (admins and store users)
+    const { data: storeProfiles, error: profileError } = await supabase
+      .from("profiles")
+      .select("id, full_name, role")
+      .eq("store_id", storeId);
+
+    if (profileError || !storeProfiles) {
+      console.error("Error fetching store profiles:", profileError);
+      return;
+    }
+
+    // Send notification to each user
+    for (const user of storeProfiles) {
+      await sendNotification(
+        user.id,
+        "new_grn",
+        "New Goods Received Note Created",
+        `A new GRN (#${grnId.substring(0, 8)}) has been created for this store.`,
+        { grn_id: grnId, store_id: storeId }
+      );
+    }
+  } catch (error) {
+    console.error("Error sending notification to store users:", error);
   }
 }
 

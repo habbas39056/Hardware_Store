@@ -6,6 +6,7 @@ import { PurchaseOrder, PurchaseOrderItem } from "@/types/supabase";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { generatePONumber } from "@/lib/po-number-generator";
+import { sendNotification } from "@/lib/notification-service";
 export async function createPO(
   formData: FormData
 ): Promise<ServerActionResponse> {
@@ -126,12 +127,46 @@ export async function createPO(
       };
     }
 
+    // Send notification to admins about the new PO
+    await notifyAdminsOfNewPO(newPO.id, profile.store_id);
+
     return { success: true, message: "Purchase order created successfully" };
   } catch (error) {
     return {
       success: false,
       error: error instanceof Error ? error.message : "Unknown error occurred",
     };
+  }
+}
+
+async function notifyAdminsOfNewPO(poId: string, storeId: string) {
+  try {
+    const supabase = await createClient();
+
+    // Get all admin users for this store
+    const { data: adminProfiles, error: profileError } = await supabase
+      .from("profiles")
+      .select("id, full_name")
+      .eq("store_id", storeId)
+      .eq("role", "admin");
+
+    if (profileError || !adminProfiles) {
+      console.error("Error fetching admin profiles:", profileError);
+      return;
+    }
+
+    // Send notification to each admin
+    for (const admin of adminProfiles) {
+      await sendNotification(
+        admin.id,
+        "new_po",
+        "New Purchase Order Created",
+        `A new purchase order (#${poId.substring(0, 8)}) has been created and requires your review.`,
+        { po_id: poId, store_id: storeId }
+      );
+    }
+  } catch (error) {
+    console.error("Error sending notification to admins:", error);
   }
 }
 
@@ -170,7 +205,7 @@ export async function updatePOStatus(
       | "completed";
 
     // 3. Check if user has permission to update this PO
-    // Both store users and admins assigned to a store can only update POs from their store
+    // Admins can update any PO, but store users can only update POs from their store
     const { data: po, error: poError } = await supabase
       .from("purchase_orders")
       .select("store_id")
@@ -181,9 +216,8 @@ export async function updatePOStatus(
       return { success: false, error: "Purchase order not found" };
     }
 
-    const hasPermission = po.store_id === profile.store_id;
-
-    if (!hasPermission) {
+    // Admins can update any PO, but store users can only update POs from their store
+    if (profile.role !== "admin" && po.store_id !== profile.store_id) {
       return {
         success: false,
         error: "Not authorized to update this purchase order",
@@ -280,8 +314,16 @@ export async function approvePOItem(
       : item.purchase_orders;
 
     // Verify admin has access to this PO
-    // We check if parentPO exists AND if the store IDs match
-    if (!parentPO || parentPO.store_id !== profile.store_id) {
+    // Admins can approve any PO, but store users can only approve POs from their store
+    if (!parentPO) {
+      return {
+        success: false,
+        error: "Not authorized to approve this purchase order item",
+      };
+    }
+
+    // Only check store_id for non-admin users
+    if (profile.role !== "admin" && parentPO.store_id !== profile.store_id) {
       return {
         success: false,
         error: "Not authorized to approve this purchase order item",
@@ -360,7 +402,8 @@ export async function finalizePOReview(
       return { success: false, error: "Purchase order not found" };
     }
 
-    if (po.store_id !== profile.store_id) {
+    // Admins can review any PO, but store users can only review POs from their store
+    if (profile.role !== "admin" && po.store_id !== profile.store_id) {
       return {
         success: false,
         error: "Not authorized to review this purchase order",
@@ -389,6 +432,9 @@ export async function finalizePOReview(
       };
     }
 
+    // Send notification to the store user who created the PO
+    await notifyStoreUserOfPOApproval(poId);
+
     return {
       success: true,
       message: "Purchase order review completed successfully",
@@ -398,6 +444,47 @@ export async function finalizePOReview(
       success: false,
       error: error instanceof Error ? error.message : "Unknown error occurred",
     };
+  }
+}
+
+async function notifyStoreUserOfPOApproval(poId: string) {
+  try {
+    const supabase = await createClient();
+
+    // Get the PO details
+    const { data: po, error: poError } = await supabase
+      .from("purchase_orders")
+      .select("created_by, store_id, po_number")
+      .eq("id", poId)
+      .single();
+
+    if (poError || !po) {
+      console.error("Error fetching PO for notification:", poError);
+      return;
+    }
+
+    // Get the store user who created the PO
+    const { data: storeUser, error: userError } = await supabase
+      .from("profiles")
+      .select("id, full_name")
+      .eq("id", po.created_by)
+      .single();
+
+    if (userError || !storeUser) {
+      console.error("Error fetching store user for notification:", userError);
+      return;
+    }
+
+    // Send notification to the store user
+    await sendNotification(
+      storeUser.id,
+      "po_approved",
+      "Purchase Order Approved",
+      `Your purchase order ${po.po_number || `#${poId.substring(0, 8)}`} has been approved by an admin.`,
+      { po_id: poId, store_id: po.store_id }
+    );
+  } catch (error) {
+    console.error("Error sending PO approval notification:", error);
   }
 }
 
@@ -543,8 +630,8 @@ export async function updatePOReview(
       return { success: false, error: "Purchase order not found" };
     }
 
-    // Verify PO belongs to admin's assigned store
-    if (po.store_id !== profile.store_id) {
+    // Admins can review any PO, but store users can only review POs from their store
+    if (profile.role !== "admin" && po.store_id !== profile.store_id) {
       return { success: false, error: "You can only review POs from your own store" };
     }
 
@@ -575,6 +662,11 @@ export async function updatePOReview(
         success: false,
         error: "Failed to update status: " + updateError.message,
       };
+    }
+
+    // Send notification to the store user who created the PO if status changed to approved
+    if (status === "admin_reviewed" || status === "rejected") {
+      await notifyStoreUserOfPOApproval(poId);
     }
 
     // 6. Refresh Data Only (NO REDIRECT)

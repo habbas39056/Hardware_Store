@@ -227,6 +227,18 @@ export interface UpdateProductInput {
 }
 
 // Response type for all server actions
+export interface Notification {
+  id: string;
+  user_id: string;
+  type: string;
+  title: string;
+  message: string;
+  read: boolean;
+  metadata?: any;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface ServerActionResponse {
   success: boolean;
   message?: string;

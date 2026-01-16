@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import { signOut } from "@/app/actions/auth-actions";
 import { createClient } from "@/lib/supabase/client";
+import NotificationIndicator from "@/components/NotificationIndicator";
+import HighlightedNavLink from "@/components/HighlightedNavLink";
 
 export default function StoreLayout({
   children,
@@ -71,8 +73,13 @@ export default function StoreLayout({
       <aside className="w-72 bg-slate-900 text-white flex flex-col border-r border-slate-800 shadow-2xl relative z-20 shrink-0">
         {/* Logo / Header Area */}
         <div className="p-8 pb-10 bg-slate-950">
-          <div className="flex items-center gap-3 mb-2 text-blue-400">
-            <Store size={32} strokeWidth={2.5} />
+          <div className="flex items-center justify-between gap-3 mb-2">
+            <div className="flex items-center gap-3 text-blue-400">
+              <Store size={32} strokeWidth={2.5} />
+            </div>
+            <div className="flex items-center">
+              <NotificationIndicator />
+            </div>
           </div>
           <h2 className="text-3xl font-black uppercase tracking-tighter leading-none">
             Store
@@ -113,23 +120,25 @@ export default function StoreLayout({
             </p>
           </div>
 
-          <SidebarLink
+          <HighlightedNavLink
             href="/pos"
             icon={ClipboardList}
             label="My Orders"
             isActive={pathname === "/pos" || pathname.startsWith("/pos/")}
+            notificationType={["new_po", "po_approved"]}
           />
-          <SidebarLink
+          <HighlightedNavLink
             href="/pos/create"
             icon={FilePlus}
             label="Request Stock"
             isActive={pathname === "/pos/create"}
           />
-          <SidebarLink
+          <HighlightedNavLink
             href="/store-receive-purchase"
             icon={ClipboardList}
             label="Receive Purchase"
             isActive={pathname === "/store-receive-purchase" || pathname.startsWith("/store-receive-purchase/")}
+            notificationType="new_grn"
           />
           <SidebarLink
             href="/sales"

@@ -13,6 +13,8 @@ import {
   Store,
 } from "lucide-react";
 import { signOut } from "@/app/actions/auth-actions";
+import NotificationIndicator from "@/components/NotificationIndicator";
+import HighlightedNavLink from "@/components/HighlightedNavLink";
 
 export default function AdminLayout({
   children,
@@ -27,8 +29,13 @@ export default function AdminLayout({
       <aside className="w-72 bg-slate-900 text-white flex flex-col border-r border-slate-800 shadow-2xl relative z-20 shrink-0">
         {/* Logo / Header Area */}
         <div className="p-8 pb-10 bg-slate-950">
-          <div className="flex items-center gap-3 mb-2 text-blue-500">
-            <ShieldCheck size={32} strokeWidth={2.5} />
+          <div className="flex items-center justify-between gap-3 mb-2">
+            <div className="flex items-center gap-3 text-blue-500">
+              <ShieldCheck size={32} strokeWidth={2.5} />
+            </div>
+            <div className="flex items-center">
+              <NotificationIndicator />
+            </div>
           </div>
           <h2 className="text-3xl font-black uppercase tracking-tighter leading-none">
             Admin
@@ -63,18 +70,20 @@ export default function AdminLayout({
             isActive={pathname === "/admin-products"}
           /> */}
 
-          <SidebarLink
+          <HighlightedNavLink
             href="/admin-pos"
             icon={FileText}
             label="Review POs"
             isActive={pathname === "/admin-pos"}
+            notificationType="new_po"
           />
 
-          <SidebarLink
+          <HighlightedNavLink
             href="/admin-grn"
             icon={FileText}
             label="View GRNs"
             isActive={pathname === "/admin-grn"}
+            notificationType="new_grn"
           />
 
           <SidebarLink

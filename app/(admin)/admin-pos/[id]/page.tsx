@@ -13,6 +13,7 @@ import {
   XCircle,
   AlertCircle,
 } from "lucide-react";
+import DownloadReceiptButton from "@/components/DownloadReceiptButton";
 
 export default async function POReviewPage({
   params,
@@ -124,12 +125,23 @@ export default async function POReviewPage({
               </p>
             </div>
 
-            {/* Status Badge */}
-            <div
-              className={`px-5 py-3 rounded-xl border-2 flex items-center gap-3 font-black uppercase tracking-wide ${statusStyle.bg} ${statusStyle.textCol} ${statusStyle.border}`}
-            >
-              {statusStyle.icon}
-              {statusStyle.text}
+            {/* Download Button and Status Badge */}
+            <div className="flex flex-col sm:flex-row gap-3">
+              <DownloadReceiptButton id={po.id} type="po">
+                <div className="px-5 py-3 rounded-xl border-2 bg-white hover:bg-gray-50 text-slate-900 font-black uppercase tracking-wide cursor-pointer">
+                  <span className="flex items-center gap-3">
+                    <FileText size={18} strokeWidth={2.5} />
+                    Download Receipt
+                  </span>
+                </div>
+              </DownloadReceiptButton>
+
+              <div
+                className={`px-5 py-3 rounded-xl border-2 flex items-center gap-3 font-black uppercase tracking-wide ${statusStyle.bg} ${statusStyle.textCol} ${statusStyle.border}`}
+              >
+                {statusStyle.icon}
+                {statusStyle.text}
+              </div>
             </div>
           </div>
 

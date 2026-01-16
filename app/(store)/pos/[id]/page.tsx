@@ -9,6 +9,7 @@ import {
   AlertCircle,
   CheckCircle2,
 } from "lucide-react";
+import DownloadReceiptButton from "@/components/DownloadReceiptButton";
 
 export default async function StorePOViewPage({
   params,
@@ -93,6 +94,17 @@ export default async function StorePOViewPage({
                 {po.status.replace("_", " ")}
               </span>
             </div>
+          </div>
+
+          <div className="flex justify-end">
+            <DownloadReceiptButton id={po.id} type="po">
+              <button className="px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-gray-700 font-medium flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                  <path fillRule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clipRule="evenodd" />
+                </svg>
+                Download Receipt
+              </button>
+            </DownloadReceiptButton>
           </div>
         </div>
       </div>

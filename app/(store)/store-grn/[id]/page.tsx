@@ -15,8 +15,10 @@ import {
   ArrowLeft,
   FileText,
   Image as ImageIcon,
+  Download,
 } from "lucide-react";
 import Link from "next/link";
+import DownloadReceiptButton from "@/components/DownloadReceiptButton";
 
 export default function StoreGRNDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -142,21 +144,29 @@ export default function StoreGRNDetailPage() {
               </div>
             </div>
             <div className="text-right">
-              <div className="flex items-center gap-4">
-                <div className="flex items-center gap-2">
-                  <Truck className="h-4 w-4 text-black" />
-                  <span className="text-black">
-                    {grn.vehicle_number || "N/A"}
-                  </span>
+              <div className="flex flex-col items-end gap-2">
+                <div className="flex items-center gap-4">
+                  <DownloadReceiptButton id={grn.id} type="grn">
+                    <button className="px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-gray-700 font-medium flex items-center gap-2">
+                      <Download className="h-4 w-4" />
+                      Download Receipt
+                    </button>
+                  </DownloadReceiptButton>
+                  <div className="flex items-center gap-2">
+                    <Truck className="h-4 w-4 text-black" />
+                    <span className="text-black">
+                      {grn.vehicle_number || "N/A"}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <User className="h-4 w-4 text-black" />
+                    <span className="text-black">{grn.driver_name || "N/A"}</span>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <User className="h-4 w-4 text-black" />
-                  <span className="text-black">{grn.driver_name || "N/A"}</span>
-                </div>
+                <p className="text-sm text-black mt-2">
+                  Created: {new Date(grn.created_at).toLocaleString()}
+                </p>
               </div>
-              <p className="text-sm text-black mt-2">
-                Created: {new Date(grn.created_at).toLocaleString()}
-              </p>
             </div>
           </div>
         </CardHeader>
