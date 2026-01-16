@@ -11,6 +11,8 @@ import {
   CheckCircle2,
   XCircle,
   Banknote,
+  Eye,
+  Package,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -25,6 +27,7 @@ interface RawSale {
   created_at: string;
   is_admin_sale: boolean;
   is_credit_sale: boolean;
+  is_online_sale: boolean;
   credit_customer_name: string;
   credit_paid: boolean;
   credit_amount_paid: number;
@@ -33,7 +36,11 @@ interface RawSale {
   items: Array<{
     quantity: number;
     unit_price: number;
-    product: Array<{ name: string }> | null;
+    item_size: string;
+    item_length: string;
+    item_width: string;
+    item_thickness: string;
+    product: Array<{ name: string; product_type: string }> | null;
   }> | null;
 }
 
@@ -47,6 +54,7 @@ interface Sale {
   created_at: string;
   is_admin_sale: boolean;
   is_credit_sale: boolean;
+  is_online_sale: boolean;
   credit_customer_name: string;
   credit_paid: boolean;
   credit_amount_paid: number;
@@ -126,6 +134,7 @@ export default async function SalesPage({
       created_at,
       is_admin_sale,
       is_credit_sale,
+      is_online_sale,
       credit_customer_name,
       credit_paid,
       credit_amount_paid,
@@ -134,7 +143,11 @@ export default async function SalesPage({
       items:sale_items (
         quantity,
         unit_price,
-        product:products (name)
+        item_size,
+        item_length,
+        item_width,
+        item_thickness,
+        product:products (name, product_type)
       )
     `
     )
@@ -155,7 +168,7 @@ export default async function SalesPage({
             product:
               item.product && item.product.length > 0
                 ? item.product[0]
-                : { name: "Unknown Product" },
+                : { name: "Unknown Product", product_type: null },
           }))
         : null,
     })
@@ -373,6 +386,11 @@ export default async function SalesPage({
                                 </span>
                               </>
                             )}
+                            {sale.is_online_sale && (
+                              <span className="bg-purple-100 text-purple-800 font-black px-2 py-1 rounded-full uppercase text-xs">
+                                Online
+                              </span>
+                            )}
                           </div>
                         </td>
 
@@ -407,7 +425,14 @@ export default async function SalesPage({
                         <td className="py-4 px-6 text-right">
                           <div className="flex justify-end items-center gap-2">
                             <Link
-                              href={`/sales/${sale.id}/print`}
+                              href={`/store-sales/view/${sale.id}`}
+                              className="p-2 bg-gray-100 text-black hover:bg-black hover:text-white rounded-lg transition-colors"
+                              title="View Sale"
+                            >
+                              <Eye size={18} strokeWidth={2.5} />
+                            </Link>
+                            <Link
+                              href={`/store-sales/print/${sale.id}`}
                               className="p-2 bg-gray-100 text-black hover:bg-black hover:text-white rounded-lg transition-colors group"
                               title="Print Receipt"
                             >

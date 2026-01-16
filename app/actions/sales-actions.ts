@@ -8,6 +8,10 @@ type CartItem = {
   product_id: string;
   qty: number;
   price: number;
+  size?: string;
+  length?: string;
+  width?: string;
+  thickness?: string;
 };
 
 type CreditSaleParams = {
@@ -16,12 +20,18 @@ type CreditSaleParams = {
   creditAmountPaid?: number;
 };
 
+type OnlineSaleParams = {
+  isOnlineSale: boolean;
+  onlineSaleImage?: File | null;
+};
+
 export async function processSale(
   storeId: string,
   cart: CartItem[],
   subtotal: number,
   discount: number = 0,
-  creditParams?: CreditSaleParams
+  creditParams?: CreditSaleParams,
+  onlineParams?: OnlineSaleParams
 ) {
   const supabase = await createClient();
 
@@ -72,6 +82,30 @@ export async function processSale(
     saleData.credit_amount_paid = creditParams.creditAmountPaid || 0;
   }
 
+  // Add online sale fields if it's an online sale
+  saleData.is_online_sale = onlineParams?.isOnlineSale || false;
+
+  // Handle online sale image upload if provided
+  if (onlineParams?.isOnlineSale && onlineParams.onlineSaleImage) {
+    const onlineSaleImageFile = onlineParams.onlineSaleImage;
+    if (onlineSaleImageFile && onlineSaleImageFile.size > 0) {
+      // Create a unique file path
+      const fileExt = onlineSaleImageFile.name.split(".").pop();
+      const filePath = `${Date.now()}_online_sale_${Math.random().toString(36).substring(2, 10)}.${fileExt}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("sale-images")
+        .upload(filePath, onlineSaleImageFile);
+
+      if (uploadError) {
+        console.error("Upload error:", uploadError);
+      } else {
+        const { data: { publicUrl } } = supabase.storage.from("sale-images").getPublicUrl(filePath);
+        saleData.online_sale_image_url = publicUrl;
+      }
+    }
+  }
+
   // Retry mechanism to handle potential race conditions in receipt number generation
   let saleResult;
   let attempt = 0;
@@ -111,6 +145,10 @@ export async function processSale(
     product_id: item.product_id,
     quantity: item.qty,
     unit_price: item.price,
+    item_size: item.size || null,
+    item_length: item.length || null,
+    item_width: item.width || null,
+    item_thickness: item.thickness || null,
   }));
 
   // 3. Insert Sale Items

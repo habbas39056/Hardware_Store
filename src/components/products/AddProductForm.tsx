@@ -10,7 +10,7 @@ interface AddProductFormProps {
   onCancel?: () => void;
 }
 
-type ProductType = "hardware" | "sheet" | "";
+type ProductType = "hardware" | "sheet" | "pvc" | "wood" | "";
 
 export default function AddProductForm({
   onSuccess,
@@ -30,11 +30,15 @@ export default function AddProductForm({
     primary_unit: "pcs",
     bulk_unit: "",
     ratio: "1",
-    cartons: "1",
-    pieces_per_carton: "1",
+    carton_1_pieces: "0",
+    carton_2_pieces: "0",
+    carton_3_pieces: "0",
+    carton_4_pieces: "0",
+    carton_5_pieces: "0",
     // Sheet Specs (Common)
     thickness: "",
     size: "",
+    width: "",  // Additional size field for wood
     grading: "A",
     // Front Side
     front_color: "",
@@ -53,13 +57,23 @@ export default function AddProductForm({
   const router = useRouter();
 
   useEffect(() => {
-    if (productType === "hardware") {
+    if (productType === "hardware" || productType === "pvc") {
       const total =
-        parseInt(formData.cartons || "0") *
-        parseInt(formData.pieces_per_carton || "0");
+        parseInt(formData.carton_1_pieces || "0") +
+        parseInt(formData.carton_2_pieces || "0") +
+        parseInt(formData.carton_3_pieces || "0") +
+        parseInt(formData.carton_4_pieces || "0") +
+        parseInt(formData.carton_5_pieces || "0");
       setFormData((prev) => ({ ...prev, stock: total.toString() }));
     }
-  }, [formData.cartons, formData.pieces_per_carton, productType]);
+  }, [
+    formData.carton_1_pieces,
+    formData.carton_2_pieces,
+    formData.carton_3_pieces,
+    formData.carton_4_pieces,
+    formData.carton_5_pieces,
+    productType
+  ]);
 
   const handleChange = (
     e: React.ChangeEvent<
@@ -98,14 +112,17 @@ export default function AddProductForm({
       fd.append("warehouse", formData.warehouse);
 
       let specs = {};
-      if (productType === "hardware") {
+      if (productType === "hardware" || productType === "pvc") {
         specs = {
           units: {
             primary_unit: formData.primary_unit,
             bulk_unit: formData.bulk_unit,
             ratio: parseFloat(formData.ratio),
-            cartons: parseInt(formData.cartons),
-            pieces_per_carton: parseInt(formData.pieces_per_carton),
+            carton_1_pieces: parseInt(formData.carton_1_pieces),
+            carton_2_pieces: parseInt(formData.carton_2_pieces),
+            carton_3_pieces: parseInt(formData.carton_3_pieces),
+            carton_4_pieces: parseInt(formData.carton_4_pieces),
+            carton_5_pieces: parseInt(formData.carton_5_pieces),
             total_pieces: parseInt(formData.stock),
           },
         };
@@ -115,12 +132,19 @@ export default function AddProductForm({
           dimensions: {
             thickness: formData.thickness || null,
             size: formData.size || null,
+            length: productType === "wood" ? formData.size : undefined, // Additional size options for wood
+            width: productType === "wood" ? formData.width : undefined,  // Additional size options for wood
           },
           grading: formData.grading,
           // --- LEGACY KEYS (Keep these to prevent SQL errors) ---
           color: formData.front_color || "Standard",
           lamination: formData.front_treatment === "lamination" ? "yes" : "no",
           finish_type: formData.front_finish || "smooth",
+          // Image URL mappings for backward compatibility
+          shiny_finish_image_url: null, // Will be set by backend
+          textured_finish_image_url: null, // Will be set by backend
+          front_image_url: null, // Will be set by backend
+          back_image_url: null, // Will be set by backend
           // --- NEW STRUCTURE ---
           front_side: {
             color: formData.front_color,
@@ -266,7 +290,9 @@ export default function AddProductForm({
         >
           <option value="">Select product type</option>
           <option value="hardware">Hardware Item</option>
+          <option value="pvc">PVC Item</option>
           <option value="sheet">Sheet Item</option>
+          <option value="wood">Wood Item</option>
         </select>
       </div>
 
@@ -312,36 +338,79 @@ export default function AddProductForm({
             ))}
           </div>
 
-          {productType === "hardware" && (
+          {(productType === "hardware" || productType === "pvc") && (
             <div className="space-y-4 p-6 rounded-xl border-2 border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
               <h3 className="text-lg font-black uppercase tracking-wider border-b-2 border-black pb-2">
                 Unit Configuration
               </h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-5 gap-6">
                 <div className="space-y-1">
                   <label className="text-xs font-black uppercase text-blue-600">
-                    Cartons
+                    Carton 1 Pieces
                   </label>
                   <input
-                    name="cartons"
+                    name="carton_1_pieces"
                     type="number"
-                    value={formData.cartons}
+                    min="0"
+                    value={formData.carton_1_pieces}
                     onChange={handleChange}
                     className="w-full border-2 border-black p-3 rounded-lg font-bold"
                   />
                 </div>
                 <div className="space-y-1">
                   <label className="text-xs font-black uppercase text-blue-600">
-                    Pcs Per Carton
+                    Carton 2 Pieces
                   </label>
                   <input
-                    name="pieces_per_carton"
+                    name="carton_2_pieces"
                     type="number"
-                    value={formData.pieces_per_carton}
+                    min="0"
+                    value={formData.carton_2_pieces}
                     onChange={handleChange}
                     className="w-full border-2 border-black p-3 rounded-lg font-bold"
                   />
                 </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-black uppercase text-blue-600">
+                    Carton 3 Pieces
+                  </label>
+                  <input
+                    name="carton_3_pieces"
+                    type="number"
+                    min="0"
+                    value={formData.carton_3_pieces}
+                    onChange={handleChange}
+                    className="w-full border-2 border-black p-3 rounded-lg font-bold"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-black uppercase text-blue-600">
+                    Carton 4 Pieces
+                  </label>
+                  <input
+                    name="carton_4_pieces"
+                    type="number"
+                    min="0"
+                    value={formData.carton_4_pieces}
+                    onChange={handleChange}
+                    className="w-full border-2 border-black p-3 rounded-lg font-bold"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-black uppercase text-blue-600">
+                    Carton 5 Pieces
+                  </label>
+                  <input
+                    name="carton_5_pieces"
+                    type="number"
+                    min="0"
+                    value={formData.carton_5_pieces}
+                    onChange={handleChange}
+                    className="w-full border-2 border-black p-3 rounded-lg font-bold"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t-2 border-black border-dashed">
                 <div className="space-y-1">
                   <label className="text-xs font-black uppercase">
                     Primary Unit
@@ -353,6 +422,14 @@ export default function AddProductForm({
                     onChange={handleChange}
                     className="w-full border-2 border-black p-3 rounded-lg font-bold"
                   />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-black uppercase text-red-600">
+                    Total Stock: {formData.stock}
+                  </label>
+                  <div className="w-full border-2 border-black p-3 rounded-lg font-bold bg-gray-100 text-center">
+                    {formData.stock} pcs
+                  </div>
                 </div>
               </div>
               <div className="pt-4 border-t-2 border-black border-dashed">
@@ -370,11 +447,11 @@ export default function AddProductForm({
             </div>
           )}
 
-          {productType === "sheet" && (
+          {(productType === "sheet" || productType === "wood") && (
             <div className="space-y-8">
               <div className="p-6 rounded-xl border-2 border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
                 <h3 className="text-lg font-black uppercase tracking-wider border-b-2 border-black pb-2 mb-4">
-                  Shared Sheet Specs
+                  {productType === "wood" ? "Wood Specifications" : "Sheet Specifications"}
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   <div className="space-y-1">
@@ -416,6 +493,23 @@ export default function AddProductForm({
                       className="w-full border-2 border-black p-3 rounded-lg font-bold"
                     />
                   </div>
+                  {productType === "wood" && (
+                    <>
+                      <div className="space-y-1">
+                        <label className="text-xs font-black uppercase">
+                          Length
+                        </label>
+                        <input
+                          name="width"  // Using width field for the second size dimension
+                          type="text"
+                          value={formData.width}
+                          placeholder="e.g. 8ft"
+                          onChange={handleChange}
+                          className="w-full border-2 border-black p-3 rounded-lg font-bold"
+                        />
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">

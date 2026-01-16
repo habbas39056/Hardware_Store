@@ -163,8 +163,8 @@ export async function createProduct(
       const {
         data: { publicUrl },
       } = supabase.storage.from("product-images").getPublicUrl(filePath);
-      // For Sheets, front image is stored in specs as shiny finish
-      if (product_type === "sheet")
+      // For Sheets and Wood, front image is stored in specs as shiny finish
+      if (product_type === "sheet" || product_type === "wood")
         parsedSpecs.shiny_finish_image_url = publicUrl;
       else mainImageUrl = publicUrl;
     }
@@ -179,8 +179,8 @@ export async function createProduct(
       const {
         data: { publicUrl },
       } = supabase.storage.from("product-images").getPublicUrl(filePath);
-      // For Sheets, back image is stored in specs as textured finish
-      if (product_type === "sheet")
+      // For Sheets and Wood, back image is stored in specs as textured finish
+      if (product_type === "sheet" || product_type === "wood")
         parsedSpecs.textured_finish_image_url = publicUrl;
     }
 
@@ -277,7 +277,7 @@ export async function updateProduct(
         data: { publicUrl },
       } = supabase.storage.from("product-images").getPublicUrl(filePath);
 
-      if (productType === "sheet")
+      if (productType === "sheet" || productType === "wood")
         parsedSpecs.shiny_finish_image_url = publicUrl;
       else updates.image_url = publicUrl;
     }
@@ -289,7 +289,7 @@ export async function updateProduct(
         data: { publicUrl },
       } = supabase.storage.from("product-images").getPublicUrl(filePath);
 
-      if (productType === "sheet")
+      if (productType === "sheet" || productType === "wood")
         parsedSpecs.textured_finish_image_url = publicUrl;
     }
 

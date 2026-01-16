@@ -24,7 +24,7 @@ export interface Product {
   selling_price?: number;
   current_stock?: number;
   image_url?: string;
-  product_type?: "hardware" | "sheet" | "wooden_sheet";
+  product_type?: "hardware" | "sheet" | "wooden_sheet" | "pvc" | "wood";
   company?: string;
   category?: string;
   warehouse?: string;
@@ -163,7 +163,7 @@ export interface CreateProductInput {
   selling_price: number;
   current_stock: number;
   image_url?: string;
-  product_type: 'hardware' | 'sheet' | 'wooden_sheet';
+  product_type: 'hardware' | 'sheet' | 'wooden_sheet' | 'pvc' | 'wood';
   company?: string;
   category?: string;
   warehouse?: string;
@@ -198,7 +198,7 @@ export interface UpdateProductInput {
   selling_price?: number;
   current_stock?: number;
   image_url?: string;
-  product_type?: 'hardware' | 'sheet' | 'wooden_sheet';
+  product_type?: 'hardware' | 'sheet' | 'wooden_sheet' | 'pvc' | 'wood';
   company?: string;
   category?: string;
   warehouse?: string;

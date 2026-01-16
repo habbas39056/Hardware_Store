@@ -15,7 +15,7 @@ export default function InventoryList({
   initialProducts = [],
   onProductUpdate,
 }: InventoryListProps) {
-  const [activeTab, setActiveTab] = useState<"all" | "hardware" | "sheet">(
+  const [activeTab, setActiveTab] = useState<"all" | "hardware" | "sheet" | "pvc" | "wood">(
     "all"
   );
   const [products, setProducts] = useState<Product[]>(initialProducts);
@@ -31,6 +31,8 @@ export default function InventoryList({
     (p) => p.product_type === "hardware"
   ).length;
   const sheetCount = products.filter((p) => p.product_type === "sheet").length;
+  const pvcCount = products.filter((p) => p.product_type === "pvc").length;
+  const woodCount = products.filter((p) => p.product_type === "wood").length;
 
   // Load products
   useEffect(() => {
@@ -89,7 +91,9 @@ export default function InventoryList({
         {[
           { id: "all", label: "All Items", count: products.length },
           { id: "hardware", label: "Hardware", count: hardwareCount },
+          { id: "pvc", label: "PVC", count: pvcCount },
           { id: "sheet", label: "Sheets", count: sheetCount },
+          { id: "wood", label: "Wood", count: woodCount },
         ].map((tab) => (
           <button
             key={tab.id}

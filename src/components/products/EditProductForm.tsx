@@ -17,7 +17,7 @@ export default function EditProductForm({
   onSuccess,
   onCancel,
 }: EditProductFormProps) {
-  const [productType, setProductType] = useState<"hardware" | "sheet" | null>(
+  const [productType, setProductType] = useState<"hardware" | "sheet" | "pvc" | "wood" | null>(
     product.product_type as any
   );
 
@@ -34,12 +34,16 @@ export default function EditProductForm({
     primary_unit: "pcs",
     bulk_unit: "",
     ratio: "1",
-    cartons: "0",
-    pieces_per_carton: "1",
+    carton_1_pieces: "0",
+    carton_2_pieces: "0",
+    carton_3_pieces: "0",
+    carton_4_pieces: "0",
+    carton_5_pieces: "0",
     // Sheet Specs (Common)
     grading: "A",
     thickness: "",
     size: "",
+    width: "", // Additional size field for wood
     // Front Side
     front_color: "",
     front_treatment: "",
@@ -74,7 +78,7 @@ export default function EditProductForm({
             ? JSON.parse(product.specifications)
             : product.specifications;
 
-        if (product.product_type === "sheet") {
+        if (product.product_type === "sheet" || product.product_type === "wood") {
           const front = specs.front_side || {};
           const back = specs.back_side || {};
 
@@ -91,6 +95,7 @@ export default function EditProductForm({
             grading: specs.grading || "A",
             size: specs.dimensions?.size || "",
             thickness: specs.dimensions?.thickness || "",
+            width: specs.dimensions?.width || "", // Additional field for wood
             front_color: front.color || specs.color || "",
             front_treatment:
               front.treatment ||
@@ -104,14 +109,17 @@ export default function EditProductForm({
           }));
         }
 
-        if (product.product_type === "hardware" && specs.units) {
+        if ((product.product_type === "hardware" || product.product_type === "pvc") && specs.units) {
           setFormData((prev) => ({
             ...prev,
             primary_unit: specs.units.primary_unit || "pcs",
             bulk_unit: specs.units.bulk_unit || "",
             ratio: specs.units.ratio?.toString() || "1",
-            cartons: specs.units.cartons?.toString() || "0",
-            pieces_per_carton: specs.units.pieces_per_carton?.toString() || "1",
+            carton_1_pieces: specs.units.carton_1_pieces?.toString() || "0",
+            carton_2_pieces: specs.units.carton_2_pieces?.toString() || "0",
+            carton_3_pieces: specs.units.carton_3_pieces?.toString() || "0",
+            carton_4_pieces: specs.units.carton_4_pieces?.toString() || "0",
+            carton_5_pieces: specs.units.carton_5_pieces?.toString() || "0",
           }));
         }
       } catch (e) {
@@ -144,11 +152,10 @@ export default function EditProductForm({
       const fd = new FormData();
       let finalStock = parseInt(formData.current_stock) || 0;
 
-      if (productType === "hardware") {
-        finalStock +=
-          (parseInt(restockCartons) || 0) *
-            (parseInt(formData.pieces_per_carton) || 1) +
-          (parseInt(restockUnits) || 0);
+      if (productType === "hardware" || productType === "pvc") {
+        // For the restock functionality, we'll add to the existing stock
+        // The carton configuration remains the same, but we're adding more stock
+        finalStock += parseInt(restockPcs) || 0;
       } else {
         finalStock += parseInt(restockPcs) || 0;
       }
@@ -171,20 +178,28 @@ export default function EditProductForm({
       if (images["back_image"]) fd.append("back_image", images["back_image"]);
 
       let specs: any = {};
-      if (productType === "hardware") {
+      if (productType === "hardware" || productType === "pvc") {
         specs = {
           units: {
             primary_unit: formData.primary_unit,
             bulk_unit: formData.bulk_unit,
             ratio: parseFloat(formData.ratio),
-            cartons: parseInt(formData.cartons),
-            pieces_per_carton: parseInt(formData.pieces_per_carton),
+            carton_1_pieces: parseInt(formData.carton_1_pieces),
+            carton_2_pieces: parseInt(formData.carton_2_pieces),
+            carton_3_pieces: parseInt(formData.carton_3_pieces),
+            carton_4_pieces: parseInt(formData.carton_4_pieces),
+            carton_5_pieces: parseInt(formData.carton_5_pieces),
             total_pieces: finalStock,
           },
         };
       } else {
         specs = {
-          dimensions: { thickness: formData.thickness, size: formData.size },
+          dimensions: {
+            thickness: formData.thickness,
+            size: formData.size,
+            length: productType === "wood" ? formData.size : undefined, // Additional size options for wood
+            width: productType === "wood" ? formData.width : undefined,  // Additional size options for wood
+          },
           grading: formData.grading,
           // Legacy keys for DB Compatibility
           color: formData.front_color || "Standard",
@@ -354,39 +369,20 @@ export default function EditProductForm({
             </label>
             <div className="text-2xl font-black">{formData.current_stock}</div>
           </div>
-          {productType === "hardware" ? (
-            <>
-              <input
-                type="number"
-                value={restockCartons}
-                onChange={(e) => setRestockCartons(e.target.value)}
-                className="border-2 border-black p-4 rounded-xl font-bold text-xl"
-                placeholder="+ Cartons"
-              />
-              <input
-                type="number"
-                value={restockUnits}
-                onChange={(e) => setRestockUnits(e.target.value)}
-                className="border-2 border-black p-4 rounded-xl font-bold text-xl"
-                placeholder="+ Units"
-              />
-            </>
-          ) : (
-            <div className="md:col-span-2">
-              <input
-                type="number"
-                value={restockPcs}
-                onChange={(e) => setRestockPcs(e.target.value)}
-                className="w-full border-2 border-black p-4 rounded-xl font-bold text-xl"
-                placeholder="+ Add Sheets"
-              />
-            </div>
-          )}
+          <div className="md:col-span-2">
+            <input
+              type="number"
+              value={restockPcs}
+              onChange={(e) => setRestockPcs(e.target.value)}
+              className="w-full border-2 border-black p-4 rounded-xl font-bold text-xl"
+              placeholder={productType === "hardware" || productType === "pvc" ? "+ Add Pieces" : "+ Add Items"}
+            />
+          </div>
         </div>
       </div>
 
       {/* Sheet Specific Grid */}
-      {productType === "sheet" && (
+      {(productType === "sheet" || productType === "wood") && (
         <div className="space-y-6">
           <div className="p-4 border-2 border-black rounded-xl bg-gray-50 grid grid-cols-3 gap-4">
             <div>
@@ -424,6 +420,20 @@ export default function EditProductForm({
                 className="w-full border-2 border-black p-2 rounded-lg font-bold"
               />
             </div>
+            {productType === "wood" && (
+              <div>
+                <label className="text-[10px] font-black uppercase">
+                  Length
+                </label>
+                <input
+                  name="width"
+                  value={formData.width}
+                  onChange={handleChange}
+                  className="w-full border-2 border-black p-2 rounded-lg font-bold"
+                  placeholder="Additional size"
+                />
+              </div>
+            )}
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {renderSideSpecs("front")}

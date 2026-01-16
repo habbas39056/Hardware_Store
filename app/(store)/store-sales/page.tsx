@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
-import SalesTerminal from "./client";
+import SizeModalClient from "@/src/components/products/SizeModalClient";
 import { ShoppingCart } from "lucide-react";
 
 export default async function StoreSalesPage() {
@@ -19,8 +19,7 @@ export default async function StoreSalesPage() {
     .eq("id", user.id)
     .single();
 
-  // Admins can access any store, regular users need to be assigned to a store
-  if (!profile?.store_id && profile?.role !== 'admin') {
+  if (!profile?.store_id) {
     return (
       <div className="p-12 text-center min-h-screen bg-gray-50 flex flex-col justify-center items-center">
         <h2 className="text-3xl font-black text-red-600 uppercase mb-2">
@@ -51,7 +50,22 @@ export default async function StoreSalesPage() {
   // 4. Fetch Products - Both store users and admins assigned to a store see only their store's products
   let productsQuery = supabase
     .from("products")
-    .select("id, name, selling_price, current_stock, store_id")
+    .select(`
+      id,
+      name,
+      sku,
+      cost_price,
+      selling_price,
+      current_stock,
+      image_url,
+      product_type,
+      company,
+      category,
+      warehouse,
+      specifications,
+      created_at,
+      store_id
+    `)
     .order("name");
 
   // Both store users and admins assigned to a store can only see their store's products
@@ -93,7 +107,11 @@ export default async function StoreSalesPage() {
 
       {/* Main Terminal Area */}
       <div className="flex-1 overflow-hidden p-6 relative">
-        <SalesTerminal products={products || []} storeId={profile?.store_id} stores={stores} />
+        <SizeModalClient
+          products={products || []}
+          storeId={profile?.store_id}
+          stores={stores}
+        />
       </div>
     </div>
   );

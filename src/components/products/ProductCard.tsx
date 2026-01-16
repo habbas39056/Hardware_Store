@@ -44,7 +44,7 @@ export default function ProductCard({
     <div className="bg-white border-2 border-gray-200 rounded-xl p-6 hover:shadow-lg transition-shadow flex flex-col h-full">
       {/* Product Image */}
       <div className="flex justify-center mb-4">
-        {product.product_type === "sheet" && specifications ? (
+        {(product.product_type === "sheet" || product.product_type === "wood") && specifications ? (
           <div className="flex space-x-2">
             {(specifications.front_side?.image_url ||
               specifications.shiny_finish_image_url ||
@@ -106,8 +106,10 @@ export default function ProductCard({
           {product.product_type && (
             <span
               className={`text-[10px] px-2 py-1 rounded-full font-black uppercase border ${
-                product.product_type === "hardware"
+                product.product_type === "hardware" || product.product_type === "pvc"
                   ? "bg-blue-50 text-blue-700 border-blue-100"
+                  : product.product_type === "wood"
+                  ? "bg-amber-50 text-amber-700 border-amber-100"
                   : "bg-purple-50 text-purple-700 border-purple-100"
               }`}
             >
@@ -124,7 +126,7 @@ export default function ProductCard({
         )}
 
         {/* Sheet Details (Grade, Thickness, Color) */}
-        {product.product_type === "sheet" && specifications && (
+        {(product.product_type === "sheet" || product.product_type === "wood") && specifications && (
           <div className="text-sm text-black mb-2 space-y-1 bg-gray-50 p-3 rounded-lg border border-gray-100">
             <div className="flex justify-between">
               <span className="font-bold">Grade:</span>
@@ -134,6 +136,12 @@ export default function ProductCard({
               <span className="font-bold">Size:</span>
               <span>{specifications.dimensions?.size || "N/A"}</span>
             </div>
+            {product.product_type === "wood" && (
+              <div className="flex justify-between">
+                <span className="font-bold">Dimensions:</span>
+                <span>{specifications.dimensions?.length || "N/A"} x {specifications.dimensions?.width || "N/A"}</span>
+              </div>
+            )}
             <div className="flex justify-between">
               <span className="font-bold">Color:</span>
               <span className="truncate ml-4 capitalize">
@@ -146,16 +154,33 @@ export default function ProductCard({
         )}
 
         {/* Hardware Details */}
-        {product.product_type === "hardware" && specifications?.units && (
+        {(product.product_type === "hardware" || product.product_type === "pvc") && specifications?.units && (
           <div className="text-sm text-black mb-2">
             <div>
               <span className="font-bold">Total Pieces:</span>{" "}
               {specifications.units.total_pieces || "N/A"}
             </div>
-            <div className="text-xs text-gray-500">
-              {specifications.units.cartons} Cartons x{" "}
-              {specifications.units.pieces_per_carton}
-            </div>
+            {specifications.units.carton_1_pieces !== undefined ? (
+              <div className="text-xs text-gray-500">
+                Carton 1: {specifications.units.carton_1_pieces || 0},
+                Carton 2: {specifications.units.carton_2_pieces || 0},
+                Carton 3: {specifications.units.carton_3_pieces || 0},
+                Carton 4: {specifications.units.carton_4_pieces || 0},
+                Carton 5: {specifications.units.carton_5_pieces || 0}
+              </div>
+            ) : specifications.units.cartons !== undefined && specifications.units.pieces_per_carton !== undefined ? (
+              <div className="text-xs text-gray-500">
+                {specifications.units.cartons} Cartons x {specifications.units.pieces_per_carton} pcs per carton
+              </div>
+            ) : (
+              <div className="text-xs text-gray-500">
+                Carton 1: {specifications.units.carton_1_pieces || 0},
+                Carton 2: {specifications.units.carton_2_pieces || 0},
+                Carton 3: {specifications.units.carton_3_pieces || 0},
+                Carton 4: {specifications.units.carton_4_pieces || 0},
+                Carton 5: {specifications.units.carton_5_pieces || 0}
+              </div>
+            )}
           </div>
         )}
 
