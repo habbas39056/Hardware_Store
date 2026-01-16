@@ -77,7 +77,7 @@ export default async function StorePOListPage() {
                     {/* ID & Note */}
                     <td className="px-6 py-4">
                       <div className="font-medium text-gray-900">
-                        PO #{po.id.slice(0, 8)}
+                        PO {po.po_number || `#${po.id.slice(0, 8)}`}
                       </div>
                       {po.admin_note && (
                         <div className="text-xs text-blue-600 mt-1 flex items-center gap-1">

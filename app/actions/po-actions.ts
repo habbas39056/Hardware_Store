@@ -5,6 +5,7 @@ import { ServerActionResponse } from "@/types/supabase";
 import { PurchaseOrder, PurchaseOrderItem } from "@/types/supabase";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { generatePONumber } from "@/lib/po-number-generator";
 export async function createPO(
   formData: FormData
 ): Promise<ServerActionResponse> {
@@ -60,7 +61,10 @@ export async function createPO(
       return { success: false, error: "At least one item is required" };
     }
 
-    // 4. Insert Purchase Order
+    // 4. Generate PO Number
+    const poNumber = await generatePONumber();
+
+    // 5. Insert Purchase Order
     const { data: newPO, error: poError } = await supabase
       .from("purchase_orders")
       .insert({
@@ -68,6 +72,7 @@ export async function createPO(
         created_by: user.id,
         status: "pending",
         admin_note: notes || null,
+        po_number: poNumber,
       })
       .select()
       .single();
@@ -79,7 +84,7 @@ export async function createPO(
       };
     }
 
-    // 5. Insert Purchase Order Items
+    // 6. Insert Purchase Order Items
     const itemsToInsert = items.map((item) => ({
       po_id: newPO.id,
       product_id: item.product_id,
@@ -426,6 +431,7 @@ export async function getPOsWithImageRefs(): Promise<
       .select(
         `
         id,
+        po_number,
         created_at,
         status,
         admin_note,

@@ -35,6 +35,7 @@ export default async function POReviewPage({
     .select(
       `
       *,
+      po_number,
       purchase_order_items (
         *,
         products ( name, image_url, sku, current_stock )
@@ -119,7 +120,7 @@ export default async function POReviewPage({
                 </h1>
               </div>
               <p className="text-slate-400 font-bold font-mono text-sm uppercase tracking-wider ml-1">
-                ID: {po.id}
+                PO: {po.po_number || po.id}
               </p>
             </div>
 

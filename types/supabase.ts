@@ -68,6 +68,7 @@ export interface Customer {
 
 export interface PurchaseOrder {
   id: string;
+  po_number?: string;  // Human-readable PO number in format like "1[16/01/2026]"
   store_id: string;
   created_by?: string;
   status:

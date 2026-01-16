@@ -53,6 +53,7 @@ export default async function AdminPOPage() {
     .select(
       `
       id,
+      po_number,
       created_at,
       status,
       admin_note,
@@ -227,7 +228,7 @@ export default async function AdminPOPage() {
                           </div>
                           <div>
                             <div className="font-black text-slate-900 uppercase">
-                              #{po.id.substring(0, 8)}
+                              {po.po_number || `#${po.id.substring(0, 8)}`}
                             </div>
                             <div className="flex items-center gap-2 text-xs font-bold text-slate-400 mt-1">
                               <Calendar size={12} />

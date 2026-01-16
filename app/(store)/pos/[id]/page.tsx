@@ -38,6 +38,7 @@ export default async function StorePOViewPage({
     .select(
       `
       *,
+      po_number,
       purchase_order_items (
         id,
         requested_qty,
@@ -69,7 +70,7 @@ export default async function StorePOViewPage({
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold text-gray-900">
-              Order #{po.id.slice(0, 8)}
+              Order {po.po_number || `#${po.id.slice(0, 8)}`}
             </h1>
             <div className="flex items-center gap-3 mt-2 text-gray-500 text-sm">
               <span className="flex items-center gap-1">

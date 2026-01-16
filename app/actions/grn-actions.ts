@@ -909,6 +909,8 @@ export async function getPendingPOsForGRN(): Promise<
 
         id,
 
+        po_number,
+
         created_at,
 
         status,

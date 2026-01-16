@@ -127,7 +127,7 @@ export default async function StoreReceivePurchasePage() {
                 <CardHeader className="pb-3">
                   <div className="flex justify-between items-start">
                     <CardTitle className="text-lg text-black">
-                      PO: {po.id.slice(0, 8)}
+                      PO: {po.po_number || po.id.slice(0, 8)}
                     </CardTitle>
                     <Badge
                       className="text-black"
