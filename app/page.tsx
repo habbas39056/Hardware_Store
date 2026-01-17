@@ -89,6 +89,8 @@ export default async function RootPage() {
   // 5. Success! Redirect
   if (profile.role === "admin") redirect("/admin-dashboard");
   if (profile.role === "store_user") redirect("/store-dashboard");
+  if (profile.role === "cashier") redirect("/cashier-dashboard");
+  if (profile.role === "warehouse") redirect("/warehouse-dashboard");
 
   return <div className="p-10">Unknown Role: {profile.role}</div>;
 }

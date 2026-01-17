@@ -101,11 +101,17 @@ export default async function UserManagementPage() {
                     ${
                       user.role === "admin"
                         ? "bg-purple-100 border-purple-300 text-purple-900"
+                        : user.role === "cashier"
+                        ? "bg-green-100 border-green-300 text-green-900"
+                        : user.role === "warehouse"
+                        ? "bg-orange-100 border-orange-300 text-orange-900"
                         : "bg-white border-gray-300 text-gray-900"
                     }
                   `}
                 >
                   <option value="store_user">Store User</option>
+                  <option value="cashier">Cashier</option>
+                  <option value="warehouse">Warehouse</option>
                   <option value="admin">Admin</option>
                 </select>
               </div>
@@ -118,7 +124,7 @@ export default async function UserManagementPage() {
                   className="border-2 border-gray-300 rounded-lg p-3 bg-white w-full font-bold text-sm text-gray-900 focus:ring-0 focus:border-black outline-none cursor-pointer"
                 >
                   <option value="null" className="text-gray-400 font-medium">
-                    -- Global --
+                    -- No Store --
                   </option>
                   {stores?.map((store) => (
                     <option
@@ -130,6 +136,11 @@ export default async function UserManagementPage() {
                     </option>
                   ))}
                 </select>
+                {user.role === 'warehouse' && (
+                  <p className="text-xs text-gray-500 mt-1">
+                    Note: Warehouse users access all stores
+                  </p>
+                )}
               </div>
 
               {/* Column 5: Button */}

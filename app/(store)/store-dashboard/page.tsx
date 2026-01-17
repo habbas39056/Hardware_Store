@@ -25,11 +25,11 @@ export default async function StoreDashboard() {
   // 2. Get User's Assigned Store
   const { data: profile } = await supabase
     .from("profiles")
-    .select("store_id, stores(name, location)")
+    .select("store_id, role")
     .eq("id", user.id)
     .single();
 
-  if (!profile?.store_id) {
+  if (!profile?.store_id || profile.role !== 'store_user') {
     return (
       <div className="flex h-[80vh] items-center justify-center p-8">
         <div className="bg-red-50 border-2 border-red-500 rounded-3xl p-10 max-w-lg text-center shadow-xl">
@@ -52,10 +52,16 @@ export default async function StoreDashboard() {
   }
 
   const storeId = profile.store_id;
-  // @ts-ignore
-  const storeName = profile.stores?.name || "Unknown Store";
-  // @ts-ignore
-  const storeLocation = profile.stores?.location || "Unknown Location";
+
+  // Fetch store details separately
+  const { data: storeData } = await supabase
+    .from("stores")
+    .select("name, location")
+    .eq("id", storeId)
+    .single();
+
+  const storeName = storeData?.name || "Unknown Store";
+  const storeLocation = storeData?.location || "Unknown Location";
 
   // 3. Fetch Real Data (Parallel for speed)
   const today = new Date().toISOString().split("T")[0]; // YYYY-MM-DD

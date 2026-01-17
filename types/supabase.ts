@@ -10,9 +10,10 @@ export interface Store {
 export interface Profile {
   id: string;
   email: string;
-  role: "admin" | "store_user";
+  role: "admin" | "store_user" | "cashier" | "warehouse";
   store_id: string;
   full_name: string;
+  warehouse_id?: string; // For warehouse users to link to a specific warehouse/store
 }
 
 export interface Product {
@@ -145,6 +146,9 @@ export interface Sale {
   credit_amount_paid?: number;
   is_admin_sale?: boolean;
   receipt_number?: string;
+  cashier_approved?: boolean;
+  warehouse_approved?: boolean;
+  sale_status?: 'pending' | 'cashier_pending' | 'warehouse_pending' | 'processing' | 'completed' | 'cancelled';
 }
 
 export interface SaleItem {
@@ -153,6 +157,18 @@ export interface SaleItem {
   product_id?: string;
   quantity: number;
   unit_price: number;
+}
+
+export interface SaleApproval {
+  id: string;
+  sale_id: string;
+  approver_type: 'cashier' | 'warehouse';
+  approver_id: string;
+  approval_status: 'pending' | 'approved' | 'rejected';
+  approval_notes?: string;
+  approved_at?: string;
+  created_at: string;
+  updated_at: string;
 }
 
 // Input types for product operations
