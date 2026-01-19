@@ -96,16 +96,16 @@ export default function EditProductForm({
             size: specs.dimensions?.size || "",
             thickness: specs.dimensions?.thickness || "",
             width: specs.dimensions?.width || "", // Additional field for wood
-            front_color: front.color || specs.color || "",
-            front_treatment:
-              front.treatment ||
-              (specs.lamination === "yes" ? "lamination" : ""),
-            front_finish: front.finish || specs.finish_type || "",
-            front_wood_type: front.wood_type || "",
-            back_color: back.color || "",
-            back_treatment: back.treatment || "",
-            back_finish: back.finish || "",
-            back_wood_type: back.wood_type || "",
+            // For wood products, use the main color field; for others use front_color
+            front_color: product.product_type === "wood" ? specs.color || "" : front.color || specs.color || "",
+            front_treatment: product.product_type === "wood" ? "" :
+              front.treatment || (specs.lamination === "yes" ? "lamination" : ""),
+            front_finish: product.product_type === "wood" ? "" : front.finish || specs.finish_type || "",
+            front_wood_type: product.product_type === "wood" ? "" : front.wood_type || "",
+            back_color: product.product_type === "wood" ? "" : back.color || "",
+            back_treatment: product.product_type === "wood" ? "" : back.treatment || "",
+            back_finish: product.product_type === "wood" ? "" : back.finish || "",
+            back_wood_type: product.product_type === "wood" ? "" : back.wood_type || "",
           }));
         }
 
@@ -214,30 +214,38 @@ export default function EditProductForm({
             ? undefined
             : existingImages.textured_finish_image_url,
 
-          front_side: {
-            color: formData.front_color,
-            treatment: formData.front_treatment,
-            finish:
-              formData.front_treatment === "lamination"
-                ? formData.front_finish
-                : null,
-            wood_type:
-              formData.front_treatment === "veneering"
-                ? formData.front_wood_type
-                : null,
-          },
-          back_side: {
-            color: formData.back_color,
-            treatment: formData.back_treatment,
-            finish:
-              formData.back_treatment === "lamination"
-                ? formData.back_finish
-                : null,
-            wood_type:
-              formData.back_treatment === "veneering"
-                ? formData.back_wood_type
-                : null,
-          },
+          // STRUCTURE FOR BOTH WOOD AND SHEET PRODUCTS
+          ...(productType === "wood" ? {
+            // For wood, we keep simplified structure with minimal front/back info, only for image support
+            front_side: {},
+            back_side: {},
+          } : {
+            // For sheets, keep the detailed structure
+            front_side: {
+              color: formData.front_color,
+              treatment: formData.front_treatment,
+              finish:
+                formData.front_treatment === "lamination"
+                  ? formData.front_finish
+                  : null,
+              wood_type:
+                formData.front_treatment === "veneering"
+                  ? formData.front_wood_type
+                  : null,
+            },
+            back_side: {
+              color: formData.back_color,
+              treatment: formData.back_treatment,
+              finish:
+                formData.back_treatment === "lamination"
+                  ? formData.back_finish
+                  : null,
+              wood_type:
+                formData.back_treatment === "veneering"
+                  ? formData.back_wood_type
+                  : null,
+            },
+          }),
         };
       }
       fd.append("specifications", JSON.stringify(specs));
@@ -262,91 +270,121 @@ export default function EditProductForm({
         ? existingImages.shiny_finish_image_url
         : existingImages.textured_finish_image_url;
 
-    return (
-      <div className="space-y-4 p-4 rounded-xl border-2 border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
-        <h4 className="text-xs font-black uppercase tracking-wider border-b border-black pb-1 flex justify-between items-center">
-          {side === "front" ? "Front Side" : "Back Side"}
-          {hasExisting && (
-            <span className="text-[8px] bg-green-100 text-green-700 px-1 rounded">
-              IMAGE SAVED
-            </span>
-          )}
-        </h4>
-        <div className="grid grid-cols-1 gap-3">
-          <div className="space-y-1">
-            <label className="text-[10px] font-black uppercase">Color</label>
-            <input
-              name={`${prefix}color`}
-              value={(formData as any)[`${prefix}color`]}
-              onChange={handleChange}
-              className="w-full border-2 border-black p-2 rounded-lg font-bold text-sm"
-            />
-          </div>
-          <div className="space-y-1">
-            <label className="text-[10px] font-black uppercase">
-              Treatment
-            </label>
-            <select
-              name={`${prefix}treatment`}
-              value={treatment}
-              onChange={handleChange}
-              className="w-full border-2 border-black p-2 rounded-lg font-bold text-sm"
-            >
-              <option value="">Select</option>
-              <option value="lamination">Lamination</option>
-              <option value="veneering">Veneering</option>
-            </select>
-          </div>
-          {treatment === "lamination" && (
-            <div className="space-y-1">
-              <label className="text-[10px] font-black uppercase text-blue-600">
-                Finish
+    // For wood products, we don't show color and treatment options, only the image upload
+    if (productType === "wood") {
+      return (
+        <div className="space-y-4 p-4 rounded-xl border-2 border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+          <h4 className="text-xs font-black uppercase tracking-wider border-b border-black pb-1 flex justify-between items-center">
+            {side === "front" ? "Front Side" : "Back Side"} Image
+            {hasExisting && (
+              <span className="text-[8px] bg-green-100 text-green-700 px-1 rounded">
+                IMAGE SAVED
+              </span>
+            )}
+          </h4>
+          <div className="grid grid-cols-1 gap-3">
+            <div className="pt-2 border-t border-dashed border-black">
+              <label className="block text-[10px] font-black uppercase mb-1">
+                Update {side} Image
               </label>
-              <select
-                name={`${prefix}finish`}
-                value={(formData as any)[`${prefix}finish`]}
-                onChange={handleChange}
-                className="w-full border-2 border-black p-2 rounded-lg font-bold text-sm bg-blue-50"
-              >
-                <option value="">Select Finish</option>
-                <option value="smooth">Smooth</option>
-                <option value="textured">Textured</option>
-              </select>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => handleFileChange(e, `${side}_image`)}
+                className="w-full text-[10px] font-bold"
+              />
             </div>
-          )}
-          {treatment === "veneering" && (
-            <div className="space-y-1">
-              <label className="text-[10px] font-black uppercase text-orange-600">
-                Wood Type
-              </label>
-              <select
-                name={`${prefix}wood_type`}
-                value={(formData as any)[`${prefix}wood_type`]}
-                onChange={handleChange}
-                className="w-full border-2 border-black p-2 rounded-lg font-bold text-sm bg-orange-50"
-              >
-                <option value="">Select Wood</option>
-                <option value="oak">Oak</option>
-                <option value="ash">Ash</option>
-                <option value="walnut">Walnut</option>
-                <option value="teak">Teak</option>
-              </select>
-            </div>
-          )}
-          <div className="pt-2 border-t border-dashed border-black">
-            <label className="block text-[10px] font-black uppercase mb-1">
-              Update {side} Image
-            </label>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={(e) => handleFileChange(e, `${side}_image`)}
-              className="w-full text-[10px] font-bold"
-            />
           </div>
         </div>
-      </div>
-    );
+      );
+    } else {
+      // For other product types (sheet), show the full options
+      return (
+        <div className="space-y-4 p-4 rounded-xl border-2 border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+          <h4 className="text-xs font-black uppercase tracking-wider border-b border-black pb-1 flex justify-between items-center">
+            {side === "front" ? "Front Side" : "Back Side"}
+            {hasExisting && (
+              <span className="text-[8px] bg-green-100 text-green-700 px-1 rounded">
+                IMAGE SAVED
+              </span>
+            )}
+          </h4>
+          <div className="grid grid-cols-1 gap-3">
+            <div className="space-y-1">
+              <label className="text-[10px] font-black uppercase">Color</label>
+              <input
+                name={`${prefix}color`}
+                value={(formData as any)[`${prefix}color`]}
+                onChange={handleChange}
+                className="w-full border-2 border-black p-2 rounded-lg font-bold text-sm"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[10px] font-black uppercase">
+                Treatment
+              </label>
+              <select
+                name={`${prefix}treatment`}
+                value={treatment}
+                onChange={handleChange}
+                className="w-full border-2 border-black p-2 rounded-lg font-bold text-sm"
+              >
+                <option value="">Select</option>
+                <option value="lamination">Lamination</option>
+                <option value="veneering">Veneering</option>
+              </select>
+            </div>
+            {treatment === "lamination" && (
+              <div className="space-y-1">
+                <label className="text-[10px] font-black uppercase text-blue-600">
+                  Finish
+                </label>
+                <select
+                  name={`${prefix}finish`}
+                  value={(formData as any)[`${prefix}finish`]}
+                  onChange={handleChange}
+                  className="w-full border-2 border-black p-2 rounded-lg font-bold text-sm bg-blue-50"
+                >
+                  <option value="">Select Finish</option>
+                  <option value="smooth">Smooth</option>
+                  <option value="textured">Textured</option>
+                </select>
+              </div>
+            )}
+            {treatment === "veneering" && (
+              <div className="space-y-1">
+                <label className="text-[10px] font-black uppercase text-orange-600">
+                  Wood Type
+                </label>
+                <select
+                  name={`${prefix}wood_type`}
+                  value={(formData as any)[`${prefix}wood_type`]}
+                  onChange={handleChange}
+                  className="w-full border-2 border-black p-2 rounded-lg font-bold text-sm bg-orange-50"
+                >
+                  <option value="">Select Wood</option>
+                  <option value="oak">Oak</option>
+                  <option value="ash">Ash</option>
+                  <option value="walnut">Walnut</option>
+                  <option value="teak">Teak</option>
+                </select>
+              </div>
+            )}
+            <div className="pt-2 border-t border-dashed border-black">
+              <label className="block text-[10px] font-black uppercase mb-1">
+                Update {side} Image
+              </label>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => handleFileChange(e, `${side}_image`)}
+                className="w-full text-[10px] font-bold"
+              />
+            </div>
+          </div>
+        </div>
+      );
+    }
   };
 
   return (

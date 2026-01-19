@@ -169,18 +169,21 @@ export default function ViewProductPage({
               )}
             </div>
           </div>
-        ) : product.product_type === "wooden_sheet" &&
-          (specifications?.front_image_url ||
-            specifications?.back_image_url) ? (
+        ) : (product.product_type === "wooden_sheet" || product.product_type === "wood") &&
+          specifications &&
+          (specifications.shiny_finish_image_url ||
+            specifications.textured_finish_image_url ||
+            specifications.front_image_url ||
+            specifications.back_image_url) ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {/* Front Image */}
+            {/* Front Image - Check both shiny_finish_image_url and front_image_url */}
             <div className="flex flex-col items-center">
               <h3 className="font-bold text-lg text-black mb-4 uppercase tracking-wider">
                 Front Image
               </h3>
-              {specifications.front_image_url ? (
+              {(specifications.shiny_finish_image_url || specifications.front_image_url) ? (
                 <img
-                  src={specifications.front_image_url}
+                  src={specifications.shiny_finish_image_url || specifications.front_image_url}
                   alt={`${product.name} - Front`}
                   className="w-64 h-64 object-contain rounded-xl border-2 border-gray-200"
                   onError={(e) => {
@@ -197,14 +200,14 @@ export default function ViewProductPage({
               )}
             </div>
 
-            {/* Back Image */}
+            {/* Back Image - Check both textured_finish_image_url and back_image_url */}
             <div className="flex flex-col items-center">
               <h3 className="font-bold text-lg text-black mb-4 uppercase tracking-wider">
                 Back Image
               </h3>
-              {specifications.back_image_url ? (
+              {(specifications.textured_finish_image_url || specifications.back_image_url) ? (
                 <img
-                  src={specifications.back_image_url}
+                  src={specifications.textured_finish_image_url || specifications.back_image_url}
                   alt={`${product.name} - Back`}
                   className="w-64 h-64 object-contain rounded-xl border-2 border-gray-200"
                   onError={(e) => {
@@ -541,6 +544,62 @@ export default function ViewProductPage({
                 </div>
                 <div className="font-bold text-black">
                   {specifications.grading || "N/A"}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Specifications for Wood Products */}
+        {product.product_type === "wood" && specifications && (
+          <div className="space-y-4">
+            <h2 className="text-2xl font-black text-black uppercase border-b-2 border-gray-200 pb-2">
+              Wood Specifications
+            </h2>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="p-4 bg-gray-50 rounded-xl border border-gray-200">
+                <div className="font-bold text-gray-600 uppercase tracking-wider text-sm">
+                  Thickness
+                </div>
+                <div className="font-bold text-black">
+                  {specifications.dimensions?.thickness || "N/A"} mm
+                </div>
+              </div>
+
+              <div className="p-4 bg-gray-50 rounded-xl border border-gray-200">
+                <div className="font-bold text-gray-600 uppercase tracking-wider text-sm">
+                  Size
+                </div>
+                <div className="font-bold text-black">
+                  {specifications.dimensions?.size || "N/A"}
+                </div>
+              </div>
+
+              <div className="p-4 bg-gray-50 rounded-xl border border-gray-200">
+                <div className="font-bold text-gray-600 uppercase tracking-wider text-sm">
+                  Width
+                </div>
+                <div className="font-bold text-black">
+                  {specifications.dimensions?.width || "N/A"}
+                </div>
+              </div>
+
+              <div className="p-4 bg-gray-50 rounded-xl border border-gray-200">
+                <div className="font-bold text-gray-600 uppercase tracking-wider text-sm">
+                  Grading
+                </div>
+                <div className="font-bold text-black">
+                  {specifications.grading || "N/A"}
+                </div>
+              </div>
+
+              <div className="p-4 bg-gray-50 rounded-xl border border-gray-200">
+                <div className="font-bold text-gray-600 uppercase tracking-wider text-sm">
+                  Color
+                </div>
+                <div className="font-bold text-black">
+                  {specifications.color || "N/A"}
                 </div>
               </div>
             </div>

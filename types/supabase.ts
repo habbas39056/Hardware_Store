@@ -80,6 +80,9 @@ export interface PurchaseOrder {
     | "partial_received"
     | "completed";
   admin_note?: string;
+  vendor_name?: string;
+  vendor_price?: number;
+  payment_type?: string;
   created_at: string;
   updated_at: string;
 }

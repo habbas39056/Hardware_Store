@@ -40,12 +40,13 @@ export default function AddProductForm({
     size: "",
     width: "",  // Additional size field for wood
     grading: "A",
-    // Front Side
+    color: "", // Single color field for wood products
+    // Front Side (for backward compatibility, will be removed for wood)
     front_color: "",
     front_treatment: "", // lamination | veneering
     front_finish: "", // for lamination
     front_wood_type: "", // for veneering
-    // Back Side
+    // Back Side (for backward compatibility, will be removed for wood)
     back_color: "",
     back_treatment: "", // lamination | veneering
     back_finish: "", // for lamination
@@ -136,40 +137,50 @@ export default function AddProductForm({
             width: productType === "wood" ? formData.width : undefined,  // Additional size options for wood
           },
           grading: formData.grading,
-          // --- LEGACY KEYS (Keep these to prevent SQL errors) ---
-          color: formData.front_color || "Standard",
-          lamination: formData.front_treatment === "lamination" ? "yes" : "no",
-          finish_type: formData.front_finish || "smooth",
-          // Image URL mappings for backward compatibility
+          // --- MAIN COLOR FIELD ---
+          color: productType === "wood" ? formData.color || "Standard" : formData.front_color || "Standard",
+          // --- IMAGE URL mappings for backward compatibility ---
           shiny_finish_image_url: null, // Will be set by backend
           textured_finish_image_url: null, // Will be set by backend
           front_image_url: null, // Will be set by backend
           back_image_url: null, // Will be set by backend
-          // --- NEW STRUCTURE ---
-          front_side: {
-            color: formData.front_color,
-            treatment: formData.front_treatment,
-            finish:
-              formData.front_treatment === "lamination"
-                ? formData.front_finish
-                : null,
-            wood_type:
-              formData.front_treatment === "veneering"
-                ? formData.front_wood_type
-                : null,
-          },
-          back_side: {
-            color: formData.back_color,
-            treatment: formData.back_treatment,
-            finish:
-              formData.back_treatment === "lamination"
-                ? formData.back_finish
-                : null,
-            wood_type:
-              formData.back_treatment === "veneering"
-                ? formData.back_wood_type
-                : null,
-          },
+          // --- STRUCTURE FOR BOTH WOOD AND SHEET PRODUCTS ---
+          // For wood products, we simplify the structure but keep image support
+          // For sheet products, we keep the detailed structure
+          ...(productType === "wood" ? {
+            // For wood, we keep simplified structure with minimal front/back info, only for image support
+            front_side: {},
+            back_side: {},
+          } : {
+            // For sheets, keep the detailed structure
+            lamination: formData.front_treatment === "lamination" ? "yes" : "no",
+            finish_type: formData.front_finish || "smooth",
+            // --- NEW STRUCTURE ---
+            front_side: {
+              color: formData.front_color,
+              treatment: formData.front_treatment,
+              finish:
+                formData.front_treatment === "lamination"
+                  ? formData.front_finish
+                  : null,
+              wood_type:
+                formData.front_treatment === "veneering"
+                  ? formData.front_wood_type
+                  : null,
+            },
+            back_side: {
+              color: formData.back_color,
+              treatment: formData.back_treatment,
+              finish:
+                formData.back_treatment === "lamination"
+                  ? formData.back_finish
+                  : null,
+              wood_type:
+                formData.back_treatment === "veneering"
+                  ? formData.back_wood_type
+                  : null,
+            },
+          }),
         };
       }
       fd.append("specifications", JSON.stringify(specs));
@@ -193,87 +204,110 @@ export default function AddProductForm({
   };
 
   const renderSideSpecs = (side: "front" | "back") => {
-    const prefix = side === "front" ? "front_" : "back_";
-    const treatment = (formData as any)[`${prefix}treatment`];
-
-    return (
-      <div className="space-y-4 p-6 rounded-xl border-2 border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
-        <h4 className="text-md font-black uppercase tracking-wider border-b-2 border-black pb-2">
-          {side === "front" ? "Front Side" : "Back Side"} Details
-        </h4>
-        <div className="grid grid-cols-1 gap-4">
-          <div className="space-y-1">
-            <label className="text-xs font-black uppercase">Color</label>
-            <input
-              name={`${prefix}color`}
-              value={(formData as any)[`${prefix}color`]}
-              onChange={handleChange}
-              className="w-full border-2 border-black p-2 rounded-lg font-bold"
-              placeholder="e.g. Oak Brown"
-            />
-          </div>
-          <div className="space-y-1">
-            <label className="text-xs font-black uppercase">Treatment</label>
-            <select
-              name={`${prefix}treatment`}
-              value={treatment}
-              onChange={handleChange}
-              className="w-full border-2 border-black p-2 rounded-lg font-bold"
-            >
-              <option value="">Select Treatment</option>
-              <option value="lamination">Lamination</option>
-              <option value="veneering">Veneering</option>
-            </select>
-          </div>
-          {treatment === "lamination" && (
-            <div className="space-y-1 animate-in fade-in zoom-in-95 duration-200">
-              <label className="text-xs font-black uppercase text-blue-600">
-                Lamination Finish
-              </label>
-              <select
-                name={`${prefix}finish`}
-                value={(formData as any)[`${prefix}finish`]}
-                onChange={handleChange}
-                className="w-full border-2 border-black p-2 rounded-lg font-bold bg-blue-50"
-              >
-                <option value="">Select Finish</option>
-                <option value="smooth">Smooth</option>
-                <option value="textured">Textured</option>
-              </select>
+    // For wood products, we don't show color and treatment options, only the image upload
+    if (productType === "wood") {
+      return (
+        <div className="space-y-4 p-6 rounded-xl border-2 border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+          <h4 className="text-md font-black uppercase tracking-wider border-b-2 border-black pb-2">
+            {side === "front" ? "Front Side" : "Back Side"} Image
+          </h4>
+          <div className="grid grid-cols-1 gap-4">
+            <div className="space-y-1 pt-2">
+              <label className="text-xs font-black uppercase">Side Image</label>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => handleFileChange(e, `${side}_image`)}
+                className="w-full text-xs font-bold"
+              />
             </div>
-          )}
-          {treatment === "veneering" && (
-            <div className="space-y-1 animate-in fade-in zoom-in-95 duration-200">
-              <label className="text-xs font-black uppercase text-orange-600">
-                Wood Type (Veneer)
-              </label>
-              <select
-                name={`${prefix}wood_type`}
-                value={(formData as any)[`${prefix}wood_type`]}
-                onChange={handleChange}
-                className="w-full border-2 border-black p-2 rounded-lg font-bold bg-orange-50"
-              >
-                <option value="">Select Wood</option>
-                <option value="oak">Oak</option>
-                <option value="ash">Ash</option>
-                <option value="walnut">Walnut</option>
-                <option value="teak">Teak</option>
-                <option value="mahogany">Mahogany</option>
-              </select>
-            </div>
-          )}
-          <div className="space-y-1 pt-2">
-            <label className="text-xs font-black uppercase">Side Image</label>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={(e) => handleFileChange(e, `${side}_image`)}
-              className="w-full text-xs font-bold"
-            />
           </div>
         </div>
-      </div>
-    );
+      );
+    } else {
+      // For other product types (sheet), show the full options
+      const prefix = side === "front" ? "front_" : "back_";
+      const treatment = (formData as any)[`${prefix}treatment`];
+
+      return (
+        <div className="space-y-4 p-6 rounded-xl border-2 border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+          <h4 className="text-md font-black uppercase tracking-wider border-b-2 border-black pb-2">
+            {side === "front" ? "Front Side" : "Back Side"} Details
+          </h4>
+          <div className="grid grid-cols-1 gap-4">
+            <div className="space-y-1">
+              <label className="text-xs font-black uppercase">Color</label>
+              <input
+                name={`${prefix}color`}
+                value={(formData as any)[`${prefix}color`]}
+                onChange={handleChange}
+                className="w-full border-2 border-black p-2 rounded-lg font-bold"
+                placeholder="e.g. Oak Brown"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-black uppercase">Treatment</label>
+              <select
+                name={`${prefix}treatment`}
+                value={treatment}
+                onChange={handleChange}
+                className="w-full border-2 border-black p-2 rounded-lg font-bold"
+              >
+                <option value="">Select Treatment</option>
+                <option value="lamination">Lamination</option>
+                <option value="veneering">Veneering</option>
+              </select>
+            </div>
+            {treatment === "lamination" && (
+              <div className="space-y-1 animate-in fade-in zoom-in-95 duration-200">
+                <label className="text-xs font-black uppercase text-blue-600">
+                  Lamination Finish
+                </label>
+                <select
+                  name={`${prefix}finish`}
+                  value={(formData as any)[`${prefix}finish`]}
+                  onChange={handleChange}
+                  className="w-full border-2 border-black p-2 rounded-lg font-bold bg-blue-50"
+                >
+                  <option value="">Select Finish</option>
+                  <option value="smooth">Smooth</option>
+                  <option value="textured">Textured</option>
+                </select>
+              </div>
+            )}
+            {treatment === "veneering" && (
+              <div className="space-y-1 animate-in fade-in zoom-in-95 duration-200">
+                <label className="text-xs font-black uppercase text-orange-600">
+                  Wood Type (Veneer)
+                </label>
+                <select
+                  name={`${prefix}wood_type`}
+                  value={(formData as any)[`${prefix}wood_type`]}
+                  onChange={handleChange}
+                  className="w-full border-2 border-black p-2 rounded-lg font-bold bg-orange-50"
+                >
+                  <option value="">Select Wood</option>
+                  <option value="oak">Oak</option>
+                  <option value="ash">Ash</option>
+                  <option value="walnut">Walnut</option>
+                  <option value="teak">Teak</option>
+                  <option value="mahogany">Mahogany</option>
+                </select>
+              </div>
+            )}
+            <div className="space-y-1 pt-2">
+              <label className="text-xs font-black uppercase">Side Image</label>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => handleFileChange(e, `${side}_image`)}
+                className="w-full text-xs font-bold"
+              />
+            </div>
+          </div>
+        </div>
+      );
+    }
   };
 
   return (
@@ -504,6 +538,19 @@ export default function AddProductForm({
                           type="text"
                           value={formData.width}
                           placeholder="e.g. 8ft"
+                          onChange={handleChange}
+                          className="w-full border-2 border-black p-3 rounded-lg font-bold"
+                        />
+                      </div>
+                      <div className="space-y-1 col-span-3">
+                        <label className="text-xs font-black uppercase">
+                          Color
+                        </label>
+                        <input
+                          name="color"
+                          type="text"
+                          value={formData.color}
+                          placeholder="e.g. Oak Brown, Natural, Mahogany"
                           onChange={handleChange}
                           className="w-full border-2 border-black p-3 rounded-lg font-bold"
                         />

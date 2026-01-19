@@ -17,6 +17,9 @@ export default function POReviewForm({ po }: { po: any }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [note, setNote] = useState(po.admin_note || "");
+  const [vendorName, setVendorName] = useState(po.vendor_name || "");
+  const [vendorPrice, setVendorPrice] = useState(po.vendor_price || "");
+  const [paymentType, setPaymentType] = useState(po.payment_type || "");
 
   // Initialize state with existing items and their requested quantities
   const [items, setItems] = useState(
@@ -28,14 +31,14 @@ export default function POReviewForm({ po }: { po: any }) {
       image_url: item.products?.image_url,
       requested_qty: item.requested_qty,
       approved_qty: item.approved_qty ?? item.requested_qty, // Default to requested if null
-    }))
+    })),
   );
 
   const handleQtyChange = (id: string, newQty: number) => {
     setItems((prev: any) =>
       prev.map((item: any) =>
-        item.id === id ? { ...item, approved_qty: newQty } : item
-      )
+        item.id === id ? { ...item, approved_qty: newQty } : item,
+      ),
     );
   };
 
@@ -59,7 +62,15 @@ export default function POReviewForm({ po }: { po: any }) {
     }));
 
     try {
-      const result = await updatePOReview(po.id, itemsToUpdate, status, note);
+      const result = await updatePOReview(
+        po.id,
+        itemsToUpdate,
+        status,
+        note,
+        vendorName,
+        vendorPrice ? parseFloat(vendorPrice) : null,
+        paymentType,
+      );
 
       if (result.success) {
         // alert("Review submitted successfully!"); // Replaced with nicer UI feedback if possible, but alert is fine for now
@@ -191,7 +202,7 @@ export default function POReviewForm({ po }: { po: any }) {
                         onChange={(e) =>
                           handleQtyChange(
                             item.id,
-                            parseInt(e.target.value) || 0
+                            parseInt(e.target.value) || 0,
                           )
                         }
                       />
@@ -248,6 +259,59 @@ export default function POReviewForm({ po }: { po: any }) {
             />
           </div>
 
+          {/* Vendor Information Fields - Visible only to admins */}
+          <div className="space-y-4">
+            <h3 className="text-sm font-black text-slate-500 uppercase tracking-wide mb-3">
+              Vendor Information
+            </h3>
+
+            <div className="space-y-3">
+              <div>
+                <label className="text-xs font-black text-slate-400 uppercase tracking-wider block mb-1">
+                  Vendor Name
+                </label>
+                <input
+                  type="text"
+                  className="w-full p-3 border-2 text-black border-slate-200 rounded-lg focus:border-black focus:ring-0 outline-none font-medium bg-white transition-all"
+                  placeholder="Enter vendor name"
+                  value={vendorName}
+                  onChange={(e) => setVendorName(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-black text-slate-400 uppercase tracking-wider block mb-1">
+                  Vendor Price
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  className="w-full p-3 border-2 text-black border-slate-200 rounded-lg focus:border-black focus:ring-0 outline-none font-medium bg-white transition-all"
+                  placeholder="Enter price"
+                  value={vendorPrice}
+                  onChange={(e) => setVendorPrice(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-black text-slate-400 uppercase tracking-wider block mb-1">
+                  Payment Type
+                </label>
+                <select
+                  className="w-full p-3 border-2 text-black border-slate-200 rounded-lg focus:border-black focus:ring-0 outline-none font-medium bg-white transition-all"
+                  value={paymentType}
+                  onChange={(e) => setPaymentType(e.target.value)}
+                >
+                  <option value="">Select Payment Type</option>
+                  <option value="Cash">Cash</option>
+                  <option value="Credit">Credit</option>
+                  <option value="Bank Transfer">Bank Transfer</option>
+                  <option value="Cheque">Cheque</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
           {/* Actions */}
           <div className="flex flex-col justify-end items-end gap-4">
             {/* Summary Logic could go here */}
@@ -283,7 +347,7 @@ export default function POReviewForm({ po }: { po: any }) {
                 onClick={() => {
                   if (
                     confirm(
-                      "Are you sure you want to completely reject this entire order?"
+                      "Are you sure you want to completely reject this entire order?",
                     )
                   ) {
                     handleSubmit("rejected");

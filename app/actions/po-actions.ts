@@ -591,7 +591,10 @@ export async function updatePOReview(
   poId: string,
   items: { id: string; approved_qty: number }[],
   status: "pending" | "admin_reviewed" | "rejected",
-  adminNote: string
+  adminNote: string,
+  vendorName?: string,
+  vendorPrice?: number | null,
+  paymentType?: string
 ): Promise<ServerActionResponse> {
   try {
     const supabase = await createClient();
@@ -630,7 +633,7 @@ export async function updatePOReview(
       return { success: false, error: "Purchase order not found" };
     }
 
-    // Admins can review any PO, but store users can only review POs from their store
+    // Admins can review any PO
     if (profile.role !== "admin" && po.store_id !== profile.store_id) {
       return { success: false, error: "You can only review POs from your own store" };
     }
@@ -647,14 +650,21 @@ export async function updatePOReview(
       }
     }
 
-    // 5. Update PO Status and Note
+    // 5. Update PO Status and Note and Vendor Info
+    const updates: any = {
+      status: status,
+      admin_note: adminNote,
+      updated_at: new Date().toISOString(),
+    };
+
+    // Add vendor fields if they are provided
+    if (vendorName !== undefined) updates.vendor_name = vendorName;
+    if (vendorPrice !== undefined) updates.vendor_price = vendorPrice;
+    if (paymentType !== undefined) updates.payment_type = paymentType;
+
     const { error: updateError } = await supabase
       .from("purchase_orders")
-      .update({
-        status: status,
-        admin_note: adminNote,
-        updated_at: new Date().toISOString(),
-      })
+      .update(updates)
       .eq("id", poId);
 
     if (updateError) {

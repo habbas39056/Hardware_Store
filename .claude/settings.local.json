@@ -86,7 +86,11 @@
       "Bash(powershell \"Remove-Item ''app/\\(store\\)/store-inventory/edit/[id]/page.tsx.new'', ''app/\\(store\\)/store-inventory/page.tsx.backup'', ''app/\\(store\\)/store-inventory/page.tsx.new'', ''app/\\(store\\)/store-inventory/page.tsx.temp'' -Force\")",
       "Bash(find . -name \"*.sql\" -exec grep -l \"purchase_orders\\\\|purchase_order_items\" {} ;)",
       "Bash(find migrations/ -name \"*.sql\" -exec grep -l \"purchase_orders\\\\|create.*po\" {} ;)",
-      "Bash(powershell \"Get-ChildItem -Path ''C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\app'' -Recurse -Name\")"
+      "Bash(powershell \"Get-ChildItem -Path ''C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\app'' -Recurse -Name\")",
+      "Bash(ls -la app/\\\\\\(admin\\\\\\)/)",
+      "Bash(ls -la app/\\\\\\(store\\\\\\)/)",
+      "Bash(ls -la app/\\\\\\(cashier\\\\\\)/)",
+      "Bash(dir \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\migrations\"\" /B)"
     ]
   }
 }
