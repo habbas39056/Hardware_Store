@@ -29,7 +29,7 @@ export default async function StoreDashboard() {
     .eq("id", user.id)
     .single();
 
-  if (!profile?.store_id || profile.role !== 'store_user') {
+  if (!profile?.store_id) {
     return (
       <div className="flex h-[80vh] items-center justify-center p-8">
         <div className="bg-red-50 border-2 border-red-500 rounded-3xl p-10 max-w-lg text-center shadow-xl">
