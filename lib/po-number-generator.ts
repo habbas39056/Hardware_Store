@@ -18,7 +18,7 @@ export async function generatePONumber(): Promise<string> {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
-    timeZone: 'UTC' // Change this to your business location timezone
+    timeZone: 'Asia/Karachi' // Set to your business location timezone
   };
   const dateStr = now.toLocaleDateString('en-GB', options);
 
