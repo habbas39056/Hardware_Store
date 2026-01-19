@@ -9,14 +9,14 @@ import { createClient } from "./supabase/server";
 export async function generatePONumber(): Promise<string> {
   const supabase = await createClient();
 
-  // Get today's date in DD/MM/YYYY format, using system timezone
-  // Create date string using toLocaleDateString to ensure correct local date
-  const today = new Date();
-  const dateStr = today.toLocaleDateString('en-GB', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric'
-  });
+  // Get today's date in DD/MM/YYYY format, using consistent timezone handling
+  // Use UTC date to ensure consistency across different server timezones
+  const now = new Date();
+  // Get UTC date components to ensure consistent date regardless of server timezone
+  const day = String(now.getUTCDate()).padStart(2, '0');
+  const month = String(now.getUTCMonth() + 1).padStart(2, '0');
+  const year = now.getUTCFullYear();
+  const dateStr = `${day}/${month}/${year}`;
 
   // Query the database to find the highest PO number for today
   // We need to find POs that match today's date pattern like "X[DD/MM/YYYY]"
