@@ -11,7 +11,11 @@ interface CartTerminalProps {
   setDiscount: (value: number) => void;
   total: number;
   removeFromCart: (productId: string, size?: string) => void;
-  updateCartItemQuantity: (productId: string, newQty: number, size?: string) => void;
+  updateCartItemQuantity: (
+    productId: string,
+    newQty: number,
+    size?: string,
+  ) => void;
   handlePayment: () => void;
   isPending: boolean;
   stores: Array<{ id: string; name: string }>;
@@ -63,7 +67,6 @@ export default function CartTerminal({
           {cart.length} Items
         </span>
       </div>
-
       {/* Store Selection for Admins */}
       {stores.length > 0 && (
         <div className="p-4 bg-gray-50 border-b border-gray-200">
@@ -83,7 +86,6 @@ export default function CartTerminal({
           </select>
         </div>
       )}
-
       {/* Cart Content Wrapper to manage scroll and footer positioning */}
       <div className="flex-1 flex flex-col min-h-0">
         {/* Cart Items List */}
@@ -108,7 +110,8 @@ export default function CartTerminal({
                     {item.product.name}
                   </div>
                   <div className="text-[10px] sm:text-xs font-bold text-black mt-1 uppercase truncate">
-                    Rs {item.product.selling_price} x {item.qty} Unit{item.qty > 1 ? "s" : ""}
+                    Rs {item.product.selling_price} x {item.qty} Unit
+                    {item.qty > 1 ? "s" : ""}
                   </div>
                   {item.size && (
                     <div className="text-[10px] sm:text-xs text-blue-600 mt-1 truncate">
@@ -128,7 +131,11 @@ export default function CartTerminal({
                       value={item.qty}
                       onChange={(e) => {
                         const newQty = parseInt(e.target.value) || 1;
-                        updateCartItemQuantity(item.product.id, newQty, item.size);
+                        updateCartItemQuantity(
+                          item.product.id,
+                          newQty,
+                          item.size,
+                        );
                       }}
                       className="w-12 sm:w-16 px-2 py-1 border-2 border-gray-300 rounded text-center font-bold text-sm"
                     />
@@ -171,7 +178,10 @@ export default function CartTerminal({
                   max={subtotal}
                   value={discount}
                   onChange={(e) => {
-                    const value = Math.max(0, Math.min(parseFloat(e.target.value) || 0, subtotal));
+                    const value = Math.max(
+                      0,
+                      Math.min(parseFloat(e.target.value) || 0, subtotal),
+                    );
                     setDiscount(value);
                   }}
                   className="w-full sm:w-20 px-2 py-1 border-2 border-gray-300 rounded-lg text-right font-bold"
@@ -269,7 +279,10 @@ export default function CartTerminal({
           >
             {isPending ? (
               <>
-                <Loader2 className="animate-spin h-5 w-5 sm:h-6 sm:w-6" strokeWidth={3} />
+                <Loader2
+                  className="animate-spin h-5 w-5 sm:h-6 sm:w-6"
+                  strokeWidth={3}
+                />
                 Processing...
               </>
             ) : (
@@ -293,7 +306,8 @@ export default function CartTerminal({
             )}
           </button>
         </div>
-      </div> {/* End of cart content wrapper */}
-    </div> {/* End of cart terminal */}
+      </div>{" "}
+      {/* End of cart content wrapper */}
+    </div>
   );
 }

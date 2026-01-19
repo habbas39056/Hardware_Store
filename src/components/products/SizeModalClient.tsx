@@ -10,16 +10,18 @@ interface SizeModalClientProps {
   products: Product[];
   storeId: string;
   stores?: Array<{ id: string; name: string }>;
+  showCartOnly?: boolean;
 }
 
 export default function SizeModalClient({
   products,
   storeId,
   stores = [],
+  showCartOnly = false,
 }: SizeModalClientProps) {
   // Cart state
   const [cart, setCart] = useState<CartItem[]>([]);
-  const [showCart, setShowCart] = useState(false); // Show cart on mobile view
+  const [showCart, setShowCart] = useState(showCartOnly); // Show cart on mobile view, default to showCartOnly prop value
 
   // Discount state
   const [discount, setDiscount] = useState(0);
@@ -157,30 +159,32 @@ export default function SizeModalClient({
   return (
     <div className="h-full flex flex-col bg-gray-50 overflow-hidden">
       <div className="flex-1 overflow-hidden p-6 relative">
-        {/* Tab Controls for All Devices */}
-        <div className="mb-4 flex border-b border-gray-200">
-          <button
-            className={`px-4 py-2 font-bold uppercase text-sm ${
-              !showCart ? "text-black border-b-2 border-black" : "text-gray-500"
-            }`}
-            onClick={() => setShowCart(false)}
-          >
-            Products ({filteredProducts.length})
-          </button>
-          <button
-            className={`px-4 py-2 font-bold uppercase text-sm ${
-              showCart ? "text-black border-b-2 border-black" : "text-gray-500"
-            }`}
-            onClick={() => setShowCart(true)}
-          >
-            Cart ({cart.length})
-          </button>
-        </div>
+        {/* Tab Controls for All Devices - Hide if showCartOnly is true */}
+        {!showCartOnly && (
+          <div className="mb-4 flex border-b border-gray-200">
+            <button
+              className={`px-4 py-2 font-bold uppercase text-sm ${
+                !showCart ? "text-black border-b-2 border-black" : "text-gray-500"
+              }`}
+              onClick={() => setShowCart(false)}
+            >
+              Products ({filteredProducts.length})
+            </button>
+            <button
+              className={`px-4 py-2 font-bold uppercase text-sm ${
+                showCart ? "text-black border-b-2 border-black" : "text-gray-500"
+              }`}
+              onClick={() => setShowCart(true)}
+            >
+              Cart ({cart.length})
+            </button>
+          </div>
+        )}
 
         <div className="h-full flex flex-col gap-6">
           {/* --- Product Selector (Always visible on Desktop, Toggled on Mobile) --- */}
           <div
-            className={`${showCart ? "hidden" : "flex"} flex-1 flex-col gap-6 h-full overflow-hidden`}
+            className={`${showCart || showCartOnly ? "hidden" : "flex"} flex-1 flex-col gap-6 h-full overflow-hidden`}
           >
             {/* Search Bar */}
             <div className="relative">
@@ -283,9 +287,9 @@ export default function SizeModalClient({
               </div>
             </button>
           </div>
-          {/* --- Cart Terminal (Full-width layout on all devices) --- */}
+          {/* --- Cart Terminal (Full-width layout on all devices, always visible if showCartOnly is true) --- */}
           <div
-            className={`${!showCart ? "hidden" : "flex"} flex-col w-full bg-white rounded-3xl shadow-2xl h-full max-h-[calc(100vh-200px)] md:max-h-none`}
+            className={`${!(showCart || showCartOnly) ? "hidden" : "flex"} flex-col w-full bg-white rounded-3xl shadow-2xl h-full max-h-[calc(100vh-200px)] md:max-h-none`}
           >
             {/* Cart Header */}
             <div className="p-6 bg-white border-b-2 border-gray-200 flex items-center justify-between">
@@ -299,13 +303,15 @@ export default function SizeModalClient({
                 <span className="bg-gray-100 text-black px-3 py-1 rounded-full text-xs font-bold uppercase border border-gray-300">
                   {cart.length} Items
                 </span>
-                {/* Back button for mobile */}
-                <button
-                  className="md:hidden text-black hover:text-gray-600"
-                  onClick={() => setShowCart(false)}
-                >
-                  ←
-                </button>
+                {/* Back button for mobile - hide if showCartOnly is true */}
+                {!showCartOnly && (
+                  <button
+                    className="md:hidden text-black hover:text-gray-600"
+                    onClick={() => setShowCart(false)}
+                  >
+                    ←
+                  </button>
+                )}
               </div>
             </div>
             {/* Store Selection for Admins */}
@@ -350,64 +356,48 @@ export default function SizeModalClient({
                   cart.map((item) => (
                     <div
                       key={item.product.id + (item.size || "") + item.qty} // Add size and qty to key to distinguish same products with different attributes
-                      className="flex flex-col sm:flex-row justify-between items-start sm:items-center p-3 sm:p-4 bg-white border-2 border-gray-100 rounded-xl shadow-sm hover:border-blue-200 transition-colors gap-2 sm:gap-0"
+                      className="flex flex-col p-4 bg-white border-2 border-gray-200 rounded-2xl shadow-sm hover:shadow-md transition-shadow gap-3"
                     >
-                      <div className="flex-1 min-w-0">
-                        <div className="font-black text-black uppercase truncate">
-                          {item.product.name}
-                        </div>
-                        <div className="text-[10px] sm:text-xs font-bold text-black mt-1 uppercase truncate">
-                          Rs {item.product.selling_price} x {item.qty} Unit
-                          {item.qty > 1 ? "s" : ""}
-                        </div>
-                        {item.size && (
-                          <div className="text-[10px] sm:text-xs text-blue-600 mt-1 truncate">
-                            Size: {item.size}
+                      <div className="flex justify-between items-start">
+                        <div className="flex-1 min-w-0">
+                          <div className="font-black text-black uppercase leading-tight line-clamp-2 text-base">
+                            {item.product.name}
                           </div>
-                        )}
+                          {item.size && (
+                            <div className="text-xs text-blue-600 mt-1 uppercase">
+                              Size: {item.size}
+                            </div>
+                          )}
+                          <div className="text-xs font-bold text-black mt-1 uppercase">
+                            Rs {item.product.selling_price} x {item.qty} Unit{item.qty > 1 ? "s" : ""}
+                          </div>
+                        </div>
+
+                        <div className="font-black text-lg text-black">
+                          Rs {(item.product.selling_price * item.qty).toFixed(2)}
+                        </div>
                       </div>
 
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
-                        <div className="font-black text-base sm:text-lg text-black text-right sm:text-left">
-                          Rs{" "}
-                          {(item.product.selling_price * item.qty).toFixed(2)}
-                        </div>
-                        <div className="flex items-center justify-between sm:justify-end gap-2 text-black">
+                      <div className="flex items-center justify-between pt-2 border-t border-gray-100">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-bold text-black">QTY:</span>
                           <input
                             type="number"
-                            min="0"
-                            value={item.qty || ""}
+                            min="1"
+                            value={item.qty}
                             onChange={(e) => {
-                              const value = e.target.value;
-                              // allow empty input while typing
-                              if (value === "") {
-                                updateCartItemQuantity(
-                                  item.product.id,
-                                  0,
-                                  item.size,
-                                );
-                                return;
-                              }
-                              const newQty = Number(value);
-                              if (!isNaN(newQty)) {
-                                updateCartItemQuantity(
-                                  item.product.id,
-                                  newQty,
-                                  item.size,
-                                );
-                              }
+                              const newQty = parseInt(e.target.value) || 1;
+                              updateCartItemQuantity(item.product.id, newQty, item.size);
                             }}
-                            className="w-12 sm:w-16 px-2 py-1 border-2 border-gray-300 rounded text-center font-bold text-sm"
+                            className="w-16 px-2 py-1 border-2 border-gray-300 rounded text-center font-bold"
                           />
-                          <button
-                            onClick={() =>
-                              removeFromCart(item.product.id, item.size)
-                            }
-                            className="h-7 w-7 sm:h-8 sm:w-8 flex items-center justify-center rounded-lg bg-red-50 text-red-500 hover:bg-red-500 hover:text-white transition-colors"
-                          >
-                            <Trash2 size={14} strokeWidth={3} />
-                          </button>
                         </div>
+                        <button
+                          onClick={() => removeFromCart(item.product.id, item.size)}
+                          className="h-8 w-8 flex items-center justify-center rounded-lg bg-red-50 text-red-500 hover:bg-red-500 hover:text-white transition-colors"
+                        >
+                          <Trash2 size={16} strokeWidth={3} />
+                        </button>
                       </div>
                     </div>
                   ))
