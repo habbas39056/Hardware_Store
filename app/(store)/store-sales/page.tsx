@@ -99,14 +99,14 @@ export default async function StoreSalesPage() {
           <h1 className="text-4xl font-black text-black uppercase tracking-tighter leading-none">
             Point of Sale
           </h1>
-          <p className="text-sm font-extrabold text-gray-400 uppercase tracking-widest mt-1">
+          <p className="text-sm font-extrabold text-black uppercase tracking-widest mt-1">
             New Transaction Terminal
           </p>
         </div>
       </div>
 
       {/* Main Terminal Area */}
-      <div className="flex-1 overflow-hidden p-6 relative">
+      <div className="flex-1 overflow-hidden p-4 sm:p-6 relative min-h-[calc(100vh-200px)]">
         <SizeModalClient
           products={products || []}
           storeId={profile?.store_id}

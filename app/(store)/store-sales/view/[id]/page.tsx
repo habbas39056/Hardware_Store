@@ -127,7 +127,7 @@ export default async function ViewSalePage({
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-8">
+    <div className="min-h-screen bg-gray-50 p-4 sm:p-8">
       <div className="max-w-4xl mx-auto">
         {/* Header */}
         <div className="mb-10">
@@ -136,10 +136,10 @@ export default async function ViewSalePage({
               <ShoppingCart size={40} strokeWidth={3} />
             </div>
             <div>
-              <h1 className="text-4xl font-black text-slate-900 uppercase tracking-tighter">
+              <h1 className="text-3xl sm:text-4xl font-black text-black uppercase tracking-tighter">
                 Sale Details
               </h1>
-              <p className="text-slate-700 font-black text-lg uppercase tracking-wide">
+              <p className="text-black font-black text-base sm:text-lg uppercase tracking-wide">
                 View sale #{sale.receipt_number}
               </p>
             </div>
@@ -149,7 +149,7 @@ export default async function ViewSalePage({
         <div className="bg-white rounded-2xl shadow-sm border-2 border-gray-200 overflow-hidden">
           {/* Sale Header */}
           <div className="p-6 bg-gray-50 border-b-2 border-gray-200">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 gap-6">
               <div>
                 <h2 className="text-2xl font-black text-black uppercase mb-4">
                   Sale Information
@@ -158,7 +158,7 @@ export default async function ViewSalePage({
                   <div className="flex items-center gap-3">
                     <Hash className="text-black flex-shrink-0" size={20} />
                     <div>
-                      <div className="text-sm font-bold text-gray-500 uppercase">
+                      <div className="text-sm font-bold text-black uppercase">
                         Receipt Number
                       </div>
                       <div className="font-black text-black uppercase">
@@ -169,7 +169,7 @@ export default async function ViewSalePage({
                   <div className="flex items-center gap-3">
                     <Calendar className="text-black flex-shrink-0" size={20} />
                     <div>
-                      <div className="text-sm font-bold text-gray-500 uppercase">
+                      <div className="text-sm font-bold text-black uppercase">
                         Date & Time
                       </div>
                       <div className="font-black text-black">
@@ -181,7 +181,7 @@ export default async function ViewSalePage({
                   <div className="flex items-center gap-3">
                     <User className="text-black flex-shrink-0" size={20} />
                     <div>
-                      <div className="text-sm font-bold text-gray-500 uppercase">
+                      <div className="text-sm font-bold text-black uppercase">
                         Customer
                       </div>
                       <div className="font-black text-black">
@@ -279,19 +279,19 @@ export default async function ViewSalePage({
 
             {sale.items && sale.items.length > 0 ? (
               <div className="overflow-x-auto">
-                <table className="w-full">
+                <table className="w-full min-w-max">
                   <thead>
                     <tr className="border-b-2 border-gray-200">
-                      <th className="text-left py-3 px-4 font-black text-black uppercase text-sm tracking-wider">
+                      <th className="text-left py-3 px-3 sm:px-4 font-black text-black uppercase text-xs sm:text-sm tracking-wider">
                         Product
                       </th>
-                      <th className="text-center py-3 px-4 font-black text-black uppercase text-sm tracking-wider">
+                      <th className="text-center py-3 px-3 sm:px-4 font-black text-black uppercase text-xs sm:text-sm tracking-wider">
                         Quantity
                       </th>
-                      <th className="text-right py-3 px-4 font-black text-black uppercase text-sm tracking-wider">
+                      <th className="text-right py-3 px-3 sm:px-4 font-black text-black uppercase text-xs sm:text-sm tracking-wider">
                         Unit Price
                       </th>
-                      <th className="text-right py-3 px-4 font-black text-black uppercase text-sm tracking-wider">
+                      <th className="text-right py-3 px-3 sm:px-4 font-black text-black uppercase text-xs sm:text-sm tracking-wider">
                         Total
                       </th>
                     </tr>
@@ -302,8 +302,8 @@ export default async function ViewSalePage({
                         key={idx}
                         className="border-b border-gray-100 hover:bg-gray-50"
                       >
-                        <td className="py-4 px-4">
-                          <div className="font-black text-black uppercase">
+                        <td className="py-3 sm:py-4 px-3 sm:px-4">
+                          <div className="font-black text-black uppercase text-sm break-all">
                             {item.product?.name || "Unknown Product"}
                           </div>
                           {item.product &&
@@ -313,7 +313,7 @@ export default async function ViewSalePage({
                               item.item_length ||
                               item.item_width ||
                               item.item_thickness) && (
-                              <div className="text-xs text-blue-600 mt-1">
+                              <div className="text-[10px] sm:text-xs text-blue-600 mt-1 break-all">
                                 Size:{" "}
                                 {item.item_size ||
                                   (item.item_length && item.item_width
@@ -327,13 +327,13 @@ export default async function ViewSalePage({
                               </div>
                             )}
                         </td>
-                        <td className="py-4 px-4 text-center font-black text-black">
+                        <td className="py-3 sm:py-4 px-3 sm:px-4 text-center font-black text-black text-sm">
                           {item.quantity}
                         </td>
-                        <td className="py-4 px-4 text-right font-black text-black">
+                        <td className="py-3 sm:py-4 px-3 sm:px-4 text-right font-black text-black text-sm">
                           Rs {item.unit_price.toFixed(2)}
                         </td>
-                        <td className="py-4 px-4 text-right font-black text-black">
+                        <td className="py-3 sm:py-4 px-3 sm:px-4 text-right font-black text-black text-sm">
                           Rs {(item.quantity * item.unit_price).toFixed(2)}
                         </td>
                       </tr>
@@ -342,7 +342,7 @@ export default async function ViewSalePage({
                 </table>
               </div>
             ) : (
-              <div className="text-center py-10 text-gray-500">
+              <div className="text-center py-10 text-black">
                 <Package className="h-12 w-12 mx-auto mb-4 opacity-50" />
                 <p className="font-bold text-lg uppercase">
                   No items in this sale
@@ -352,10 +352,10 @@ export default async function ViewSalePage({
           </div>
 
           {/* Action Buttons */}
-          <div className="p-6 bg-gray-50 border-t-2 border-gray-200 flex justify-end gap-4">
+          <div className="p-6 bg-gray-50 border-t-2 border-gray-200 flex flex-col sm:flex-row justify-end gap-4">
             <a
               href={`/store-sales`}
-              className="px-6 py-3 border-2 text-black border-black font-black rounded-xl uppercase hover:bg-gray-100 transition-colors"
+              className="px-4 sm:px-6 py-3 border-2 text-black border-black font-black rounded-xl uppercase hover:bg-gray-100 transition-colors text-center"
             >
               Back to Sales
             </a>
@@ -363,9 +363,9 @@ export default async function ViewSalePage({
               href={`/store-sales/print/${sale.id}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-6 py-3 bg-black text-white font-black rounded-xl uppercase hover:bg-gray-800 transition-colors flex items-center gap-2"
+              className="px-4 sm:px-6 py-3 bg-black text-white font-black rounded-xl uppercase hover:bg-gray-800 transition-colors flex items-center justify-center gap-2"
             >
-              <Package size={18} />
+              <Package size={16} />
               Print Receipt
             </a>
           </div>

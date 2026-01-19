@@ -90,7 +90,7 @@ export default function ProductCard({
           />
         ) : (
           <div className="w-32 h-32 bg-gray-100 rounded-lg flex items-center justify-center">
-            <span className="text-gray-400 text-sm font-bold uppercase">
+            <span className="text-black text-sm font-bold uppercase">
               No Image
             </span>
           </div>
@@ -119,7 +119,7 @@ export default function ProductCard({
         </div>
 
         {product.sku && (
-          <div className="flex items-center text-gray-400 text-sm mb-3">
+          <div className="flex items-center text-black text-sm mb-3">
             <Hash size={12} className="mr-1" />
             <span className="truncate">{product.sku}</span>
           </div>
@@ -161,7 +161,7 @@ export default function ProductCard({
               {specifications.units.total_pieces || "N/A"}
             </div>
             {specifications.units.carton_1_pieces !== undefined ? (
-              <div className="text-xs text-gray-500">
+              <div className="text-xs text-black">
                 Carton 1: {specifications.units.carton_1_pieces || 0},
                 Carton 2: {specifications.units.carton_2_pieces || 0},
                 Carton 3: {specifications.units.carton_3_pieces || 0},
@@ -169,11 +169,11 @@ export default function ProductCard({
                 Carton 5: {specifications.units.carton_5_pieces || 0}
               </div>
             ) : specifications.units.cartons !== undefined && specifications.units.pieces_per_carton !== undefined ? (
-              <div className="text-xs text-gray-500">
+              <div className="text-xs text-black">
                 {specifications.units.cartons} Cartons x {specifications.units.pieces_per_carton} pcs per carton
               </div>
             ) : (
-              <div className="text-xs text-gray-500">
+              <div className="text-xs text-black">
                 Carton 1: {specifications.units.carton_1_pieces || 0},
                 Carton 2: {specifications.units.carton_2_pieces || 0},
                 Carton 3: {specifications.units.carton_3_pieces || 0},
@@ -187,7 +187,7 @@ export default function ProductCard({
         {/* Price and Stock */}
         <div className="flex justify-between items-center mt-3 pt-3 border-t border-gray-100">
           <div className="flex flex-col">
-            <span className="text-[9px] font-black uppercase text-gray-400">
+            <span className="text-[9px] font-black uppercase text-black">
               Price
             </span>
             <span className="font-bold text-black">
@@ -195,11 +195,11 @@ export default function ProductCard({
             </span>
           </div>
           <div className="flex flex-col items-end">
-            <span className="text-[9px] font-black uppercase text-gray-400">
+            <span className="text-[9px] font-black uppercase text-black">
               Stock
             </span>
             <div className="flex items-center font-bold">
-              <Package size={14} className="text-gray-400 mr-1" />
+              <Package size={14} className="text-black mr-1" />
               {formatStock(product.current_stock)}
             </div>
           </div>

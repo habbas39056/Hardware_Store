@@ -14,6 +14,7 @@ import {
 import { signOut } from "@/app/actions/auth-actions";
 import NotificationIndicator from "@/components/NotificationIndicator";
 import HighlightedNavLink from "@/components/HighlightedNavLink";
+import MobileFriendlySidebar from "@/components/MobileFriendlySidebar";
 
 export default function WarehouseLayout({
   children,
@@ -23,68 +24,65 @@ export default function WarehouseLayout({
   const pathname = usePathname();
 
   return (
-    <div className="flex h-screen bg-gray-100 overflow-hidden font-sans">
-      {/* --- SIDEBAR --- */}
-      <aside className="w-72 bg-slate-900 text-white flex flex-col border-r border-slate-800 shadow-2xl relative z-20 shrink-0">
-        {/* Logo / Header Area */}
-        <div className="p-8 pb-10 bg-slate-950">
-          <div className="flex items-center justify-between gap-3 mb-2">
-            <div className="flex items-center gap-3 text-orange-500">
-              <Warehouse size={32} strokeWidth={2.5} />
+    <MobileFriendlySidebar
+      sidebarContent={
+        <>
+          {/* Logo / Header Area */}
+          <div className="p-8 pb-10 bg-slate-950">
+            <div className="flex items-center justify-between gap-3 mb-2">
+              <div className="flex items-center gap-3 text-orange-500">
+                <Warehouse size={32} strokeWidth={2.5} />
+              </div>
+              <div className="flex items-center">
+                <NotificationIndicator />
+              </div>
             </div>
-            <div className="flex items-center">
-              <NotificationIndicator />
-            </div>
+            <h2 className="text-3xl font-black uppercase tracking-tighter leading-none">
+              Warehouse
+              <br />
+              Portal
+            </h2>
+            <p className="text-xs font-bold text-slate-900 uppercase tracking-widest mt-2">
+              Inventory Control
+            </p>
           </div>
-          <h2 className="text-3xl font-black uppercase tracking-tighter leading-none">
-            Warehouse
-            <br />
-            Portal
-          </h2>
-          <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mt-2">
-            Inventory Control
-          </p>
-        </div>
 
-        {/* Navigation Links */}
-        <nav className="flex-1 px-4 space-y-2 overflow-y-auto mt-6 custom-scrollbar">
-          <SidebarLink
-            href="/warehouse-dashboard"
-            icon={LayoutDashboard}
-            label="Dashboard"
-            isActive={pathname === "/warehouse-dashboard"}
-          />
+          {/* Navigation Links */}
+          <nav className="flex-1 px-4 space-y-2 overflow-y-auto mt-6 custom-scrollbar">
+            <SidebarLink
+              href="/warehouse-dashboard"
+              icon={LayoutDashboard}
+              label="Dashboard"
+              isActive={pathname === "/warehouse-dashboard"}
+            />
 
-          <HighlightedNavLink
-            href="/warehouse-sales"
-            icon={PackageCheck}
-            label="Sales Records"
-            isActive={pathname === "/warehouse-sales"}
-            notificationType="pending_approval"
-          />
+            <HighlightedNavLink
+              href="/warehouse-sales"
+              icon={PackageCheck}
+              label="Sales Records"
+              isActive={pathname === "/warehouse-sales"}
+              notificationType="pending_approval"
+            />
 
-        </nav>
+          </nav>
 
-        {/* Logout Section */}
-        <div className="p-4 mt-auto bg-slate-950 border-t border-slate-800">
-          <form action={signOut}>
-            <button className="flex items-center gap-3 text-red-400 hover:bg-red-600 hover:text-white w-full text-left transition-all duration-200 p-4 rounded-xl font-bold uppercase tracking-wide group">
-              <LogOut
-                size={20}
-                strokeWidth={3}
-                className="group-hover:stroke-white"
-              />
-              Sign Out
-            </button>
-          </form>
-        </div>
-      </aside>
-
-      {/* --- MAIN CONTENT AREA --- */}
-      <main className="flex-1 overflow-auto bg-gray-50 relative w-full">
-        {children}
-      </main>
-    </div>
+          {/* Logout Section */}
+          <div className="p-4 mt-auto bg-slate-950 border-t border-slate-800">
+            <form action={signOut}>
+              <button className="flex items-center gap-3 text-red-400 hover:bg-red-600 hover:text-white w-full text-left transition-all duration-200 p-4 rounded-xl font-bold uppercase tracking-wide group">
+                <LogOut
+                  size={20}
+                  strokeWidth={3}
+                  className="group-hover:stroke-white"
+                />
+                Sign Out
+              </button>
+            </form>
+          </div>
+        </>
+      }
+      children={children}
+    />
   );
 }
 

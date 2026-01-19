@@ -52,7 +52,7 @@ export default async function RootPage() {
           </p>
 
           <div className="bg-gray-900 text-gray-200 text-left p-4 rounded-lg text-sm font-mono overflow-x-auto mb-6">
-            <p className="text-gray-500 mb-1">// Copy this User ID:</p>
+            <p className="text-black mb-1">// Copy this User ID:</p>
             {user.id}
           </div>
 

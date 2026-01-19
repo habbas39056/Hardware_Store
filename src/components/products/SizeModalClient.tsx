@@ -2,8 +2,9 @@
 
 import { useState, useTransition } from "react";
 import { Product, CartItem } from "@/types/product-types";
-import { Package, Plus, Trash2, ShoppingCart, Loader2 } from "lucide-react";
+import { Package, Plus, ShoppingCart, Loader2, Trash2 } from "lucide-react";
 import { processSale } from "@/app/actions/sales-actions";
+import CartTerminal from "./CartTerminal";
 
 interface SizeModalClientProps {
   products: Product[];
@@ -11,12 +12,14 @@ interface SizeModalClientProps {
   stores?: Array<{ id: string; name: string }>;
 }
 
-export default function SizeModalClient({ products, storeId, stores = [] }: SizeModalClientProps) {
+export default function SizeModalClient({
+  products,
+  storeId,
+  stores = [],
+}: SizeModalClientProps) {
   // Cart state
   const [cart, setCart] = useState<CartItem[]>([]);
-
-  // Search functionality
-  const [search, setSearch] = useState("");
+  const [showCart, setShowCart] = useState(false); // Show cart on mobile view
 
   // Discount state
   const [discount, setDiscount] = useState(0);
@@ -32,137 +35,49 @@ export default function SizeModalClient({ products, storeId, stores = [] }: Size
   // Store selection for admins
   const [selectedStoreId, setSelectedStoreId] = useState(storeId);
 
-  // Size modal state
-  const [showSizeModal, setShowSizeModal] = useState(false);
-  const [tempProductToAdd, setTempProductToAdd] = useState<Product | null>(null);
-  const [sizeInput, setSizeInput] = useState("");
-  const [lengthInput, setLengthInput] = useState("");
-  const [widthInput, setWidthInput] = useState("");
-
   // Pending state for submission
   const [isPending, startTransition] = useTransition();
 
-  // Filter products based on search
-  const filteredProducts = products.filter((p) =>
-    p.name.toLowerCase().includes(search.toLowerCase())
-  );
-
-  // Calculate subtotal
+  // Calculate totals
   const subtotal = cart.reduce(
     (sum, item) => sum + item.product.selling_price * item.qty,
-    0
+    0,
   );
-
-  // Calculate total with discount
   const total = Math.max(0, subtotal - discount);
 
-  // Function to check if a product type requires size input
-  const requiresSizeInput = (productType: string): boolean => {
-    const sizeRequiredTypes = ["sheet", "wood"];
-    return sizeRequiredTypes.some(type =>
-      type.toLowerCase() === productType.toLowerCase()
-    );
-  };
-
-  // Add to cart function with size modal handling
+  // Add to cart function
   const addToCart = (product: Product) => {
-    console.log("Product type:", product.product_type); // Debug logging
-
-    // Check if this product type requires size input
-    if (requiresSizeInput(product.product_type)) {
-      // Open size modal for this product
-      setTempProductToAdd(product);
-      setShowSizeModal(true);
-      setSizeInput("");
-      setLengthInput("");
-      setWidthInput("");
-    } else {
-      // For other product types, add directly to cart
-      setCart((prev) => {
-        const existing = prev.find(
-          (item) => item.product.id === product.id
-        );
-
-        if (existing) {
-          return prev.map((item) =>
-            item.product.id === product.id
-              ? { ...item, qty: item.qty + 1 }
-              : item
-          );
-        }
-
-        return [...prev, { product, qty: 1 }];
-      });
-    }
-  };
-
-  // Handle size modal submission
-  const handleSizeSubmit = () => {
-    if (!tempProductToAdd) {
-      alert("No product selected");
-      return;
-    }
-
-    // Combine length and width if both are provided
-    const combinedSize = lengthInput && widthInput
-      ? `${lengthInput} x ${widthInput}`
-      : sizeInput;
-
     setCart((prev) => {
-      // Check if same product with same size already exists
-      const existing = prev.find(
-        (item) =>
-          item.product.id === tempProductToAdd!.id &&
-          item.size === combinedSize
-      );
+      const existing = prev.find((item) => item.product.id === product.id);
 
       if (existing) {
         return prev.map((item) =>
-          item.product.id === tempProductToAdd!.id && item.size === combinedSize
+          item.product.id === product.id
             ? { ...item, qty: item.qty + 1 }
-            : item
+            : item,
         );
       }
 
-      return [
-        ...prev,
-        {
-          product: tempProductToAdd!,
-          qty: 1,
-          size: combinedSize || undefined,
-        }
-      ];
+      return [...prev, { product, qty: 1 }];
     });
-
-    // Close modal and reset state
-    setShowSizeModal(false);
-    setTempProductToAdd(null);
-    setSizeInput("");
-    setLengthInput("");
-    setWidthInput("");
   };
 
-  // Handle size modal cancellation
-  const handleSizeCancel = () => {
-    setShowSizeModal(false);
-    setTempProductToAdd(null);
-    setSizeInput("");
-    setLengthInput("");
-    setWidthInput("");
-  };
-
-  // Remove item from cart
+  // Remove from cart
   const removeFromCart = (productId: string, size?: string) => {
     setCart((prev) =>
       prev.filter(
         (item) =>
-          !(item.product.id === productId && (!size || item.size === size))
-      )
+          !(item.product.id === productId && (!size || item.size === size)),
+      ),
     );
   };
 
-  // Update item quantity in cart
-  const updateCartItemQuantity = (productId: string, newQty: number, size?: string) => {
+  // Update cart item quantity
+  const updateCartItemQuantity = (
+    productId: string,
+    newQty: number,
+    size?: string,
+  ) => {
     if (newQty <= 0) {
       removeFromCart(productId, size);
       return;
@@ -172,19 +87,19 @@ export default function SizeModalClient({ products, storeId, stores = [] }: Size
       prev.map((item) =>
         item.product.id === productId && (!size || item.size === size)
           ? { ...item, qty: newQty }
-          : item
-      )
+          : item,
+      ),
     );
   };
 
-  // Handle payment submission
+  // Handle payment
   const handlePayment = () => {
     if (cart.length === 0) return;
 
     startTransition(async () => {
       try {
         // Prepare cart items for submission
-        const cartData = cart.map(item => ({
+        const cartData = cart.map((item) => ({
           product_id: item.product.id,
           qty: item.qty,
           price: item.product.selling_price,
@@ -192,10 +107,12 @@ export default function SizeModalClient({ products, storeId, stores = [] }: Size
         }));
 
         // Prepare credit sale parameters
-        const creditParams = isCreditSale ? {
-          isCreditSale: true,
-          creditCustomerName: creditCustomerName || 'Credit Customer',
-        } : undefined;
+        const creditParams = isCreditSale
+          ? {
+              isCreditSale: true,
+              creditCustomerName: creditCustomerName || "Credit Customer",
+            }
+          : undefined;
 
         // Prepare online sale parameters
         const onlineParams = {
@@ -210,7 +127,7 @@ export default function SizeModalClient({ products, storeId, stores = [] }: Size
           subtotal,
           discount,
           creditParams,
-          onlineParams
+          onlineParams,
         );
 
         if (result.success) {
@@ -222,6 +139,7 @@ export default function SizeModalClient({ products, storeId, stores = [] }: Size
           setCreditCustomerName("");
           setIsOnlineSale(false);
           setOnlineSaleImage(null);
+          setShowCart(false); // Close cart view on mobile after successful payment
         }
       } catch (error) {
         console.error("Error processing sale:", error);
@@ -230,12 +148,40 @@ export default function SizeModalClient({ products, storeId, stores = [] }: Size
     });
   };
 
+  // Filter products for search
+  const [search, setSearch] = useState("");
+  const filteredProducts = products.filter((p) =>
+    p.name.toLowerCase().includes(search.toLowerCase()),
+  );
+
   return (
     <div className="h-full flex flex-col bg-gray-50 overflow-hidden">
       <div className="flex-1 overflow-hidden p-6 relative">
-        <div className="h-full flex flex-col lg:flex-row gap-6">
-          {/* --- LEFT SIDE: Product Selector --- */}
-          <div className="flex-1 flex flex-col gap-6 h-full overflow-hidden">
+        {/* Tab Controls for All Devices */}
+        <div className="mb-4 flex border-b border-gray-200">
+          <button
+            className={`px-4 py-2 font-bold uppercase text-sm ${
+              !showCart ? "text-black border-b-2 border-black" : "text-gray-500"
+            }`}
+            onClick={() => setShowCart(false)}
+          >
+            Products ({filteredProducts.length})
+          </button>
+          <button
+            className={`px-4 py-2 font-bold uppercase text-sm ${
+              showCart ? "text-black border-b-2 border-black" : "text-gray-500"
+            }`}
+            onClick={() => setShowCart(true)}
+          >
+            Cart ({cart.length})
+          </button>
+        </div>
+
+        <div className="h-full flex flex-col gap-6">
+          {/* --- Product Selector (Always visible on Desktop, Toggled on Mobile) --- */}
+          <div
+            className={`${showCart ? "hidden" : "flex"} flex-1 flex-col gap-6 h-full overflow-hidden`}
+          >
             {/* Search Bar */}
             <div className="relative">
               <svg
@@ -263,7 +209,7 @@ export default function SizeModalClient({ products, storeId, stores = [] }: Size
 
             {/* Product Grid */}
             <div className="flex-1 overflow-y-auto pr-2 pb-4">
-              <div className="grid grid-cols-2 xl:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {filteredProducts.map((product) => {
                   const outOfStock = product.current_stock <= 0;
                   return (
@@ -271,7 +217,7 @@ export default function SizeModalClient({ products, storeId, stores = [] }: Size
                       key={product.id}
                       onClick={() => addToCart(product)}
                       disabled={outOfStock}
-                      className={`relative p-5 rounded-2xl border-2 text-left transition-all duration-200 group flex flex-col justify-between h-40
+                      className={`relative p-4 rounded-2xl border-2 text-left transition-all duration-200 group flex flex-col justify-between h-40
                         ${
                           outOfStock
                             ? "bg-gray-100 border-gray-200 opacity-60 cursor-not-allowed"
@@ -279,18 +225,18 @@ export default function SizeModalClient({ products, storeId, stores = [] }: Size
                         }`}
                     >
                       <div>
-                        <h3 className="font-black text-black uppercase leading-tight line-clamp-2 text-lg">
+                        <h3 className="font-black text-black uppercase leading-tight line-clamp-2 text-base sm:text-lg">
                           {product.name}
                         </h3>
                         <div
-                          className={`mt-2 inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-black uppercase
+                          className={`mt-2 inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] sm:text-xs font-black uppercase
                             ${
                               outOfStock
                                 ? "bg-red-100 text-red-700"
                                 : "bg-gray-100 text-gray-600"
                             }`}
                         >
-                          <Package size={12} strokeWidth={3} />
+                          <Package size={10} strokeWidth={3} />
                           {outOfStock
                             ? "Out of Stock"
                             : `${product.current_stock} Stock`}
@@ -298,12 +244,12 @@ export default function SizeModalClient({ products, storeId, stores = [] }: Size
                       </div>
 
                       <div className="flex justify-between items-end mt-2">
-                        <div className="text-2xl font-black text-blue-600">
+                        <div className="text-base sm:text-lg md:text-xl font-black text-blue-600 break-all">
                           Rs {product.selling_price}
                         </div>
                         {!outOfStock && (
-                          <div className="bg-black text-white p-2 rounded-full opacity-0 group-hover:opacity-100 transition-opacity">
-                            <Plus size={16} strokeWidth={4} />
+                          <div className="bg-black text-white p-1.5 sm:p-2 rounded-full opacity-0 group-hover:opacity-100 transition-opacity">
+                            <Plus size={14} strokeWidth={4} />
                           </div>
                         )}
                       </div>
@@ -314,27 +260,54 @@ export default function SizeModalClient({ products, storeId, stores = [] }: Size
               {filteredProducts.length === 0 && (
                 <div className="text-center py-20 text-black">
                   <Package className="h-16 w-16 mx-auto mb-4 opacity-50" />
-                  <p className="font-bold text-xl uppercase">No products found</p>
+                  <p className="font-bold text-xl uppercase">
+                    No products found
+                  </p>
                 </div>
               )}
             </div>
           </div>
-
-          {/* --- RIGHT SIDE: Cart Terminal --- */}
-          <div className="w-full lg:w-[450px] bg-white border-2 border-gray-900 rounded-3xl flex flex-col shadow-2xl overflow-hidden shrink-0 h-full max-h-[calc(100vh-140px)]">
+          {/* Mobile Toggle Button - Shows when product view is active on mobile */}
+          <div className="md:hidden fixed bottom-6 right-6 z-50">
+            <button
+              onClick={() => setShowCart(!showCart)}
+              className="w-16 h-16 bg-black text-white rounded-full shadow-lg flex items-center justify-center hover:bg-gray-800 transition-colors"
+            >
+              <div className="relative">
+                <ShoppingCart size={24} strokeWidth={3} />
+                {cart.length > 0 && (
+                  <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs font-black rounded-full h-6 w-6 flex items-center justify-center">
+                    {cart.length}
+                  </span>
+                )}
+              </div>
+            </button>
+          </div>
+          {/* --- Cart Terminal (Full-width layout on all devices) --- */}
+          <div
+            className={`${!showCart ? "hidden" : "flex"} flex-col w-full bg-white rounded-3xl shadow-2xl h-full max-h-[calc(100vh-200px)] md:max-h-none`}
+          >
             {/* Cart Header */}
-            <div className="p-6 bg-black text-white flex items-center justify-between shrink-0">
+            <div className="p-6 bg-white border-b-2 border-gray-200 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <ShoppingCart className="h-6 w-6" strokeWidth={3} />
-                <span className="font-black text-xl uppercase tracking-wider">
+                <ShoppingCart className="h-6 w-6 text-black" strokeWidth={3} />
+                <span className="font-black text-xl text-black uppercase tracking-wider">
                   Current Sale
                 </span>
               </div>
-              <span className="bg-gray-800 px-3 py-1 rounded-full text-xs font-bold uppercase">
-                {cart.length} Items
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="bg-gray-100 text-black px-3 py-1 rounded-full text-xs font-bold uppercase border border-gray-300">
+                  {cart.length} Items
+                </span>
+                {/* Back button for mobile */}
+                <button
+                  className="md:hidden text-black hover:text-gray-600"
+                  onClick={() => setShowCart(false)}
+                >
+                  ←
+                </button>
+              </div>
             </div>
-
             {/* Store Selection for Admins */}
             {stores.length > 0 && (
               <div className="p-4 bg-gray-50 border-b border-gray-200">
@@ -347,307 +320,260 @@ export default function SizeModalClient({ products, storeId, stores = [] }: Size
                   className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-black bg-white cursor-pointer"
                 >
                   {stores.map((store) => (
-                    <option key={store.id} value={store.id} className="font-bold">
+                    <option
+                      key={store.id}
+                      value={store.id}
+                      className="font-bold"
+                    >
                       {store.name}
                     </option>
                   ))}
                 </select>
               </div>
             )}
-
-            {/* Cart Items List */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-gray-50">
-              {cart.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center text-black space-y-4">
-                  <ShoppingCart
-                    size={48}
-                    strokeWidth={1.5}
-                    className="opacity-20"
-                  />
-                  <p className="font-bold uppercase tracking-wide">Cart is empty</p>
-                </div>
-              ) : (
-                cart.map((item) => (
-                  <div
-                    key={item.product.id + (item.size || "") + item.qty} // Add size and qty to key to distinguish same products with different attributes
-                    className="flex justify-between items-center p-4 bg-white border-2 border-gray-100 rounded-xl shadow-sm hover:border-blue-200 transition-colors"
-                  >
-                    <div className="flex-1 min-w-0 pr-4">
-                      <div className="font-black text-black uppercase truncate">
-                        {item.product.name}
-                      </div>
-                      <div className="text-xs font-bold text-black mt-1 uppercase">
-                        Rs {item.product.selling_price} x {item.qty} Unit{item.qty > 1 ? "s" : ""}
-                      </div>
-                      {item.size && (
-                        <div className="text-xs text-blue-600 mt-1">
-                          Size: {item.size}
+            {/* Cart Content Wrapper to manage scroll and footer positioning */}
+            <div className="flex-1 flex flex-col min-h-0">
+              {/* Cart Items List */}
+              <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-gray-50">
+                {cart.length === 0 ? (
+                  <div className="h-full flex flex-col items-center justify-center text-black space-y-4">
+                    <ShoppingCart
+                      size={48}
+                      strokeWidth={1.5}
+                      className="opacity-20"
+                    />
+                    <p className="font-bold uppercase tracking-wide">
+                      Cart is empty
+                    </p>
+                  </div>
+                ) : (
+                  cart.map((item) => (
+                    <div
+                      key={item.product.id + (item.size || "") + item.qty} // Add size and qty to key to distinguish same products with different attributes
+                      className="flex flex-col sm:flex-row justify-between items-start sm:items-center p-3 sm:p-4 bg-white border-2 border-gray-100 rounded-xl shadow-sm hover:border-blue-200 transition-colors gap-2 sm:gap-0"
+                    >
+                      <div className="flex-1 min-w-0">
+                        <div className="font-black text-black uppercase truncate">
+                          {item.product.name}
                         </div>
-                      )}
-                    </div>
-
-                    <div className="flex flex-col gap-2 shrink-0">
-                      <div className="font-black text-lg text-black">
-                        Rs {(item.product.selling_price * item.qty).toFixed(2)}
+                        <div className="text-[10px] sm:text-xs font-bold text-black mt-1 uppercase truncate">
+                          Rs {item.product.selling_price} x {item.qty} Unit
+                          {item.qty > 1 ? "s" : ""}
+                        </div>
+                        {item.size && (
+                          <div className="text-[10px] sm:text-xs text-blue-600 mt-1 truncate">
+                            Size: {item.size}
+                          </div>
+                        )}
                       </div>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="number"
-                          min="1"
-                          value={item.qty}
-                          onChange={(e) => {
-                            const newQty = parseInt(e.target.value) || 1;
-                            updateCartItemQuantity(item.product.id, newQty, item.size);
-                          }}
-                          className="w-16 px-2 py-1 border-2 border-gray-300 rounded text-center font-bold"
-                        />
-                        <button
-                          onClick={() => removeFromCart(item.product.id, item.size)}
-                          className="h-8 w-8 flex items-center justify-center rounded-lg bg-red-50 text-red-500 hover:bg-red-500 hover:text-white transition-colors"
-                        >
-                          <Trash2 size={16} strokeWidth={3} />
-                        </button>
+
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
+                        <div className="font-black text-base sm:text-lg text-black text-right sm:text-left">
+                          Rs{" "}
+                          {(item.product.selling_price * item.qty).toFixed(2)}
+                        </div>
+                        <div className="flex items-center justify-between sm:justify-end gap-2 text-black">
+                          <input
+                            type="number"
+                            min="0"
+                            value={item.qty || ""}
+                            onChange={(e) => {
+                              const value = e.target.value;
+                              // allow empty input while typing
+                              if (value === "") {
+                                updateCartItemQuantity(
+                                  item.product.id,
+                                  0,
+                                  item.size,
+                                );
+                                return;
+                              }
+                              const newQty = Number(value);
+                              if (!isNaN(newQty)) {
+                                updateCartItemQuantity(
+                                  item.product.id,
+                                  newQty,
+                                  item.size,
+                                );
+                              }
+                            }}
+                            className="w-12 sm:w-16 px-2 py-1 border-2 border-gray-300 rounded text-center font-bold text-sm"
+                          />
+                          <button
+                            onClick={() =>
+                              removeFromCart(item.product.id, item.size)
+                            }
+                            className="h-7 w-7 sm:h-8 sm:w-8 flex items-center justify-center rounded-lg bg-red-50 text-red-500 hover:bg-red-500 hover:text-white transition-colors"
+                          >
+                            <Trash2 size={14} strokeWidth={3} />
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))
-              )}
-            </div>
-
-            {/* Totals & Payment Section */}
-            <div className="p-6 bg-white border-t-2 border-gray-200 shrink-0">
-              <div className="space-y-4 mb-6">
-                <div className="flex justify-between items-center">
-                  <span className="text-black font-extrabold uppercase text-sm tracking-wider">
-                    Subtotal
-                  </span>
-                  <span className="text-xl font-black text-black">
-                    Rs {subtotal.toFixed(2)}
-                  </span>
-                </div>
-
-                <div className="flex justify-between items-center">
-                  <span className="text-black font-extrabold uppercase text-sm tracking-wider">
-                    Discount
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xl font-black text-red-600">
-                      -Rs {discount.toFixed(2)}
-                    </span>
-                    <input
-                      type="number"
-                      min="0"
-                      max={subtotal}
-                      value={discount}
-                      onChange={(e) => {
-                        const value = Math.max(0, Math.min(parseFloat(e.target.value) || 0, subtotal));
-                        setDiscount(value);
-                      }}
-                      className="w-20 px-2 py-1 border-2 border-gray-300 rounded-lg text-right font-bold"
-                      placeholder="0.00"
-                    />
-                  </div>
-                </div>
-
-                {/* Credit Sale Toggle */}
-                <div className="flex justify-between items-center pt-2 border-t border-gray-200">
-                  <span className="text-black font-extrabold uppercase text-sm tracking-wider">
-                    Credit Sale
-                  </span>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={isCreditSale}
-                      onChange={(e) => setIsCreditSale(e.target.checked)}
-                      className="sr-only peer"
-                    />
-                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
-                  </label>
-                </div>
-
-                {/* Credit Customer Name - Only show when credit sale is enabled */}
-                {isCreditSale && (
-                  <div className="pt-2 border-t border-gray-200">
-                    <label className="block text-black font-extrabold uppercase text-sm tracking-wider mb-2">
-                      Customer Name
-                    </label>
-                    <input
-                      type="text"
-                      value={creditCustomerName}
-                      onChange={(e) => setCreditCustomerName(e.target.value)}
-                      placeholder="Enter customer name"
-                      className="w-full px-3 py-2 border-2 border-gray-300 rounded-lg font-bold uppercase"
-                    />
-                  </div>
+                  ))
                 )}
-
-                {/* Online Sale Toggle */}
-                <div className="flex justify-between items-center pt-2 border-t border-gray-200">
-                  <span className="text-black font-extrabold uppercase text-sm tracking-wider">
-                    Online Sale
-                  </span>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={isOnlineSale}
-                      onChange={(e) => setIsOnlineSale(e.target.checked)}
-                      className="sr-only peer"
-                    />
-                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
-                  </label>
-                </div>
-
-                {/* Online Sale Image Upload - Only show when online sale is enabled */}
-                {isOnlineSale && (
-                  <div className="pt-2 border-t border-gray-200">
-                    <label className="block text-black font-extrabold uppercase text-sm tracking-wider mb-2">
-                      Upload Proof of Online Sale
-                    </label>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => {
-                        if (e.target.files && e.target.files[0]) {
-                          setOnlineSaleImage(e.target.files[0]);
-                        }
-                      }}
-                      className="w-full px-3 py-2 border-2 border-gray-300 rounded-lg font-bold"
-                    />
-                  </div>
-                )}
-
-                <div className="flex justify-between items-end pt-2 border-t-2 border-gray-200">
-                  <span className="text-black font-extrabold uppercase text-sm tracking-wider">
-                    Final Total
-                  </span>
-                  <span className="text-4xl font-black text-black tracking-tighter">
-                    Rs {total.toFixed(2)}
-                  </span>
-                </div>
               </div>
 
-              <button
-                onClick={handlePayment}
-                disabled={cart.length === 0 || isPending}
-                className={`w-full py-5 rounded-xl font-black text-xl uppercase tracking-wider flex justify-center items-center gap-3 transition-all transform active:scale-[0.98] shadow-lg
-                  ${
-                    cart.length > 0
-                      ? "bg-green-600 hover:bg-green-700 text-white"
-                      : "bg-gray-200 text-gray-400 cursor-not-allowed"
-                  }`}
-              >
-                {isPending ? (
-                  <>
-                    <Loader2 className="animate-spin h-6 w-6" strokeWidth={3} />
-                    Processing...
-                  </>
-                ) : (
-                  <>
-                    <svg
-                      className="h-6 w-6"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                      xmlns="http://www.w3.org/2000/svg"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={3}
-                        d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"
+              {/* Totals & Payment Section */}
+              <div className="p-6 bg-white border-t-2 border-gray-200 shrink-0">
+                <div className="space-y-4 mb-6">
+                  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+                    <span className="text-black font-extrabold uppercase text-sm tracking-wider">
+                      Subtotal
+                    </span>
+                    <span className="text-lg sm:text-xl font-black text-black break-all">
+                      Rs {subtotal.toFixed(2)}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+                    <span className="text-black font-extrabold uppercase text-sm tracking-wider">
+                      Discount
+                    </span>
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 w-full sm:w-auto">
+                      <span className="text-lg sm:text-xl font-black text-red-600 break-all">
+                        -Rs {discount.toFixed(2)}
+                      </span>
+                      <input
+                        type="number"
+                        min="0"
+                        max={subtotal}
+                        value={discount}
+                        onChange={(e) => {
+                          const value = Math.max(
+                            0,
+                            Math.min(parseFloat(e.target.value) || 0, subtotal),
+                          );
+                          setDiscount(value);
+                        }}
+                        className="w-full sm:w-20 px-2 py-1 border-2 border-gray-300 rounded-lg text-right font-bold"
+                        placeholder="0.00"
                       />
-                    </svg>
-                    Confirm Payment
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
+                    </div>
+                  </div>
+
+                  {/* Credit Sale Toggle */}
+                  <div className="flex justify-between items-center pt-2 border-t border-gray-200">
+                    <span className="text-black font-extrabold uppercase text-sm tracking-wider">
+                      Credit Sale
+                    </span>
+                    <label className="relative inline-flex items-center cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={isCreditSale}
+                        onChange={(e) => setIsCreditSale(e.target.checked)}
+                        className="sr-only peer"
+                      />
+                      <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                    </label>
+                  </div>
+
+                  {/* Credit Customer Name - Only show when credit sale is enabled */}
+                  {isCreditSale && (
+                    <div className="pt-2 border-t border-gray-200">
+                      <label className="block text-black font-extrabold uppercase text-sm tracking-wider mb-2">
+                        Customer Name
+                      </label>
+                      <input
+                        type="text"
+                        value={creditCustomerName}
+                        onChange={(e) => setCreditCustomerName(e.target.value)}
+                        placeholder="Enter customer name"
+                        className="w-full px-3 py-2 border-2 border-gray-300 rounded-lg font-bold uppercase"
+                      />
+                    </div>
+                  )}
+
+                  {/* Online Sale Toggle */}
+                  <div className="flex justify-between items-center pt-2 border-t border-gray-200">
+                    <span className="text-black font-extrabold uppercase text-sm tracking-wider">
+                      Online Sale
+                    </span>
+                    <label className="relative inline-flex items-center cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={isOnlineSale}
+                        onChange={(e) => setIsOnlineSale(e.target.checked)}
+                        className="sr-only peer"
+                      />
+                      <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                    </label>
+                  </div>
+
+                  {/* Online Sale Image Upload - Only show when online sale is enabled */}
+                  {isOnlineSale && (
+                    <div className="pt-2 border-t border-gray-200">
+                      <label className="block text-black font-extrabold uppercase text-sm tracking-wider mb-2">
+                        Upload Proof of Online Sale
+                      </label>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => {
+                          if (e.target.files && e.target.files[0]) {
+                            setOnlineSaleImage(e.target.files[0]);
+                          }
+                        }}
+                        className="w-full px-3 py-2 border-2 border-gray-300 rounded-lg font-bold"
+                      />
+                    </div>
+                  )}
+
+                  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end pt-2 border-t-2 border-gray-200 gap-2">
+                    <span className="text-black font-extrabold uppercase text-sm tracking-wider">
+                      Final Total
+                    </span>
+                    <span className="text-2xl sm:text-4xl font-black text-black tracking-tighter break-all">
+                      Rs {total.toFixed(2)}
+                    </span>
+                  </div>
+                </div>
+
+                <button
+                  onClick={handlePayment}
+                  disabled={cart.length === 0 || isPending}
+                  className={`w-full py-4 sm:py-5 rounded-xl font-black text-base sm:text-xl uppercase tracking-wider flex justify-center items-center gap-3 transition-all transform active:scale-[0.98] shadow-lg
+                    ${
+                      cart.length > 0
+                        ? "bg-green-600 hover:bg-green-700 text-white"
+                        : "bg-gray-200 text-gray-400 cursor-not-allowed"
+                    }`}
+                >
+                  {isPending ? (
+                    <>
+                      <Loader2
+                        className="animate-spin h-5 w-5 sm:h-6 sm:w-6"
+                        strokeWidth={3}
+                      />
+                      Processing...
+                    </>
+                  ) : (
+                    <>
+                      <svg
+                        className="h-5 w-5 sm:h-6 sm:w-6"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                        xmlns="http://www.w3.org/2000/svg"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={3}
+                          d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"
+                        />
+                      </svg>
+                      Confirm Payment
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>{" "}
+            {/* End of cart content wrapper */}
+          </div>{" "}
+          {/* End of cart terminal */}
         </div>
       </div>
-
-      {/* Size Input Modal */}
-      {showSizeModal && tempProductToAdd && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl border-2 border-black p-6 max-w-md w-full shadow-2xl">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-xl font-black text-black uppercase">
-                Enter Size Details
-              </h3>
-              <button
-                onClick={handleSizeCancel}
-                className="text-gray-500 hover:text-black text-2xl"
-              >
-                &times;
-              </button>
-            </div>
-
-            <div className="mb-6">
-              <p className="text-black mb-2">
-                Product: <span className="font-bold">{tempProductToAdd.name}</span>
-              </p>
-
-              {/* Simple size input (fallback) */}
-              <div className="mb-4">
-                <label className="block text-black font-bold mb-2">
-                  Enter Size (e.g., 8ft x 4ft):
-                </label>
-                <input
-                  type="text"
-                  value={sizeInput}
-                  onChange={(e) => setSizeInput(e.target.value)}
-                  placeholder="e.g., 8ft x 4ft"
-                  className="w-full px-4 py-3 border-2 border-black rounded-xl font-bold text-lg"
-                />
-              </div>
-
-              {/* Or advanced length x width input */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-black font-bold mb-2">
-                    Length:
-                  </label>
-                  <input
-                    type="text"
-                    value={lengthInput}
-                    onChange={(e) => setLengthInput(e.target.value)}
-                    placeholder="e.g., 8ft"
-                    className="w-full px-3 py-2 border-2 border-black rounded-lg font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-black font-bold mb-2">
-                    Width:
-                  </label>
-                  <input
-                    type="text"
-                    value={widthInput}
-                    onChange={(e) => setWidthInput(e.target.value)}
-                    placeholder="e.g., 4ft"
-                    className="w-full px-3 py-2 border-2 border-black rounded-lg font-bold"
-                  />
-                </div>
-              </div>
-              <p className="text-xs text-gray-500 mt-2">Enter either simple size or length x width</p>
-            </div>
-
-            <div className="flex gap-3">
-              <button
-                onClick={handleSizeCancel}
-                className="flex-1 py-3 border-2 border-black font-black rounded-xl uppercase hover:bg-gray-100 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSizeSubmit}
-                className="flex-1 py-3 bg-black text-white font-black rounded-xl uppercase hover:bg-gray-800 transition-colors"
-              >
-                Add to Cart
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
