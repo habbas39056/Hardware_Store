@@ -74,20 +74,53 @@ const SalesReturnPage = () => {
       .eq("id", user?.id)
       .single();
 
-    const { data } = await supabase
+    // First get the sales records
+    const { data: salesData } = await supabase
       .from("sales")
       .select(
         `
-        id, receipt_number, credit_customer_name, final_amount, created_at,
-        sale_items (
-          id, product_id, quantity, unit_price, discount_percent,
-          products (name),
-          sales_return_items (quantity_returned)
-        )
+        id, receipt_number, credit_customer_name, total_amount, final_amount, created_at
       `,
       )
       .eq("store_id", profile?.store_id)
       .order("created_at", { ascending: false });
+
+    if (!salesData) {
+      setSales([]);
+      return;
+    }
+
+    // Then get the sale items with product names
+    const saleIds = salesData.map(sale => sale.id);
+    const { data: saleItemsData } = await supabase
+      .from("sale_items")
+      .select(
+        `
+        id, sale_id, product_id, quantity, unit_price, discount_percent,
+        products (name),
+        sales_return_items (quantity_returned)
+        `
+      )
+      .in("sale_id", saleIds);
+
+    // Combine the data to match the expected structure
+    const combinedSales = salesData.map(sale => {
+      const items = saleItemsData?.filter(item => item.sale_id === sale.id) || [];
+
+      // Transform items to match the expected interface
+      const transformedItems = items.map(item => ({
+        ...item,
+        products: item.products?.[0] || null, // Take the first product or null
+        sale_id: undefined // Remove sale_id since it's not in the interface
+      }));
+
+      return {
+        ...sale,
+        sale_items: transformedItems
+      };
+    });
+
+    const data = combinedSales;
 
     setSales(data || []);
   };

@@ -56,6 +56,16 @@ const PaymentOutPage = () => {
 
       if (!profile) return;
 
+      // First get the GRNs for the store
+      const { data: grnIds, error: grnError } = await supabase
+        .from("grns")
+        .select("id")
+        .eq("store_id", profile.store_id);
+
+      if (grnError) throw grnError;
+
+      const grnIdsArray = grnIds?.map(grn => grn.id) || [];
+
       const { data, error } = await supabase
         .from("payment_out_log")
         .select(`
@@ -74,8 +84,7 @@ const PaymentOutPage = () => {
           actual_payment_date,
           created_at
         `)
-        .join("grns", "payment_out_log.grn_id", "grns.id")
-        .eq("grns.store_id", profile.store_id)
+        .in("grn_id", grnIdsArray)
         .order("created_at", { ascending: false });
 
       if (error) throw error;
@@ -128,7 +137,7 @@ const PaymentOutPage = () => {
       header: "Total Payable",
       cell: ({ row }: { row: any }) => (
         <div>
-          ₹{parseFloat(row.original.total_payable).toLocaleString('en-IN')}
+          ₹{row.original.total_payable.toLocaleString('en-IN')}
         </div>
       ),
     },
@@ -137,7 +146,7 @@ const PaymentOutPage = () => {
       header: "Amount Paid",
       cell: ({ row }: { row: any }) => (
         <div>
-          ₹{parseFloat(row.original.amount_paid).toLocaleString('en-IN')}
+          ₹{row.original.amount_paid.toLocaleString('en-IN')}
         </div>
       ),
     },
@@ -146,7 +155,7 @@ const PaymentOutPage = () => {
       header: "Remaining Balance",
       cell: ({ row }: { row: any }) => (
         <div>
-          ₹{parseFloat(row.original.remaining_balance).toLocaleString('en-IN')}
+          ₹{row.original.remaining_balance.toLocaleString('en-IN')}
         </div>
       ),
     },
@@ -155,7 +164,7 @@ const PaymentOutPage = () => {
       header: "Cash Amount",
       cell: ({ row }: { row: any }) => (
         <div>
-          ₹{parseFloat(row.original.cash_amount).toLocaleString('en-IN')}
+          ₹{row.original.cash_amount.toLocaleString('en-IN')}
         </div>
       ),
     },
@@ -164,7 +173,7 @@ const PaymentOutPage = () => {
       header: "Bank Amount",
       cell: ({ row }: { row: any }) => (
         <div>
-          ₹{parseFloat(row.original.bank_amount).toLocaleString('en-IN')}
+          ₹{row.original.bank_amount.toLocaleString('en-IN')}
         </div>
       ),
     },
@@ -290,19 +299,19 @@ const PaymentOutPage = () => {
                         {payment.vendor_name}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        ₹{parseFloat(payment.total_payable).toLocaleString('en-IN')}
+                        ₹{payment.total_payable.toLocaleString('en-IN')}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        ₹{parseFloat(payment.amount_paid).toLocaleString('en-IN')}
+                        ₹{payment.amount_paid.toLocaleString('en-IN')}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        ₹{parseFloat(payment.remaining_balance).toLocaleString('en-IN')}
+                        ₹{payment.remaining_balance.toLocaleString('en-IN')}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        ₹{parseFloat(payment.cash_amount).toLocaleString('en-IN')}
+                        ₹{payment.cash_amount.toLocaleString('en-IN')}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        ₹{parseFloat(payment.bank_amount).toLocaleString('en-IN')}
+                        ₹{payment.bank_amount.toLocaleString('en-IN')}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm">
                         <Badge className={`${getStatusBadgeVariant(payment.status)} text-white capitalize`}>

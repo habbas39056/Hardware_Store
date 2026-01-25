@@ -192,6 +192,7 @@ export default function SalesTerminal({
           cartData,
           subtotal,
           discount,
+          creditCustomerName || "Walk-in Customer", // customerName parameter
           creditParams,
           onlineParams
         );

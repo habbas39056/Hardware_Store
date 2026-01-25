@@ -292,8 +292,8 @@ export default function NewReceivePurchaseForm({
         updatedSplits[index] = {
           location: '',
           qty: 0
-        } as SplitLocation;
-        updatedSplits[index][field] = field === 'qty' ? parseInt(value) || 0 : value;
+        };
+        (updatedSplits[index] as any)[field] = field === 'qty' ? parseInt(value) || 0 : value;
       }
 
       return {

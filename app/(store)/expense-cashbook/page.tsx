@@ -70,7 +70,7 @@ const ExpenseCashbookPage = () => {
           date_spent,
           description,
           created_by,
-          profiles(name)
+          profiles!inner(name)
         `)
         .eq("store_id", profile.store_id)
         .order("date_spent", { ascending: false });
@@ -86,7 +86,7 @@ const ExpenseCashbookPage = () => {
           payment_method: expense.payment_method,
           date_spent: expense.date_spent,
           description: expense.description,
-          created_by_name: expense.profiles?.name || "Unknown"
+          created_by_name: expense.profiles?.[0]?.name || "Unknown"
         }));
         setExpenses(formattedData);
       }
@@ -192,7 +192,7 @@ const ExpenseCashbookPage = () => {
       header: "Amount",
       cell: ({ row }: { row: any }) => (
         <div>
-          ₹{parseFloat(row.original.amount).toLocaleString('en-IN')}
+          ₹{row.original.amount.toLocaleString('en-IN')}
         </div>
       ),
     },
@@ -416,7 +416,7 @@ const ExpenseCashbookPage = () => {
                         {expense.expense_name}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        ₹{parseFloat(expense.amount).toLocaleString('en-IN')}
+                        ₹{expense.amount.toLocaleString('en-IN')}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                         {expense.category}

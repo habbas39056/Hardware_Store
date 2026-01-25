@@ -27,7 +27,7 @@ type OnlineSaleParams = {
 };
 
 type PaymentSplitParams = {
-  paymentMethod: "full_cash" | "full_bank" | "split";
+  paymentMethod: "full_cash" | "full_bank" | "split" | "advance";
   cashAmount: number;
   bankAmount: number;
 };

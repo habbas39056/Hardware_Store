@@ -128,6 +128,7 @@ export default function SizeModalClient({
           cartData,
           subtotal,
           discount,
+          creditCustomerName || "Walk-in Customer", // customerName parameter
           creditParams,
           onlineParams,
         );

@@ -75,13 +75,12 @@ export default function EnhancedSizeModalClient({
     });
   };
 
-  const removeFromCart = (productId: string, size?: string) => {
+  const removeFromCart = (productId: string) => {
     setCart((prev) =>
       prev.filter(
         (item) =>
           !(
-            item.product.id === productId &&
-            (!size || item.product.size === size)
+            item.product.id === productId
           ),
       ),
     );
@@ -90,15 +89,14 @@ export default function EnhancedSizeModalClient({
   const updateCartItemQuantity = (
     productId: string,
     newQty: number,
-    size?: string,
   ) => {
     if (newQty <= 0) {
-      removeFromCart(productId, size);
+      removeFromCart(productId);
       return;
     }
     setCart((prev) =>
       prev.map((item) =>
-        item.product.id === productId && (!size || item.product.size === size)
+        item.product.id === productId
           ? { ...item, qty: newQty }
           : item,
       ),
@@ -147,7 +145,6 @@ export default function EnhancedSizeModalClient({
           product_id: item.product.id,
           qty: item.qty,
           price: item.product.selling_price,
-          size: item.product.size,
           discount_amount: item.discountAmount || 0,
         }));
 
@@ -363,9 +360,9 @@ export default function EnhancedSizeModalClient({
                               <h3 className="font-medium text-black line-clamp-2">
                                 {item.product.name}
                               </h3>
-                              {item.product.size && (
+                              {item.product.hasOwnProperty('size') && (item.product as any).size && (
                                 <p className="text-sm text-black mt-1">
-                                  Size: {item.product.size}
+                                  Size: {(item.product as any).size}
                                 </p>
                               )}
                               <p className="mt-2 text-sm text-black">
@@ -384,7 +381,6 @@ export default function EnhancedSizeModalClient({
                                       updateCartItemQuantity(
                                         item.product.id,
                                         Number(e.target.value),
-                                        item.product.size,
                                       )
                                     }
                                     className="w-20 border border-gray-300 rounded px-3 py-2 text-center focus:border-yellow-500 text-black"
@@ -411,7 +407,6 @@ export default function EnhancedSizeModalClient({
                                   onClick={() =>
                                     removeFromCart(
                                       item.product.id,
-                                      item.product.size,
                                     )
                                   }
                                   className="text-red-600 hover:text-red-800 self-end mt-5 sm:mt-0"

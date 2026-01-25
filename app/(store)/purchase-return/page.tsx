@@ -119,7 +119,16 @@ const PurchaseReturnPage = () => {
 
       if (!profile) return;
 
-      const { data, error } = await supabase
+      // First get the GRNs for the store to get their IDs
+      const { data: grnsData, error: grnsError } = await supabase
+        .from("grns")
+        .select("id, rp_number, vendor_name")
+        .eq("store_id", profile.store_id);
+
+      if (grnsError) throw grnsError;
+
+      // Get purchase returns
+      const { data: returnsData, error } = await supabase
         .from("purchase_returns")
         .select(`
           id,
@@ -128,13 +137,22 @@ const PurchaseReturnPage = () => {
           total_return_amount,
           created_at
         `)
-        .join("grns", "purchase_returns.grn_id", "grns.id")
-        .eq("grns.store_id", profile.store_id)
+        .in("grn_id", grnsData.map(grn => grn.id))
         .order("created_at", { ascending: false });
 
       if (error) throw error;
 
-      setReturns(data || []);
+      // Combine the data to match the PurchaseReturn interface
+      const combinedData = returnsData.map(returnItem => {
+        const grnInfo = grnsData.find(grn => grn.id === returnItem.grn_id);
+        return {
+          ...returnItem,
+          rp_number: grnInfo?.rp_number || '',
+          vendor_name: grnInfo?.vendor_name || ''
+        };
+      });
+
+      setReturns(combinedData || []);
     } catch (error) {
       console.error("Error fetching returns:", error);
     }
@@ -340,7 +358,7 @@ const PurchaseReturnPage = () => {
       header: "Return Amount",
       cell: ({ row }: { row: any }) => (
         <div>
-          ₹{parseFloat(row.original.total_return_amount).toLocaleString('en-IN')}
+          ₹{row.original.total_return_amount.toLocaleString('en-IN')}
         </div>
       ),
     },
@@ -537,7 +555,7 @@ const PurchaseReturnPage = () => {
                                 {ret.vendor_name}
                               </td>
                               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                                ₹{parseFloat(ret.total_return_amount).toLocaleString('en-IN')}
+                                ₹{ret.total_return_amount.toLocaleString('en-IN')}
                               </td>
                               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                                 {ret.return_reason}

@@ -377,8 +377,7 @@ export default async function SalesPage({
                           <div className="flex items-center gap-2">
                             <User size={16} className="text-black" />
                             <span className="font-black text-black">
-                              {sale.customer_name ||
-                                sale.credit_customer_name ||
+                              {sale.credit_customer_name ||
                                 sale.customer?.name ||
                                 "Walk-in"}
                             </span>

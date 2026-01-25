@@ -917,23 +917,33 @@ export async function updateGRNItemSplitInventory(
       return { success: false, error: "No profile found for user" };
     }
 
-    // Get the GRN item to verify it belongs to the user's store
-    const { data: grnItem, error: itemError } = await supabase
+    // First get the GRN item to get the grn_id
+    const { data: grnItemBasic, error: basicError } = await supabase
       .from("grn_items")
-      .select(`
-        id,
-        grn_id,
-        received_qty,
-        grns!inner (
-          store_id
-        )
-      `)
+      .select("id, grn_id, received_qty")
       .eq("id", grnItemId)
       .single();
 
-    if (itemError || !grnItem) {
+    if (basicError || !grnItemBasic) {
       return { success: false, error: "GRN item not found" };
     }
+
+    // Then get the GRN to check the store_id
+    const { data: grnData, error: grnError } = await supabase
+      .from("grns")
+      .select("store_id")
+      .eq("id", grnItemBasic.grn_id)
+      .single();
+
+    if (grnError || !grnData) {
+      return { success: false, error: "GRN not found" };
+    }
+
+    // Combine the data
+    const grnItem = {
+      ...grnItemBasic,
+      grns: grnData
+    };
 
     // Verify the user has access to this store
     if (profile.role !== "admin" && grnItem.grns.store_id !== profile.store_id) {
