@@ -1,0 +1,688 @@
+"use client";
+import { useState, useTransition } from "react";
+import { Product } from "@/types/product-types";
+import {
+  Package,
+  Plus,
+  ShoppingCart,
+  Loader2,
+  Trash2,
+  User,
+  Search,
+  ChevronLeft,
+} from "lucide-react";
+import { processSale } from "@/app/actions/sales-actions";
+
+interface CartItem {
+  product: Product;
+  qty: number;
+  discountAmount?: number;
+}
+
+interface EnhancedSizeModalClientProps {
+  products: Product[];
+  storeId: string;
+  stores?: Array<{ id: string; name: string }>;
+  showCartOnly?: boolean;
+}
+
+export default function EnhancedSizeModalClient({
+  products,
+  storeId,
+  stores = [],
+  showCartOnly = false,
+}: EnhancedSizeModalClientProps) {
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [showCart, setShowCart] = useState(showCartOnly);
+  const [discount, setDiscount] = useState(0);
+  const [customerName, setCustomerName] = useState("");
+  const [isCreditSale, setIsCreditSale] = useState(false);
+  const [creditCustomerName, setCreditCustomerName] = useState("");
+  const [isOnlineSale, setIsOnlineSale] = useState(false);
+  const [onlineSaleImage, setOnlineSaleImage] = useState<File | null>(null);
+  const [selectedStoreId, setSelectedStoreId] = useState(storeId);
+  const [paymentMethod, setPaymentMethod] = useState<
+    "full_cash" | "full_bank" | "split" | "advance"
+  >("full_cash");
+  const [cashAmount, setCashAmount] = useState(0);
+  const [bankAmount, setBankAmount] = useState(0);
+  const [isPending, startTransition] = useTransition();
+  const [search, setSearch] = useState("");
+
+  const filteredProducts = products.filter((p) =>
+    p.name.toLowerCase().includes(search.toLowerCase()),
+  );
+
+  const subtotal = cart.reduce((sum, item) => {
+    const itemTotal = item.product.selling_price * item.qty;
+    const itemDiscount = item.discountAmount || 0;
+    return sum + Math.max(0, itemTotal - itemDiscount);
+  }, 0);
+
+  const total = Math.max(0, subtotal - discount);
+
+  const addToCart = (product: Product) => {
+    setCart((prev) => {
+      const existing = prev.find((item) => item.product.id === product.id);
+      if (existing) {
+        return prev.map((item) =>
+          item.product.id === product.id
+            ? { ...item, qty: item.qty + 1 }
+            : item,
+        );
+      }
+      return [...prev, { product, qty: 1, discountAmount: 0 }];
+    });
+  };
+
+  const removeFromCart = (productId: string, size?: string) => {
+    setCart((prev) =>
+      prev.filter(
+        (item) =>
+          !(
+            item.product.id === productId &&
+            (!size || item.product.size === size)
+          ),
+      ),
+    );
+  };
+
+  const updateCartItemQuantity = (
+    productId: string,
+    newQty: number,
+    size?: string,
+  ) => {
+    if (newQty <= 0) {
+      removeFromCart(productId, size);
+      return;
+    }
+    setCart((prev) =>
+      prev.map((item) =>
+        item.product.id === productId && (!size || item.product.size === size)
+          ? { ...item, qty: newQty }
+          : item,
+      ),
+    );
+  };
+
+  const updateCartItemDiscount = (productId: string, newDiscount: number) => {
+    setCart((prev) =>
+      prev.map((item) =>
+        item.product.id === productId
+          ? { ...item, discountAmount: Math.max(0, newDiscount) }
+          : item,
+      ),
+    );
+  };
+
+  const handlePayment = () => {
+    if (cart.length === 0) return;
+    if (!customerName.trim()) {
+      alert("Please enter a customer name.");
+      return;
+    }
+    if (paymentMethod === "split") {
+      const enteredTotal = cashAmount + bankAmount;
+      if (enteredTotal !== total) {
+        alert(
+          `Payment split total (${enteredTotal}) must equal final total (${total})`,
+        );
+        return;
+      }
+    } else if (paymentMethod === "full_cash") {
+      if (cashAmount !== total) {
+        alert(`Cash amount (${cashAmount}) must equal final total (${total})`);
+        return;
+      }
+    } else if (paymentMethod === "full_bank") {
+      if (bankAmount !== total) {
+        alert(`Bank amount (${bankAmount}) must equal final total (${total})`);
+        return;
+      }
+    }
+
+    startTransition(async () => {
+      try {
+        const cartData = cart.map((item) => ({
+          product_id: item.product.id,
+          qty: item.qty,
+          price: item.product.selling_price,
+          size: item.product.size,
+          discount_amount: item.discountAmount || 0,
+        }));
+
+        const creditParams = isCreditSale
+          ? {
+              isCreditSale: true,
+              creditCustomerName: creditCustomerName || "Credit Customer",
+            }
+          : undefined;
+
+        const onlineParams = { isOnlineSale, onlineSaleImage };
+
+        const paymentSplitParams = {
+          paymentMethod,
+          cashAmount: paymentMethod === "advance" ? 0 : cashAmount,
+          bankAmount: paymentMethod === "advance" ? 0 : bankAmount,
+        };
+
+        const result = await processSale(
+          selectedStoreId,
+          cartData,
+          subtotal,
+          discount,
+          customerName,
+          creditParams,
+          onlineParams,
+          paymentSplitParams,
+        );
+
+        if (result.success) {
+          alert("Sale recorded successfully!");
+          setCart([]);
+          setDiscount(0);
+          setIsCreditSale(false);
+          setCreditCustomerName("");
+          setIsOnlineSale(false);
+          setOnlineSaleImage(null);
+          setPaymentMethod("full_cash");
+          setCashAmount(total);
+          setBankAmount(0);
+          setShowCart(false);
+        }
+      } catch (error) {
+        console.error("Error processing sale:", error);
+        alert("Error processing sale. Please try again.");
+      }
+    });
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50 flex flex-col">
+      {/* Header */}
+      {!showCartOnly && (
+        <div className="bg-white border-b sticky top-0 z-10 shadow-sm">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="flex items-center justify-between py-4">
+              <h1 className="text-xl sm:text-2xl font-bold text-black">
+                {!showCart ? "Products" : "Your Cart"}
+              </h1>
+              <div className="flex items-center gap-6">
+                <button
+                  onClick={() => setShowCart(false)}
+                  className={`font-medium text-black ${!showCart ? "border-b-2 border-black pb-1" : "text-gray-700"}`}
+                >
+                  Shop
+                </button>
+                <button
+                  onClick={() => setShowCart(true)}
+                  className={`relative font-medium text-black ${showCart ? "border-b-2 border-black pb-1" : "text-gray-700"}`}
+                >
+                  Cart
+                  {cart.length > 0 && (
+                    <span className="absolute -top-2 -right-4 bg-yellow-400 text-black text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center">
+                      {cart.length}
+                    </span>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Main Content */}
+      <div className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6">
+        {/* PRODUCTS SECTION */}
+        {!showCart && !showCartOnly && (
+          <div className="space-y-6">
+            <div className="relative max-w-xl">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-500" />
+              <input
+                type="text"
+                placeholder="Search products..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg focus:border-yellow-500 focus:ring-yellow-500 outline-none text-black placeholder:text-gray-500"
+              />
+            </div>
+            <div className="overflow-y-auto max-h-[calc(100vh-220px)] pr-2 -mr-2 scrollbar-thin scrollbar-thumb-gray-400 scrollbar-track-gray-100">
+              {filteredProducts.length === 0 ? (
+                <div className="text-center py-20">
+                  <Package className="mx-auto h-16 w-16 text-gray-400" />
+                  <p className="mt-4 text-lg font-medium text-black">
+                    No products found
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6 pb-8">
+                  {filteredProducts.map((product) => {
+                    const outOfStock = product.current_stock <= 0;
+                    return (
+                      <div
+                        key={product.id}
+                        className={`bg-white rounded-lg shadow-sm border overflow-hidden flex flex-col h-full ${
+                          outOfStock
+                            ? "opacity-60"
+                            : "hover:shadow-md transition-shadow"
+                        }`}
+                      >
+                        <div className="p-4 flex-1">
+                          <h3 className="font-medium text-black line-clamp-2 min-h-[2.8rem]">
+                            {product.name}
+                          </h3>
+                          <p className="mt-2 text-sm text-black">
+                            {outOfStock
+                              ? "Out of stock"
+                              : `${product.current_stock} available`}
+                          </p>
+                        </div>
+                        <div className="px-4 pb-4 mt-auto">
+                          <div className="text-xl font-bold text-black">
+                            Rs {product.selling_price}
+                          </div>
+                          {!outOfStock && (
+                            <button
+                              onClick={() => addToCart(product)}
+                              className="mt-3 w-full bg-yellow-400 hover:bg-yellow-500 text-black font-medium py-2.5 rounded flex items-center justify-center gap-2 transition-colors"
+                            >
+                              <Plus size={18} /> Add
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* CART / CHECKOUT SECTION */}
+        {(showCart || showCartOnly) && (
+          <div className="space-y-8">
+            {/* Back + Customer Name */}
+            <div className="space-y-6">
+              {!showCartOnly && (
+                <button
+                  onClick={() => setShowCart(false)}
+                  className="md:hidden flex items-center text-black hover:text-gray-800 mb-2 font-medium"
+                >
+                  <ChevronLeft size={20} className="mr-1" /> Back to products
+                </button>
+              )}
+              <div className="bg-white rounded-lg shadow-sm border p-6">
+                <label className="block text-sm font-medium text-black mb-2">
+                  Customer Name *
+                </label>
+                <div className="flex items-center gap-3">
+                  <div className="bg-gray-100 p-3 rounded">
+                    <User className="text-gray-700" size={20} />
+                  </div>
+                  <input
+                    type="text"
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    placeholder="Required - enter customer name"
+                    className="flex-1 border border-gray-300 rounded px-4 py-3 focus:border-yellow-500 outline-none text-black placeholder:text-gray-500"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {cart.length === 0 ? (
+              <div className="bg-white rounded-lg shadow-sm border p-12 text-center">
+                <ShoppingCart className="mx-auto h-16 w-16 text-gray-400" />
+                <p className="mt-4 text-xl font-medium text-black">
+                  Your cart is empty
+                </p>
+                {!showCartOnly && (
+                  <button
+                    onClick={() => setShowCart(false)}
+                    className="mt-6 bg-yellow-400 hover:bg-yellow-500 text-black font-medium py-3 px-8 rounded"
+                  >
+                    Continue shopping
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                {/* Left: Cart Items + Options */}
+                <div className="lg:col-span-2 space-y-6">
+                  {/* Scrollable Cart Items */}
+                  <div className="bg-white rounded-lg shadow-sm border overflow-hidden">
+                    <div className="overflow-y-auto max-h-[calc(100vh-480px)] lg:max-h-[calc(100vh-380px)] scrollbar-thin scrollbar-thumb-gray-400 scrollbar-track-gray-100">
+                      <div className="divide-y divide-gray-200">
+                        {cart.map((item) => (
+                          <div
+                            key={item.product.id}
+                            className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-start gap-5 sm:gap-6"
+                          >
+                            <div className="flex-1 min-w-0">
+                              <h3 className="font-medium text-black line-clamp-2">
+                                {item.product.name}
+                              </h3>
+                              {item.product.size && (
+                                <p className="text-sm text-black mt-1">
+                                  Size: {item.product.size}
+                                </p>
+                              )}
+                              <p className="mt-2 text-sm text-black">
+                                Rs {item.product.selling_price} × {item.qty}
+                              </p>
+                              <div className="mt-4 flex flex-wrap gap-5 sm:gap-6">
+                                <div>
+                                  <label className="block text-sm text-black mb-1">
+                                    Quantity
+                                  </label>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    value={item.qty}
+                                    onChange={(e) =>
+                                      updateCartItemQuantity(
+                                        item.product.id,
+                                        Number(e.target.value),
+                                        item.product.size,
+                                      )
+                                    }
+                                    className="w-20 border border-gray-300 rounded px-3 py-2 text-center focus:border-yellow-500 text-black"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-sm text-black mb-1">
+                                    Discount
+                                  </label>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    value={item.discountAmount || 0}
+                                    onChange={(e) =>
+                                      updateCartItemDiscount(
+                                        item.product.id,
+                                        Number(e.target.value),
+                                      )
+                                    }
+                                    className="w-24 border border-gray-300 rounded px-3 py-2 text-right focus:border-yellow-500 text-black"
+                                  />
+                                </div>
+                                <button
+                                  onClick={() =>
+                                    removeFromCart(
+                                      item.product.id,
+                                      item.product.size,
+                                    )
+                                  }
+                                  className="text-red-600 hover:text-red-800 self-end mt-5 sm:mt-0"
+                                >
+                                  <Trash2 size={22} />
+                                </button>
+                              </div>
+                            </div>
+                            <div className="text-right font-medium text-black whitespace-nowrap min-w-[110px] mt-2 sm:mt-0">
+                              Rs{" "}
+                              {Math.max(
+                                0,
+                                item.product.selling_price * item.qty -
+                                  (item.discountAmount || 0),
+                              ).toFixed(2)}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Store, Credit, Online toggles */}
+                  <div className="bg-white rounded-lg shadow-sm border p-6 space-y-6">
+                    {stores.length > 0 && (
+                      <div>
+                        <label className="block text-sm font-medium text-black mb-2">
+                          Store
+                        </label>
+                        <select
+                          value={selectedStoreId}
+                          onChange={(e) => setSelectedStoreId(e.target.value)}
+                          className="w-full border border-gray-300 rounded px-4 py-3 focus:border-yellow-500 text-black"
+                        >
+                          {stores.map((store) => (
+                            <option key={store.id} value={store.id}>
+                              {store.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between py-2">
+                      <span className="font-medium text-black">
+                        Credit Sale
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={isCreditSale}
+                        onChange={(e) => setIsCreditSale(e.target.checked)}
+                        className="h-5 w-5 rounded"
+                      />
+                    </div>
+                    {isCreditSale && (
+                      <input
+                        type="text"
+                        value={creditCustomerName}
+                        onChange={(e) => setCreditCustomerName(e.target.value)}
+                        placeholder="Credit customer name"
+                        className="w-full border border-gray-300 rounded px-4 py-3 text-black"
+                      />
+                    )}
+                    <div className="flex items-center justify-between py-2">
+                      <span className="font-medium text-black">
+                        Online Sale
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={isOnlineSale}
+                        onChange={(e) => setIsOnlineSale(e.target.checked)}
+                        className="h-5 w-5 rounded"
+                      />
+                    </div>
+                    {isOnlineSale && (
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) =>
+                          setOnlineSaleImage(e.target.files?.[0] ?? null)
+                        }
+                        className="w-full border border-gray-300 rounded px-4 py-3 text-black file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-medium file:bg-yellow-50 file:text-yellow-700 hover:file:bg-yellow-100"
+                      />
+                    )}
+                  </div>
+                </div>
+
+                {/* Right: Scrollable Order Summary (now matches product/cart list style) */}
+                <div className="lg:col-span-1">
+                  <div className="bg-white rounded-lg shadow-sm border overflow-hidden">
+                    <div className="overflow-y-auto max-h-[calc(100vh-480px)] lg:max-h-[calc(100vh-380px)] scrollbar-thin scrollbar-thumb-gray-400 scrollbar-track-gray-100 pr-2 -mr-2">
+                      <div className="p-6 space-y-6">
+                        <h2 className="text-xl font-bold text-black sticky top-0 bg-white z-10 pb-2 border-b">
+                          Order Summary
+                        </h2>
+
+                        <div className="space-y-4">
+                          <div className="flex justify-between text-black">
+                            <span>Subtotal</span>
+                            <span>Rs {subtotal.toFixed(2)}</span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span className="text-black">Discount</span>
+                            <input
+                              type="number"
+                              min="0"
+                              max={subtotal}
+                              value={discount}
+                              onChange={(e) =>
+                                setDiscount(Math.max(0, Number(e.target.value)))
+                              }
+                              className="w-24 border border-gray-300 rounded px-3 py-2 text-right focus:border-yellow-500 text-black"
+                            />
+                          </div>
+                          <div className="pt-4 border-t font-bold text-xl flex justify-between text-black">
+                            <span>Total</span>
+                            <span>Rs {total.toFixed(2)}</span>
+                          </div>
+                        </div>
+
+                        <div className="space-y-4">
+                          <div className="font-medium text-black">
+                            Payment Method
+                          </div>
+                          <div className="grid grid-cols-2 gap-3">
+                            <button
+                              onClick={() => {
+                                setPaymentMethod("full_cash");
+                                setCashAmount(total);
+                                setBankAmount(0);
+                              }}
+                              className={`py-3 px-4 rounded border font-medium text-black ${
+                                paymentMethod === "full_cash"
+                                  ? "bg-yellow-50 border-yellow-500"
+                                  : "border-gray-300 hover:bg-gray-50"
+                              }`}
+                            >
+                              Cash
+                            </button>
+                            <button
+                              onClick={() => {
+                                setPaymentMethod("full_bank");
+                                setCashAmount(0);
+                                setBankAmount(total);
+                              }}
+                              className={`py-3 px-4 rounded border font-medium text-black ${
+                                paymentMethod === "full_bank"
+                                  ? "bg-yellow-50 border-yellow-500"
+                                  : "border-gray-300 hover:bg-gray-50"
+                              }`}
+                            >
+                              Bank
+                            </button>
+                            <button
+                              onClick={() => {
+                                setPaymentMethod("split");
+                                setCashAmount(total / 2);
+                                setBankAmount(total / 2);
+                              }}
+                              className={`py-3 px-4 rounded border font-medium text-black col-span-2 ${
+                                paymentMethod === "split"
+                                  ? "bg-yellow-50 border-yellow-500"
+                                  : "border-gray-300 hover:bg-gray-50"
+                              }`}
+                            >
+                              Split Payment
+                            </button>
+                            <button
+                              onClick={() => {
+                                setPaymentMethod("advance");
+                                setCashAmount(0);
+                                setBankAmount(0);
+                              }}
+                              className={`py-3 px-4 rounded border font-medium text-black col-span-2 ${
+                                paymentMethod === "advance"
+                                  ? "bg-yellow-50 border-yellow-500"
+                                  : "border-gray-300 hover:bg-gray-50"
+                              }`}
+                            >
+                              Advance
+                            </button>
+                          </div>
+
+                          {paymentMethod === "split" && (
+                            <div className="space-y-4 pt-2">
+                              <div>
+                                <label className="block text-sm text-black mb-1">
+                                  Cash Amount
+                                </label>
+                                <input
+                                  type="number"
+                                  value={cashAmount}
+                                  onChange={(e) => {
+                                    const v = Number(e.target.value) || 0;
+                                    setCashAmount(v);
+                                    setBankAmount(total - v);
+                                  }}
+                                  className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-sm text-black mb-1">
+                                  Bank Amount
+                                </label>
+                                <input
+                                  type="number"
+                                  value={bankAmount}
+                                  onChange={(e) => {
+                                    const v = Number(e.target.value) || 0;
+                                    setBankAmount(v);
+                                    setCashAmount(total - v);
+                                  }}
+                                  className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
+                                />
+                              </div>
+                            </div>
+                          )}
+
+                          {(paymentMethod === "full_cash" ||
+                            paymentMethod === "full_bank") && (
+                            <div className="pt-2">
+                              <label className="block text-sm text-black mb-1">
+                                {paymentMethod === "full_cash"
+                                  ? "Cash"
+                                  : "Bank"}{" "}
+                                Amount
+                              </label>
+                              <input
+                                type="number"
+                                value={
+                                  paymentMethod === "full_cash"
+                                    ? cashAmount
+                                    : bankAmount
+                                }
+                                onChange={(e) =>
+                                  paymentMethod === "full_cash"
+                                    ? setCashAmount(Number(e.target.value))
+                                    : setBankAmount(Number(e.target.value))
+                                }
+                                className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
+                              />
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="pt-6 pb-2">
+                          <button
+                            onClick={handlePayment}
+                            disabled={
+                              isPending ||
+                              cart.length === 0 ||
+                              !customerName.trim()
+                            }
+                            className="w-full bg-yellow-400 hover:bg-yellow-500 text-black font-bold py-4 rounded-lg text-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors sticky bottom-0 bg-white z-10"
+                          >
+                            {isPending && (
+                              <Loader2 className="animate-spin" size={22} />
+                            )}
+                            {isPending
+                              ? "Processing..."
+                              : "Confirm & Place Order"}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

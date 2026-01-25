@@ -484,6 +484,10 @@ export async function createGRN(
         continue;
       }
 
+      // Check if split inventory data exists for this item
+      const splitLocationsStr = formData.get(`received_items[${receivedItems.findIndex(item => item.po_item_id === receivedItem.po_item_id)}][split_locations]`) as string;
+      const splitLocations = splitLocationsStr ? JSON.parse(splitLocationsStr) : null;
+
       itemsToInsert.push({
         grn_id: newGRN.id,
 
@@ -498,6 +502,10 @@ export async function createGRN(
         received_qty: receivedItem.received_qty,
 
         is_extra: false,
+
+        split_locations: splitLocations,
+
+        is_split: !!splitLocations,
       });
 
       // Update the received quantity in the original PO item
@@ -878,6 +886,87 @@ export async function getGRNById(
     return {
       success: false,
 
+      error: error instanceof Error ? error.message : "Unknown error occurred",
+    };
+  }
+}
+
+export async function updateGRNItemSplitInventory(
+  grnItemId: string,
+  splitData: { location: string; qty: number }[]
+) {
+  try {
+    const supabase = await createClient();
+
+    // Verify user is authenticated
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      return { success: false, error: "Not authenticated" };
+    }
+
+    // Get user profile to verify access
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("role, store_id")
+      .eq("id", user.id)
+      .single();
+
+    if (profileError || !profile) {
+      return { success: false, error: "No profile found for user" };
+    }
+
+    // Get the GRN item to verify it belongs to the user's store
+    const { data: grnItem, error: itemError } = await supabase
+      .from("grn_items")
+      .select(`
+        id,
+        grn_id,
+        received_qty,
+        grns!inner (
+          store_id
+        )
+      `)
+      .eq("id", grnItemId)
+      .single();
+
+    if (itemError || !grnItem) {
+      return { success: false, error: "GRN item not found" };
+    }
+
+    // Verify the user has access to this store
+    if (profile.role !== "admin" && grnItem.grns.store_id !== profile.store_id) {
+      return { success: false, error: "Not authorized to update this GRN item" };
+    }
+
+    // Verify the sum of split quantities matches the received quantity
+    const totalSplitQty = splitData.reduce((sum, split) => sum + split.qty, 0);
+    if (totalSplitQty !== grnItem.received_qty) {
+      return {
+        success: false,
+        error: `Sum of split quantities (${totalSplitQty}) must equal received quantity (${grnItem.received_qty})`
+      };
+    }
+
+    // Update the GRN item with split inventory information
+    const { error: updateError } = await supabase
+      .from("grn_items")
+      .update({
+        split_locations: splitData,
+        is_split: true,
+        assigned_location: null, // Clear assigned location when item is split
+      })
+      .eq("id", grnItemId);
+
+    if (updateError) {
+      return { success: false, error: "Failed to update split inventory: " + updateError.message };
+    }
+
+    return { success: true, message: "Split inventory updated successfully" };
+  } catch (error) {
+    return {
+      success: false,
       error: error instanceof Error ? error.message : "Unknown error occurred",
     };
   }

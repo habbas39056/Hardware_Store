@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
-import SizeModalClient from "@/src/components/products/SizeModalClient";
+import EnhancedSizeModalClient from "@/src/components/products/EnhancedSizeModalClient";
 import { ShoppingCart } from "lucide-react";
 
 export default async function StoreSalesPage() {
@@ -107,7 +107,7 @@ export default async function StoreSalesPage() {
 
       {/* Main Terminal Area */}
       <div className="flex-1 overflow-hidden p-4 sm:p-6 relative min-h-[calc(100vh-200px)]">
-        <SizeModalClient
+        <EnhancedSizeModalClient
           products={products || []}
           storeId={profile?.store_id}
           stores={stores}

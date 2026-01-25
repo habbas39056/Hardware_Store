@@ -594,7 +594,7 @@ export async function updatePOReview(
   adminNote: string,
   vendorName?: string,
   vendorPrice?: number | null,
-  paymentType?: string
+  paymentTime?: string
 ): Promise<ServerActionResponse> {
   try {
     const supabase = await createClient();
@@ -660,7 +660,7 @@ export async function updatePOReview(
     // Add vendor fields if they are provided
     if (vendorName !== undefined) updates.vendor_name = vendorName;
     if (vendorPrice !== undefined) updates.vendor_price = vendorPrice;
-    if (paymentType !== undefined) updates.payment_type = paymentType;
+    if (paymentTime !== undefined) updates.payment_time = paymentTime;
 
     const { error: updateError } = await supabase
       .from("purchase_orders")

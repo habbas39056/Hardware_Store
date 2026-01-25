@@ -19,7 +19,7 @@ export default function POReviewForm({ po }: { po: any }) {
   const [note, setNote] = useState(po.admin_note || "");
   const [vendorName, setVendorName] = useState(po.vendor_name || "");
   const [vendorPrice, setVendorPrice] = useState(po.vendor_price || "");
-  const [paymentType, setPaymentType] = useState(po.payment_type || "");
+  const [paymentTime, setPaymentTime] = useState(po.payment_time || "");
 
   // Initialize state with existing items and their requested quantities
   const [items, setItems] = useState(
@@ -69,7 +69,7 @@ export default function POReviewForm({ po }: { po: any }) {
         note,
         vendorName,
         vendorPrice ? parseFloat(vendorPrice) : null,
-        paymentType,
+        paymentTime,
       );
 
       if (result.success) {
@@ -295,19 +295,15 @@ export default function POReviewForm({ po }: { po: any }) {
 
               <div>
                 <label className="text-xs font-black text-slate-400 uppercase tracking-wider block mb-1">
-                  Payment Type
+                  Payment Time
                 </label>
-                <select
+                <input
+                  type="text"
                   className="w-full p-3 border-2 text-black border-slate-200 rounded-lg focus:border-black focus:ring-0 outline-none font-medium bg-white transition-all"
-                  value={paymentType}
-                  onChange={(e) => setPaymentType(e.target.value)}
-                >
-                  <option value="">Select Payment Type</option>
-                  <option value="Cash">Cash</option>
-                  <option value="Credit">Credit</option>
-                  <option value="Bank Transfer">Bank Transfer</option>
-                  <option value="Cheque">Cheque</option>
-                </select>
+                  placeholder="e.g., Net 30, Due in 15 days, Immediate"
+                  value={paymentTime}
+                  onChange={(e) => setPaymentTime(e.target.value)}
+                />
               </div>
             </div>
           </div>

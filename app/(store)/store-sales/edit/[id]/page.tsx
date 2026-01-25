@@ -1,6 +1,17 @@
 import { createClient } from "@/lib/supabase/server";
 import { notFound, redirect } from "next/navigation";
-import { Package, ShoppingCart, CreditCard, Banknote, User, Calendar, Hash, Edit3, Save, ArrowLeft } from "lucide-react";
+import {
+  Package,
+  ShoppingCart,
+  CreditCard,
+  Banknote,
+  User,
+  Calendar,
+  Hash,
+  Edit3,
+  Save,
+  ArrowLeft,
+} from "lucide-react";
 
 interface SaleWithItems {
   id: string;
@@ -32,7 +43,11 @@ interface SaleWithItems {
   }> | null;
 }
 
-export default async function EditSalePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function EditSalePage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   const { id } = await params;
   const supabase = await createClient();
 
@@ -56,7 +71,8 @@ export default async function EditSalePage({ params }: { params: Promise<{ id: s
   // Fetch the sale with items
   const { data: rawSale, error } = await supabase
     .from("sales")
-    .select(`
+    .select(
+      `
       id,
       receipt_number,
       total_amount,
@@ -84,7 +100,8 @@ export default async function EditSalePage({ params }: { params: Promise<{ id: s
         item_thickness,
         product:products (id, name, product_type)
       )
-    `)
+    `,
+    )
     .eq("id", id)
     .single();
 
@@ -95,18 +112,24 @@ export default async function EditSalePage({ params }: { params: Promise<{ id: s
   // Transform the data
   const sale: SaleWithItems = {
     ...rawSale,
-    customer: rawSale.customer && Array.isArray(rawSale.customer) && rawSale.customer.length > 0
-      ? rawSale.customer[0]
-      : null,
-    store: rawSale.store && Array.isArray(rawSale.store) && rawSale.store.length > 0
-      ? rawSale.store[0]
-      : null,
-    items: rawSale.items?.map(item => ({
-      ...item,
-      product: item.product && Array.isArray(item.product) && item.product.length > 0
-        ? item.product[0]
-        : null
-    })) || null
+    customer:
+      rawSale.customer &&
+      Array.isArray(rawSale.customer) &&
+      rawSale.customer.length > 0
+        ? rawSale.customer[0]
+        : null,
+    store:
+      rawSale.store && Array.isArray(rawSale.store) && rawSale.store.length > 0
+        ? rawSale.store[0]
+        : null,
+    items:
+      rawSale.items?.map((item) => ({
+        ...item,
+        product:
+          item.product && Array.isArray(item.product) && item.product.length > 0
+            ? item.product[0]
+            : null,
+      })) || null,
   };
 
   // Check authorization
@@ -115,11 +138,13 @@ export default async function EditSalePage({ params }: { params: Promise<{ id: s
   }
 
   // Server action to handle form submission
+  // Server action to handle form submission
   async function updateSale(formData: FormData) {
     "use server";
 
     const supabase = await createClient();
 
+    // Verify user
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -133,33 +158,60 @@ export default async function EditSalePage({ params }: { params: Promise<{ id: s
 
     if (!userProfile) redirect("/login");
 
-    // Check authorization again
-    if (userProfile.role !== "admin" && rawSale!.store_id !== userProfile.store_id) {
+    // Check authorization
+    if (
+      userProfile.role !== "admin" &&
+      sale.store_id !== userProfile.store_id
+    ) {
       redirect(`/store-sales/view/${id}`);
     }
 
-    // Extract form data
+    // 1. Extract form data
     const discount = parseFloat(formData.get("discount") as string) || 0;
     const creditCustomerName = formData.get("creditCustomerName") as string;
-    const creditPaid = formData.get("creditPaid") === "on";
-    const creditAmountPaid = parseFloat(formData.get("creditAmountPaid") as string) || 0;
+    const manualPaidFlag = formData.get("creditPaid") === "on";
+    const newPayment = parseFloat(formData.get("newPayment") as string) || 0;
 
-    // Update the sale
+    // 2. Calculate updated totals for the master 'sales' record
+    const updatedFinalAmount = sale.total_amount - discount;
+    const updatedTotalReceived = (sale.credit_amount_paid || 0) + newPayment;
+    const isFullyPaid =
+      updatedTotalReceived >= updatedFinalAmount || manualPaidFlag;
+
+    // 3. Update the master 'sales' record
     const { error: updateError } = await supabase
       .from("sales")
       .update({
-        discount,
-        final_amount: sale.total_amount - discount,
+        discount: discount,
+        final_amount: updatedFinalAmount,
         credit_customer_name: creditCustomerName,
-        credit_paid: creditPaid,
-        credit_amount_paid: creditAmountPaid,
+        credit_amount_paid: updatedTotalReceived,
+        credit_paid: isFullyPaid,
+        is_credit_sale: !isFullyPaid,
       })
       .eq("id", id);
 
-    if (updateError) {
-      throw new Error(`Failed to update sale: ${updateError.message}`);
+    if (updateError) throw new Error(`Update failed: ${updateError.message}`);
+
+    // 4. IMPORTANT: Log this specific installment into 'payment_in_log'
+    // This makes the payment show up in your Ledger/Payment In page
+    if (newPayment > 0) {
+      const { error: logError } = await supabase.from("payment_in_log").insert({
+        sale_id: id,
+        receipt_number: sale.receipt_number,
+        cash_amount: newPayment, // Edit payments are treated as cash by default here
+        bank_amount: 0,
+        total_amount: newPayment,
+        status: isFullyPaid ? "paid" : "partial",
+        payment_ref: "Added via Sale Edit",
+      });
+
+      if (logError) {
+        console.error("Failed to create ledger entry:", logError.message);
+      }
     }
 
+    // 5. Refresh paths and redirect
     redirect(`/store-sales/view/${id}`);
   }
 
@@ -263,7 +315,10 @@ export default async function EditSalePage({ params }: { params: Promise<{ id: s
         </div>
 
         {/* Edit Form */}
-        <form action={updateSale} className="bg-white p-6 rounded-2xl shadow-sm border-2 border-gray-200">
+        <form
+          action={updateSale}
+          className="bg-white p-6 rounded-2xl shadow-sm border-2 border-gray-200"
+        >
           <h3 className="font-black text-black uppercase text-xl mb-6">
             Edit Sale Details
           </h3>
@@ -286,65 +341,112 @@ export default async function EditSalePage({ params }: { params: Promise<{ id: s
             </div>
 
             {/* Credit Sale Details - Only show if it's a credit sale */}
-            {sale.is_credit_sale && (
-              <div className="space-y-4 pt-4 border-t border-gray-200">
-                <h4 className="font-black text-black uppercase text-lg">Credit Sale Details</h4>
+            {/* Payment & Balance Management - Always Visible */}
+            <div className="space-y-4 pt-6 border-t-4 border-black">
+              <div className="flex justify-between items-center">
+                <h4 className="font-black text-black uppercase text-lg">
+                  Payment Management
+                </h4>
 
+                {/* Dynamic Status Badge */}
+                <div
+                  className={`px-4 py-1 rounded-full border-2 ${
+                    sale.final_amount - sale.credit_amount_paid > 0
+                      ? "bg-red-50 border-red-600"
+                      : "bg-green-50 border-green-600"
+                  }`}
+                >
+                  <span
+                    className={`font-black text-sm uppercase ${
+                      sale.final_amount - sale.credit_amount_paid > 0
+                        ? "text-red-600"
+                        : "text-green-600"
+                    }`}
+                  >
+                    {sale.final_amount - sale.credit_amount_paid > 0
+                      ? `Balance Due: Rs ${(sale.final_amount - sale.credit_amount_paid).toFixed(2)}`
+                      : "Invoice Fully Settled"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Customer Reference */}
                 <div>
                   <label className="block text-sm font-bold uppercase text-black mb-2">
-                    Customer Name
+                    Customer Reference / Name
                   </label>
                   <input
                     type="text"
                     name="creditCustomerName"
                     defaultValue={sale.credit_customer_name || ""}
-                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-black bg-white uppercase"
-                    placeholder="Enter customer name"
+                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl font-bold uppercase focus:border-black outline-none"
+                    placeholder="e.g. Walk-in or Customer Name"
                   />
                 </div>
 
-                <div className="flex items-center gap-4">
-                  <input
-                    type="checkbox"
-                    name="creditPaid"
-                    defaultChecked={sale.credit_paid}
-                    className="h-5 w-5 text-black rounded focus:ring-black"
-                  />
-                  <label className="font-bold text-black uppercase cursor-pointer">
-                    Mark as Paid
-                  </label>
-                </div>
-
+                {/* New Payment Input */}
                 <div>
-                  <label className="block text-sm font-bold uppercase text-black mb-2">
-                    Amount Paid (Rs)
+                  <label className="block text-sm font-bold uppercase text-blue-600 mb-2">
+                    Add New Payment Received
                   </label>
                   <input
                     type="number"
-                    name="creditAmountPaid"
-                    defaultValue={sale.credit_amount_paid}
-                    min="0"
+                    name="newPayment"
                     step="0.01"
-                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-black bg-white"
+                    min="0"
+                    className="w-full px-4 py-3 border-2 border-blue-600 rounded-xl font-black text-black bg-blue-50 focus:ring-2 focus:ring-blue-200 outline-none"
                     placeholder="0.00"
                   />
+                  <div className="flex justify-between mt-1 px-1">
+                    <p className="text-[10px] font-bold text-gray-500 uppercase">
+                      Total Received: Rs {sale.credit_amount_paid.toFixed(2)}
+                    </p>
+                  </div>
                 </div>
               </div>
-            )}
+
+              {/* Manual Override for Paid Status */}
+              <div className="flex items-center gap-4 bg-gray-50 p-4 rounded-xl border-2 border-dashed border-gray-200">
+                <input
+                  type="checkbox"
+                  name="creditPaid"
+                  id="creditPaid"
+                  defaultChecked={sale.credit_paid}
+                  className="h-6 w-6 text-black rounded border-gray-300 focus:ring-black"
+                />
+                <label
+                  htmlFor="creditPaid"
+                  className="font-black text-black uppercase cursor-pointer text-sm"
+                >
+                  Mark as Fully Paid (Manual Override)
+                </label>
+              </div>
+            </div>
 
             {/* Sale Items Display */}
             <div className="pt-6 border-t border-gray-200">
-              <h4 className="font-black text-black uppercase text-lg mb-4">Sale Items</h4>
+              <h4 className="font-black text-black uppercase text-lg mb-4">
+                Sale Items
+              </h4>
 
               {sale.items && sale.items.length > 0 ? (
                 <div className="overflow-x-auto">
                   <table className="w-full">
                     <thead>
                       <tr className="border-b-2 border-gray-200">
-                        <th className="text-left py-3 px-4 font-black text-black uppercase text-sm tracking-wider">Product</th>
-                        <th className="text-center py-3 px-4 font-black text-black uppercase text-sm tracking-wider">Quantity</th>
-                        <th className="text-right py-3 px-4 font-black text-black uppercase text-sm tracking-wider">Unit Price</th>
-                        <th className="text-right py-3 px-4 font-black text-black uppercase text-sm tracking-wider">Total</th>
+                        <th className="text-left py-3 px-4 font-black text-black uppercase text-sm tracking-wider">
+                          Product
+                        </th>
+                        <th className="text-center py-3 px-4 font-black text-black uppercase text-sm tracking-wider">
+                          Quantity
+                        </th>
+                        <th className="text-right py-3 px-4 font-black text-black uppercase text-sm tracking-wider">
+                          Unit Price
+                        </th>
+                        <th className="text-right py-3 px-4 font-black text-black uppercase text-sm tracking-wider">
+                          Total
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -354,16 +456,26 @@ export default async function EditSalePage({ params }: { params: Promise<{ id: s
                             <div className="font-black text-black uppercase">
                               {item.product?.name || "Unknown Product"}
                             </div>
-                            {item.product && (item.product.product_type === "sheet" || item.product.product_type === "wood") &&
-                              (item.item_size || item.item_length || item.item_width || item.item_thickness) && (
-                              <div className="text-xs text-blue-600 mt-1">
-                                Size: {item.item_size ||
-                                  (item.item_length && item.item_width ?
-                                    item.item_length + " x " + item.item_width +
-                                    (item.item_thickness ? " x " + item.item_thickness : "") :
-                                    "N/A")}
-                              </div>
-                            )}
+                            {item.product &&
+                              (item.product.product_type === "sheet" ||
+                                item.product.product_type === "wood") &&
+                              (item.item_size ||
+                                item.item_length ||
+                                item.item_width ||
+                                item.item_thickness) && (
+                                <div className="text-xs text-blue-600 mt-1">
+                                  Size:{" "}
+                                  {item.item_size ||
+                                    (item.item_length && item.item_width
+                                      ? item.item_length +
+                                        " x " +
+                                        item.item_width +
+                                        (item.item_thickness
+                                          ? " x " + item.item_thickness
+                                          : "")
+                                      : "N/A")}
+                                </div>
+                              )}
                           </td>
                           <td className="py-4 px-4 text-center font-black text-black">
                             {item.quantity}
@@ -382,7 +494,9 @@ export default async function EditSalePage({ params }: { params: Promise<{ id: s
               ) : (
                 <div className="text-center py-8 text-gray-500">
                   <Package className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                  <p className="font-bold text-lg uppercase">No items in this sale</p>
+                  <p className="font-bold text-lg uppercase">
+                    No items in this sale
+                  </p>
                 </div>
               )}
             </div>

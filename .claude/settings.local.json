@@ -90,7 +90,25 @@
       "Bash(ls -la app/\\\\\\(admin\\\\\\)/)",
       "Bash(ls -la app/\\\\\\(store\\\\\\)/)",
       "Bash(ls -la app/\\\\\\(cashier\\\\\\)/)",
-      "Bash(dir \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\migrations\"\" /B)"
+      "Bash(dir \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\migrations\"\" /B)",
+      "Bash(dir app)",
+      "Bash(dir \"app\\\\\\\\\\(admin\\)\")",
+      "Bash(dir \"app\\\\\\\\\\(store\\)\")",
+      "Bash(dir \"app\\\\\\\\\\(warehouse\\)\")",
+      "Bash(dir \"database\\\\migrations\")",
+      "Bash(find database/migrations -name \"*.sql\" -exec grep -l \"sales\" {} ;)",
+      "Bash(dir /s /b C:UsersMeDesktopProjectsH projectHardwareFirstClonehardware_1app**)",
+      "Bash(findstr -i \"payment-in\\\\|payment-out\\\\|sales-return\\\\|purchase-return\\\\|expense-cashbook\\\\|split-payment\")",
+      "Bash(powershell \"Get-ChildItem -Path ''C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\app'' -Recurse | Where-Object { $_Name -match ''payment-in|payment-out|sales-return|purchase-return|expense-cashbook|split-payment'' }\")",
+      "Bash(dir \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\app\\\\\\(store\\)\\\\store-receive-purchase\" /s)",
+      "Bash(del \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\components\\\\ui\\\\data-table.tsx\")",
+      "Bash(findstr /s \"sale_items\" \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\migrations\\\\*.sql\")",
+      "Bash(find \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\" -name \"*.sql\" -exec grep -l \"decrement_stock\" {} ;)",
+      "Bash(findstr \"decrement_stock\")",
+      "Bash(find \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\migrations\" -name \"*.sql\" -exec grep -l \"current_stock\\\\|stock\" {} ;)",
+      "Bash(find . -type f -name \"*.sql\" -exec grep -l \"decrement_stock\" {} ;)",
+      "Bash(find . -name \"*.sql\" -exec grep -l \"FUNCTION.*stock\" {} ;)",
+      "Bash(find . -name \"*.sql\" -exec grep -l \"decrement_stock\" {} ;)"
     ]
   }
 }

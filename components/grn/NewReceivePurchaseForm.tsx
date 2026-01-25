@@ -37,6 +37,11 @@ interface ExtraItem {
   notes?: string;
 }
 
+interface SplitLocation {
+  location: string;
+  qty: number;
+}
+
 export default function NewReceivePurchaseForm({
   initialPoId,
   onClose,
@@ -68,6 +73,8 @@ export default function NewReceivePurchaseForm({
     Record<string, number>
   >({});
   const [extraItems, setExtraItems] = useState<ExtraItem[]>([]);
+  const [splitInventory, setSplitInventory] = useState<Record<string, SplitLocation[]>>({});
+  const [showSplitModal, setShowSplitModal] = useState<string | null>(null);
 
   // Image states
   const [driverImagePreview, setDriverImagePreview] = useState<string | null>(
@@ -263,6 +270,78 @@ export default function NewReceivePurchaseForm({
     setExtraItems((prev) => prev.filter((item) => item.id !== id));
   };
 
+  const toggleSplitModal = (itemId: string) => {
+    if (showSplitModal === itemId) {
+      setShowSplitModal(null);
+    } else {
+      setShowSplitModal(itemId);
+    }
+  };
+
+  const handleSplitLocationChange = (itemId: string, index: number, field: keyof SplitLocation, value: string) => {
+    setSplitInventory(prev => {
+      const currentSplits = prev[itemId] || [];
+      const updatedSplits = [...currentSplits];
+
+      if (updatedSplits[index]) {
+        updatedSplits[index] = {
+          ...updatedSplits[index],
+          [field]: field === 'qty' ? parseInt(value) || 0 : value
+        };
+      } else {
+        updatedSplits[index] = {
+          location: '',
+          qty: 0
+        } as SplitLocation;
+        updatedSplits[index][field] = field === 'qty' ? parseInt(value) || 0 : value;
+      }
+
+      return {
+        ...prev,
+        [itemId]: updatedSplits
+      };
+    });
+  };
+
+  const addSplitLocation = (itemId: string) => {
+    setSplitInventory(prev => {
+      const currentSplits = prev[itemId] || [];
+      return {
+        ...prev,
+        [itemId]: [...currentSplits, { location: '', qty: 0 }]
+      };
+    });
+  };
+
+  const removeSplitLocation = (itemId: string, index: number) => {
+    setSplitInventory(prev => {
+      const currentSplits = prev[itemId] || [];
+      const updatedSplits = currentSplits.filter((_, i) => i !== index);
+      return {
+        ...prev,
+        [itemId]: updatedSplits
+      };
+    });
+  };
+
+  const calculateTotalSplitQty = (itemId: string) => {
+    const splits = splitInventory[itemId] || [];
+    return splits.reduce((total, split) => total + split.qty, 0);
+  };
+
+  const handleSplitSave = (itemId: string) => {
+    const totalSplit = calculateTotalSplitQty(itemId);
+    const receivedQty = receivedQuantities[itemId] || 0;
+
+    if (totalSplit !== receivedQty) {
+      toast.error(`Total split quantity (${totalSplit}) must equal received quantity (${receivedQty})`);
+      return;
+    }
+
+    setShowSplitModal(null);
+    toast.success("Split inventory saved successfully");
+  };
+
   const handleImageUpload = async (
     e: ChangeEvent<HTMLInputElement>,
     type: "driver" | "vehicle"
@@ -376,6 +455,14 @@ export default function NewReceivePurchaseForm({
           `received_items[${index}][received_qty]`,
           qty.toString()
         );
+
+        // Add split inventory data if exists
+        if (splitInventory[itemId] && splitInventory[itemId].length > 0) {
+          formData.append(
+            `received_items[${index}][split_locations]`,
+            JSON.stringify(splitInventory[itemId])
+          );
+        }
       }
     });
 
@@ -742,6 +829,9 @@ export default function NewReceivePurchaseForm({
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                         Received Qty *
                       </th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Actions
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
@@ -771,6 +861,16 @@ export default function NewReceivePurchaseForm({
                             }
                             className="w-24 rounded-md border text-black px-2 py-1"
                           />
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => toggleSplitModal(item.id)}
+                          >
+                            Split Inventory
+                          </Button>
                         </td>
                       </tr>
                     ))}
@@ -882,6 +982,109 @@ export default function NewReceivePurchaseForm({
           </div>
         </form>
       </CardContent>
+
+      {/* Split Inventory Modal */}
+      {showSplitModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg max-w-md w-full max-h-[80vh] overflow-y-auto">
+            <div className="p-6">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-lg font-medium">Split Inventory</h3>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowSplitModal(null)}
+                >
+                  ✕
+                </Button>
+              </div>
+
+              <div className="mb-4">
+                <p className="text-sm text-gray-600">
+                  Split received items across different locations
+                </p>
+              </div>
+
+              <div className="space-y-3">
+                {(splitInventory[showSplitModal] || []).map((split, index) => (
+                  <div key={index} className="grid grid-cols-2 gap-2 items-center">
+                    <input
+                      type="text"
+                      value={split.location}
+                      onChange={(e) => handleSplitLocationChange(showSplitModal, index, 'location', e.target.value)}
+                      placeholder="Location"
+                      className="w-full rounded-md border text-black px-2 py-1 text-sm"
+                    />
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        min="0"
+                        value={split.qty}
+                        onChange={(e) => handleSplitLocationChange(showSplitModal, index, 'qty', e.target.value)}
+                        placeholder="Qty"
+                        className="w-full rounded-md border text-black px-2 py-1 text-sm"
+                      />
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => removeSplitLocation(showSplitModal, index)}
+                      >
+                        -
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full mt-2"
+                  onClick={() => addSplitLocation(showSplitModal)}
+                >
+                  + Add Location
+                </Button>
+
+                <div className="mt-3 p-3 bg-gray-50 rounded-md">
+                  <div className="flex justify-between text-sm">
+                    <span>Received Qty:</span>
+                    <span>{receivedQuantities[showSplitModal] || 0}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span>Total Split Qty:</span>
+                    <span>{calculateTotalSplitQty(showSplitModal)}</span>
+                  </div>
+                  {calculateTotalSplitQty(showSplitModal) !== (receivedQuantities[showSplitModal] || 0) && (
+                    <div className="text-xs text-red-600 mt-1">
+                      Quantities must match!
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex justify-end space-x-2 mt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowSplitModal(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => handleSplitSave(showSplitModal)}
+                  disabled={calculateTotalSplitQty(showSplitModal) !== (receivedQuantities[showSplitModal] || 0)}
+                >
+                  Save
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <CardFooter className="flex justify-end space-x-3">
         <Button onClick={handleSubmit} disabled={submitting}>
           {submitting ? "Processing..." : "Submit GRN"}

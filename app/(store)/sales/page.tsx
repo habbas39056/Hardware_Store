@@ -24,6 +24,8 @@ interface RawSale {
   discount: number;
   final_amount: number;
   payment_type: string;
+  cash_amount: number;
+  bank_amount: number;
   created_at: string;
   is_admin_sale: boolean;
   is_credit_sale: boolean;
@@ -51,6 +53,8 @@ interface Sale {
   discount: number;
   final_amount: number;
   payment_type: string;
+  cash_amount: number;
+  bank_amount: number;
   created_at: string;
   is_admin_sale: boolean;
   is_credit_sale: boolean;
@@ -131,6 +135,8 @@ export default async function SalesPage({
       discount,
       final_amount,
       payment_type,
+      cash_amount,
+      bank_amount,
       created_at,
       is_admin_sale,
       is_credit_sale,
@@ -149,7 +155,7 @@ export default async function SalesPage({
         item_thickness,
         product:products (name, product_type)
       )
-    `
+    `,
     )
     .eq("store_id", profile.store_id)
     .order("created_at", { ascending: false });
@@ -171,7 +177,7 @@ export default async function SalesPage({
                 : { name: "Unknown Product", product_type: null },
           }))
         : null,
-    })
+    }),
   );
 
   if (error) {
@@ -329,13 +335,26 @@ export default async function SalesPage({
                   </tr>
                 ) : (
                   filteredSales.map((sale) => {
-                    // Calculate PAID status specifically for this row
-                    const isPaid = !sale.is_credit_sale || sale.credit_paid;
+                    // 1. Convert all currency fields to numbers for safe math
+                    const bill = Number(sale.final_amount || 0);
+
+                    // 2. SUM ALL PAYMENTS: Initial Cash + Initial Bank + Total Credit Installments
+                    const totalMoneyReceived =
+                      Number(sale.cash_amount || 0) +
+                      Number(sale.bank_amount || 0) +
+                      Number(sale.credit_amount_paid || 0);
+
+                    // 3. Calculate the remaining debt
+                    const balanceDue = Math.max(0, bill - totalMoneyReceived);
+
+                    // 4. Determine Settlement Status
+                    // A sale is settled if the balance is negligible (< 1) OR the explicit flag is set
+                    const isSettleFully = balanceDue < 1 || sale.credit_paid;
 
                     return (
                       <tr
                         key={sale.id}
-                        className="border-b border-gray-100 hover:bg-gray-50"
+                        className="border-b border-gray-100 hover:bg-gray-50 transition-colors"
                       >
                         <td className="py-4 px-6">
                           <div className="flex items-center gap-2">
@@ -348,7 +367,9 @@ export default async function SalesPage({
 
                         <td className="py-4 px-6">
                           <span className="font-black text-black">
-                            {new Date(sale.created_at).toLocaleDateString()}
+                            {new Date(sale.created_at).toLocaleDateString(
+                              "en-PK",
+                            )}
                           </span>
                         </td>
 
@@ -356,68 +377,52 @@ export default async function SalesPage({
                           <div className="flex items-center gap-2">
                             <User size={16} className="text-black" />
                             <span className="font-black text-black">
-                              {sale.credit_customer_name
-                                ? `${sale.credit_customer_name} (Credit)`
-                                : sale.customer?.name || "Walk-in"}
+                              {sale.customer_name ||
+                                sale.credit_customer_name ||
+                                sale.customer?.name ||
+                                "Walk-in"}
                             </span>
                           </div>
                         </td>
 
                         <td className="py-4 px-6">
                           <div className="font-black text-black">
-                            Rs {sale.final_amount.toFixed(2)}
+                            Rs{" "}
+                            {bill.toLocaleString(undefined, {
+                              minimumFractionDigits: 2,
+                            })}
                           </div>
+                        </td>
+
+                        {/* DYNAMIC BALANCE COLUMN */}
+                        <td className="py-4 px-6">
+                          {isSettleFully ? (
+                            <span className="font-black text-green-600 italic bg-green-50 px-2 py-1 border border-green-200 text-[10px] uppercase">
+                              Settled Fully
+                            </span>
+                          ) : (
+                            <div className="flex flex-col">
+                              <span className="font-black text-red-600 bg-red-50 px-2 py-1 border border-red-200 text-xs w-fit">
+                                Due: Rs {balanceDue.toLocaleString()}
+                              </span>
+                              <span className="text-[9px] font-bold text-gray-400 uppercase mt-1">
+                                Received: Rs{" "}
+                                {totalMoneyReceived.toLocaleString()}
+                              </span>
+                            </div>
+                          )}
                         </td>
 
                         <td className="py-4 px-6">
                           <div className="flex items-center gap-2">
                             {sale.is_credit_sale ? (
-                              <>
-                                <CreditCard size={16} className="text-black" />
-                                <span className="font-black text-black uppercase">
-                                  Credit
-                                </span>
-                              </>
+                              <div className="flex items-center gap-1 text-blue-600 font-black text-[10px] uppercase border border-blue-200 bg-blue-50 px-2 py-0.5">
+                                <CreditCard size={12} /> Credit
+                              </div>
                             ) : (
-                              <>
-                                <Banknote size={16} className="text-black" />
-                                <span className="font-black text-black uppercase">
-                                  Cash
-                                </span>
-                              </>
-                            )}
-                            {sale.is_online_sale && (
-                              <span className="bg-purple-100 text-purple-800 font-black px-2 py-1 rounded-full uppercase text-xs">
-                                Online
-                              </span>
-                            )}
-                          </div>
-                        </td>
-
-                        {/* ========================================== */}
-                        {/* 6. BADGE LOGIC (UPDATED)                   */}
-                        {/* ========================================== */}
-                        <td className="py-4 px-6">
-                          <div className="flex items-center gap-2">
-                            {sale.is_admin_sale ? (
-                              <span className="bg-blue-100 text-blue-900 font-black px-3 py-1 rounded-full uppercase text-xs">
-                                Admin
-                              </span>
-                            ) : isPaid ? (
-                              // PAID BADGE (Green)
-                              <span className="bg-green-500 text-white font-black px-3 py-1 rounded-full uppercase text-xs tracking-wide shadow-sm flex items-center gap-1">
-                                <CheckCircle2
-                                  size={12}
-                                  className="text-white"
-                                />
-                                Paid
-                              </span>
-                            ) : (
-                              // UNPAID BADGE (Red)
-                              <span className="bg-red-500 text-white font-black px-3 py-1 rounded-full uppercase text-xs tracking-wide shadow-sm flex items-center gap-1">
-                                <XCircle size={12} className="text-white" />
-                                Unpaid
-                              </span>
+                              <div className="flex items-center gap-1 text-slate-600 font-black text-[10px] uppercase border border-slate-200 bg-slate-50 px-2 py-0.5">
+                                <Banknote size={12} /> Cash/Bank
+                              </div>
                             )}
                           </div>
                         </td>
@@ -426,24 +431,17 @@ export default async function SalesPage({
                           <div className="flex justify-end items-center gap-2">
                             <Link
                               href={`/store-sales/view/${sale.id}`}
-                              className="p-2 bg-gray-100 text-black hover:bg-black hover:text-white rounded-lg transition-colors"
-                              title="View Sale"
+                              className="p-2 bg-black text-white hover:bg-red-600 transition-colors"
+                              title="View Details"
                             >
-                              <Eye size={18} strokeWidth={2.5} />
-                            </Link>
-                            <Link
-                              href={`/store-sales/print/${sale.id}`}
-                              className="p-2 bg-gray-100 text-black hover:bg-black hover:text-white rounded-lg transition-colors group"
-                              title="Print Receipt"
-                            >
-                              <Printer size={18} strokeWidth={2.5} />
+                              <Eye size={18} strokeWidth={3} />
                             </Link>
                             <Link
                               href={`/store-sales/edit/${sale.id}`}
-                              className="p-2 bg-gray-100 text-black hover:bg-black hover:text-white rounded-lg transition-colors"
-                              title="Edit Sale"
+                              className="p-2 border-2 border-black text-black hover:bg-black hover:text-white transition-colors"
+                              title="Update Payment"
                             >
-                              <Edit size={18} strokeWidth={2.5} />
+                              <Edit size={18} strokeWidth={3} />
                             </Link>
                           </div>
                         </td>

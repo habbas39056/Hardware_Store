@@ -243,6 +243,9 @@ export default function StoreGRNDetailPage() {
                     <th className="px-6 py-3 text-left text-xs font-medium text-black uppercase tracking-wider">
                       Type
                     </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-black uppercase tracking-wider">
+                      Split Details
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
@@ -313,6 +316,34 @@ export default function StoreGRNDetailPage() {
                             >
                               {item.is_extra ? "Extra" : "Original"}
                             </Badge>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-black">
+                            {item.is_split && item.split_locations ? (
+                              <div>
+                                <div className="font-medium">Split Locations:</div>
+                                {item.split_locations.map((loc: any, idx: number) => (
+                                  <div key={idx} className="text-xs">
+                                    {loc.location}: {loc.qty}
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <span className="text-gray-500">Not split</span>
+                            )}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-black">
+                            {item.is_split && item.split_locations ? (
+                              <div>
+                                <div className="font-medium">Split Locations:</div>
+                                {item.split_locations.map((loc: any, idx: number) => (
+                                  <div key={idx} className="text-xs">
+                                    {loc.location}: {loc.qty}
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <span className="text-gray-500">Not split</span>
+                            )}
                           </td>
                         </tr>
                       );

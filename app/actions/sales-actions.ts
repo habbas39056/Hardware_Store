@@ -12,6 +12,7 @@ type CartItem = {
   length?: string;
   width?: string;
   thickness?: string;
+  discount_percent?: number;
 };
 
 type CreditSaleParams = {
@@ -25,13 +26,21 @@ type OnlineSaleParams = {
   onlineSaleImage?: File | null;
 };
 
+type PaymentSplitParams = {
+  paymentMethod: "full_cash" | "full_bank" | "split";
+  cashAmount: number;
+  bankAmount: number;
+};
+
 export async function processSale(
   storeId: string,
   cart: CartItem[],
   subtotal: number,
   discount: number = 0,
+  customerName: string,
   creditParams?: CreditSaleParams,
-  onlineParams?: OnlineSaleParams
+  onlineParams?: OnlineSaleParams,
+  paymentSplitParams?: PaymentSplitParams,
 ) {
   const supabase = await createClient();
 
@@ -57,7 +66,7 @@ export async function processSale(
 
   // Check if user is authorized to create sale for this store
   // Admins can create sales for any store, regular users can only create for their own store
-  if (profile.role !== 'admin' && profile.store_id !== storeId) {
+  if (profile.role !== "admin" && profile.store_id !== storeId) {
     throw new Error("Unauthorized to create sale for this store");
   }
 
@@ -71,19 +80,55 @@ export async function processSale(
     total_amount: subtotal,
     discount: discount,
     final_amount: finalAmount,
-    is_admin_sale: profile?.role === 'admin', // Set admin sale flag based on user role
+    customer_name: customerName,
+    is_admin_sale: profile?.role === "admin", // Set admin sale flag based on user role
   };
 
   // Add credit sale fields if it's a credit sale
   if (creditParams?.isCreditSale) {
     saleData.is_credit_sale = true;
-    saleData.credit_customer_name = creditParams.creditCustomerName || 'Credit Customer';
+    saleData.credit_customer_name =
+      creditParams.creditCustomerName || "Credit Customer";
     saleData.credit_paid = false; // Initially unpaid
     saleData.credit_amount_paid = creditParams.creditAmountPaid || 0;
   }
 
   // Add online sale fields if it's an online sale
   saleData.is_online_sale = onlineParams?.isOnlineSale || false;
+
+  // Add payment split fields if provided
+  if (paymentSplitParams) {
+    saleData.payment_method = paymentSplitParams.paymentMethod;
+    // For advance method, we still need to set cash and bank amounts for the trigger to work properly
+    saleData.cash_amount =
+      paymentSplitParams.paymentMethod === "advance"
+        ? 0
+        : parseFloat(String(paymentSplitParams.cashAmount || 0));
+    saleData.bank_amount =
+      paymentSplitParams.paymentMethod === "advance"
+        ? 0
+        : parseFloat(String(paymentSplitParams.bankAmount || 0));
+
+    // Calculate amount paid based on payment method
+    if (paymentSplitParams.paymentMethod === "split") {
+      saleData.amount_paid = parseFloat(
+        String(paymentSplitParams.cashAmount + paymentSplitParams.bankAmount),
+      );
+    } else if (paymentSplitParams.paymentMethod === "full_cash") {
+      saleData.amount_paid = parseFloat(String(paymentSplitParams.cashAmount));
+    } else if (paymentSplitParams.paymentMethod === "full_bank") {
+      saleData.amount_paid = parseFloat(String(paymentSplitParams.bankAmount));
+    } else if (paymentSplitParams.paymentMethod === "advance") {
+      // For advance method, no payment is made initially, but we still need to track the final amount
+      saleData.amount_paid = 0; // No payment made initially
+    }
+  } else {
+    // Default to full cash if no payment split params provided
+    saleData.payment_method = "full_cash";
+    saleData.cash_amount = parseFloat(String(finalAmount));
+    saleData.bank_amount = 0;
+    saleData.amount_paid = parseFloat(String(finalAmount));
+  }
 
   // Handle online sale image upload if provided
   if (onlineParams?.isOnlineSale && onlineParams.onlineSaleImage) {
@@ -100,7 +145,9 @@ export async function processSale(
       if (uploadError) {
         console.error("Upload error:", uploadError);
       } else {
-        const { data: { publicUrl } } = supabase.storage.from("sale-images").getPublicUrl(filePath);
+        const {
+          data: { publicUrl },
+        } = supabase.storage.from("sale-images").getPublicUrl(filePath);
         saleData.online_sale_image_url = publicUrl;
       }
     }
@@ -124,13 +171,21 @@ export async function processSale(
     }
 
     // If it's a duplicate receipt number error, retry
-    if (error.message.includes("sales_receipt_number_key") || error.message.includes("duplicate key")) {
+    if (
+      error.message.includes("sales_receipt_number_key") ||
+      error.message.includes("duplicate key")
+    ) {
       attempt++;
       if (attempt >= maxAttempts) {
-        throw new Error("Failed to create sale after " + maxAttempts + " attempts: " + error.message);
+        throw new Error(
+          "Failed to create sale after " +
+            maxAttempts +
+            " attempts: " +
+            error.message,
+        );
       }
       // Wait a short time before retrying to allow any locks to be released
-      await new Promise(resolve => setTimeout(resolve, 100 * attempt));
+      await new Promise((resolve) => setTimeout(resolve, 100 * attempt));
     } else {
       // If it's a different error, don't retry
       throw new Error("Failed to create sale: " + error.message);
@@ -138,6 +193,21 @@ export async function processSale(
   }
 
   const sale = saleResult!;
+  const initialPaymentAmount = saleData.amount_paid || 0;
+  if (initialPaymentAmount > 0 || saleData.is_credit_sale) {
+    const { error: logError } = await supabase.from("payment_in_log").insert({
+      sale_id: sale.id,
+      receipt_number: saleData.receipt_number || "PENDING", // Trigger will handle this usually
+      cash_amount: saleData.cash_amount || 0,
+      bank_amount: saleData.bank_amount || 0,
+      total_amount: initialPaymentAmount,
+      status: saleData.is_credit_sale ? "partial" : "paid",
+      payment_ref: "Initial Sale Payment",
+    });
+
+    if (logError)
+      console.error("Initial payment log failed:", logError.message);
+  }
 
   // 2. Prepare Sale Items Data
   const saleItems = cart.map((item) => ({
@@ -149,6 +219,7 @@ export async function processSale(
     item_length: item.length || null,
     item_width: item.width || null,
     item_thickness: item.thickness || null,
+    discount_percent: item.discount_percent || 0,
   }));
 
   // 3. Insert Sale Items
@@ -156,23 +227,51 @@ export async function processSale(
     .from("sale_items")
     .insert(saleItems);
 
-  if (itemsError) throw new Error("Failed to create sale items");
+  if (itemsError) {
+    console.error("SUPABASE ERROR DETAILS:", itemsError); // Check your server terminal!
+    throw new Error(`DB Error: ${itemsError.message} - ${itemsError.details}`);
+  }
 
   // 4. DECREASE STOCK for each product
   for (const item of cart) {
-    // We fetch the current stock first (simple approach)
-    // Ideally this should be a database function (RPC) for safety,
-    // but this works for now.
     const { error: stockError } = await supabase.rpc("decrement_stock", {
       p_id: item.product_id,
       qty: item.qty,
     });
 
-    // If you haven't created the RPC function yet, we can do it manually:
-    /*
-    const { data: product } = await supabase.from('products').select('current_stock').eq('id', item.product_id).single()
-    await supabase.from('products').update({ current_stock: product.current_stock - item.qty }).eq('id', item.product_id)
-    */
+    if (stockError) {
+      // If decrement_stock RPC fails, fall back to direct update
+      // First, check if there's sufficient stock
+      const { data: product, error: productError } = await supabase
+        .from("products")
+        .select("current_stock")
+        .eq("id", item.product_id)
+        .single();
+
+      if (productError || !product) {
+        throw new Error(
+          `Failed to get product stock for product ${item.product_id}: ${productError?.message || "Product not found"}`,
+        );
+      }
+
+      if (product.current_stock < item.qty) {
+        throw new Error(
+          `Insufficient stock for product ${item.product_id}. Available: ${product.current_stock}, Requested: ${item.qty}`,
+        );
+      }
+
+      // Update stock directly
+      const { error: updateError } = await supabase
+        .from("products")
+        .update({ current_stock: product.current_stock - item.qty })
+        .eq("id", item.product_id);
+
+      if (updateError) {
+        throw new Error(
+          `Failed to update stock for product ${item.product_id}: ${updateError.message}`,
+        );
+      }
+    }
   }
 
   revalidatePath("/store-sales");
@@ -186,7 +285,7 @@ export async function updateCreditSale(
   saleId: string,
   creditCustomerName?: string,
   creditPaid?: boolean,
-  creditAmountPaid?: number
+  creditAmountPaid?: number,
 ) {
   const supabase = await createClient();
 
@@ -227,7 +326,7 @@ export async function updateCreditSale(
     throw new Error("Cannot update credit fields for a non-credit sale");
   }
 
-  if (profile.role !== 'admin' && sale.store_id !== profile.store_id) {
+  if (profile.role !== "admin" && sale.store_id !== profile.store_id) {
     throw new Error("Unauthorized to update this sale");
   }
 
