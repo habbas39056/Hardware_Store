@@ -19,6 +19,9 @@ interface PaymentInLog {
     customer_name: string;
     final_amount: number; // Total bill after discount
     credit_amount_paid: number; // Total money received for this sale across all history
+    is_advance_sale: boolean;
+    is_credit_sale: boolean;
+    advance_remaining_balance: number;
   } | null;
 }
 
@@ -57,10 +60,19 @@ const PaymentInPage = () => {
           acc.cash += cashPortion;
           acc.bank += bankPortion;
           acc.total += amountReceivedInThisEntry;
+
+          // Check if this payment is for an advance sale
+          if (curr.sales?.is_advance_sale) {
+            acc.advance += amountReceivedInThisEntry;
+          } else if (curr.sales?.is_credit_sale) {
+            acc.credit += amountReceivedInThisEntry;
+          } else {
+            acc.regular += amountReceivedInThisEntry;
+          }
         }
         return acc;
       },
-      { cash: 0, bank: 0, total: 0 },
+      { cash: 0, bank: 0, total: 0, advance: 0, credit: 0, regular: 0 },
     );
   }, [payments]);
 
@@ -88,6 +100,9 @@ const PaymentInPage = () => {
             customer_name,
             final_amount,
             credit_amount_paid,
+            is_advance_sale,
+            is_credit_sale,
+            advance_remaining_balance,
             store_id
           )
         `,
@@ -125,12 +140,12 @@ const PaymentInPage = () => {
   return (
     <div className="container mx-auto py-8 px-4 space-y-6 bg-white min-h-screen text-black font-sans">
       {/* SUMMARY CARDS */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-0 border-2 border-black divide-y-2 md:divide-y-0 md:divide-x-2 divide-black shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
+      <div className="grid grid-cols-1 md:grid-cols-5 gap-0 border-2 border-black divide-y-2 md:divide-y-0 md:divide-x-2 divide-black shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
         <div className="p-6 bg-white">
           <p className="text-[10px] font-black uppercase tracking-widest text-gray-500">
             Today's Cash Collection
           </p>
-          <p className="text-3xl font-black italic">
+          <p className="text-2xl font-black italic">
             Rs {stats.cash.toLocaleString()}
           </p>
         </div>
@@ -138,16 +153,32 @@ const PaymentInPage = () => {
           <p className="text-[10px] font-black uppercase tracking-widest text-gray-500">
             Today's Bank Collection
           </p>
-          <p className="text-3xl font-black italic">
+          <p className="text-2xl font-black italic">
             Rs {stats.bank.toLocaleString()}
           </p>
         </div>
-        <div className="p-6 bg-black text-white">
-          <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">
-            Total Received Today
+        <div className="p-6 bg-gradient-to-r from-blue-500 to-blue-600 text-white">
+          <p className="text-[10px] font-black uppercase tracking-widest text-gray-200">
+            Regular Sales
           </p>
-          <p className="text-3xl font-black italic text-yellow-400">
-            Rs {stats.total.toLocaleString()}
+          <p className="text-2xl font-black italic">
+            Rs {stats.regular.toLocaleString()}
+          </p>
+        </div>
+        <div className="p-6 bg-gradient-to-r from-orange-500 to-orange-600 text-white">
+          <p className="text-[10px] font-black uppercase tracking-widest text-gray-200">
+            Credit Received
+          </p>
+          <p className="text-2xl font-black italic">
+            Rs {stats.credit.toLocaleString()}
+          </p>
+        </div>
+        <div className="p-6 bg-gradient-to-r from-purple-500 to-purple-600 text-white">
+          <p className="text-[10px] font-black uppercase tracking-widest text-gray-200">
+            Advance Received
+          </p>
+          <p className="text-2xl font-black italic">
+            Rs {stats.advance.toLocaleString()}
           </p>
         </div>
       </div>
@@ -172,6 +203,7 @@ const PaymentInPage = () => {
                 <th className="p-4 border-r border-white/20">Date/Time</th>
                 <th className="p-4 border-r border-white/20">Customer</th>
                 <th className="p-4 border-r border-white/20">Receipt</th>
+                <th className="p-4 border-r border-white/20 text-center">Type</th>
                 <th className="p-4 text-right border-r border-white/20">
                   Total Bill
                 </th>
@@ -187,10 +219,32 @@ const PaymentInPage = () => {
             <tbody className="divide-y-2 divide-black">
               {filteredPayments.map((p) => {
                 const finalAmount = Number(p.sales?.final_amount || 0);
-                const totalPaidSoFar = Number(p.sales?.credit_amount_paid || 0);
 
-                // CORRECT BALANCE DUE CALCULATION
-                const balanceDue = Math.max(0, finalAmount - totalPaidSoFar);
+                // CORRECT BALANCE DUE CALCULATION based on sale type
+                let balanceDue = 0;
+                if (p.sales?.is_advance_sale) {
+                  // For advance sales, use the remaining balance field
+                  balanceDue = Number(p.sales?.advance_remaining_balance || 0);
+                } else if (p.sales?.is_credit_sale) {
+                  // For credit sales, balance is final_amount minus total amount paid
+                  const totalPaidSoFar = Number(p.sales?.credit_amount_paid || 0);
+                  balanceDue = Math.max(0, finalAmount - totalPaidSoFar);
+                } else {
+                  // For regular sales, balance is final_amount minus total paid (cash + bank)
+                  const totalPaidSoFar = Number(p.cash_amount || 0) + Number(p.bank_amount || 0);
+                  balanceDue = Math.max(0, finalAmount - totalPaidSoFar);
+                }
+
+                // Determine sale type for display
+                let saleType = "Regular";
+                let typeColor = "bg-gray-200 text-gray-800";
+                if (p.sales?.is_advance_sale) {
+                  saleType = "Advance";
+                  typeColor = "bg-purple-200 text-purple-800";
+                } else if (p.sales?.is_credit_sale) {
+                  saleType = "Credit";
+                  typeColor = "bg-orange-200 text-orange-800";
+                }
 
                 return (
                   <tr
@@ -211,6 +265,11 @@ const PaymentInPage = () => {
                     </td>
                     <td className="p-4 font-black text-xs uppercase text-blue-600 border-r border-black/10">
                       {p.receipt_number}
+                    </td>
+                    <td className="p-4 text-center uppercase text-xs font-black">
+                      <span className={`px-2 py-1 rounded-full text-[8px] ${typeColor}`}>
+                        {saleType}
+                      </span>
                     </td>
                     <td className="p-4 text-right text-xs font-bold text-gray-400 border-r border-black/10">
                       Rs {finalAmount.toLocaleString()}

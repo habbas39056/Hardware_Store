@@ -91,7 +91,7 @@ const SalesReturnPage = () => {
     }
 
     // Then get the sale items with product names
-    const saleIds = salesData.map(sale => sale.id);
+    const saleIds = salesData.map((sale) => sale.id);
     const { data: saleItemsData } = await supabase
       .from("sale_items")
       .select(
@@ -99,24 +99,25 @@ const SalesReturnPage = () => {
         id, sale_id, product_id, quantity, unit_price, discount_percent,
         products (name),
         sales_return_items (quantity_returned)
-        `
+        `,
       )
       .in("sale_id", saleIds);
 
     // Combine the data to match the expected structure
-    const combinedSales = salesData.map(sale => {
-      const items = saleItemsData?.filter(item => item.sale_id === sale.id) || [];
+    const combinedSales = salesData.map((sale) => {
+      const items =
+        saleItemsData?.filter((item) => item.sale_id === sale.id) || [];
 
       // Transform items to match the expected interface
-      const transformedItems = items.map(item => ({
+      const transformedItems = items.map((item) => ({
         ...item,
         products: item.products?.[0] || null, // Take the first product or null
-        sale_id: undefined // Remove sale_id since it's not in the interface
+        sale_id: undefined, // Remove sale_id since it's not in the interface
       }));
 
       return {
         ...sale,
-        sale_items: transformedItems
+        sale_items: transformedItems,
       };
     });
 
@@ -147,17 +148,20 @@ const SalesReturnPage = () => {
     setReturns(data || []);
   };
 
-  // Logic: Hide sales that have 0 remaining items
+  // Logic: Hide sales that have 0 remaining items (all items have been fully returned)
   const filteredSales = useMemo(() => {
     return sales.filter((sale) => {
-      const remainingQty = sale.sale_items.reduce((acc, item) => {
-        const returned =
+      // Check if there are any items in this sale that still have quantity available to return
+      const hasReturnableItems = sale.sale_items.some((item) => {
+        const totalReturned =
           item.sales_return_items?.reduce(
             (sum, r) => sum + r.quantity_returned,
             0,
           ) || 0;
-        return acc + (item.quantity - returned);
-      }, 0);
+
+        // If there are still items that can be returned (original quantity > returned quantity)
+        return item.quantity > totalReturned;
+      });
 
       const matchesSearch =
         sale.receipt_number.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -165,7 +169,8 @@ const SalesReturnPage = () => {
           ?.toLowerCase()
           .includes(searchTerm.toLowerCase());
 
-      return remainingQty > 0 && matchesSearch;
+      // Show the sale if it has returnable items AND it matches the search
+      return hasReturnableItems && matchesSearch;
     });
   }, [sales, searchTerm]);
 
@@ -244,34 +249,128 @@ const SalesReturnPage = () => {
 
     if (returnError) return alert(returnError.message);
 
-    // 3. Process each item: Update Inventory + Create Return Item Record
+    // 3. Process each item: Create Return Item Record and update inventory directly
     for (const item of activeItems) {
-      // Create the link record
-      await supabase.from("sales_return_items").insert({
-        return_id: retRec.id,
-        sale_item_id: item.saleItemId,
-        product_id: selectedSale?.sale_items.find(
-          (si) => si.id === item.saleItemId,
-        )?.product_id,
-        product_name: item.productName,
-        quantity_returned: item.quantityReturned,
-      });
-
-      // RESTOCK: Add back to inventory
-      const productId = selectedSale?.sale_items.find(
+      // Get the product_id for this sale item
+      const saleItem = selectedSale?.sale_items.find(
         (si) => si.id === item.saleItemId,
-      )?.product_id;
-      await supabase.rpc("increment_stock", {
-        p_id: productId,
-        qty: item.quantity_returned,
-      });
+      );
+      const productId = saleItem?.product_id;
+
+      if (productId) {
+        // Create the link record first
+        await supabase.from("sales_return_items").insert({
+          return_id: retRec.id,
+          sale_item_id: item.saleItemId,
+          product_id: productId,
+          product_name: item.productName,
+          quantity_returned: item.quantityReturned,
+        });
+
+        // Update inventory directly to ensure it's properly incremented
+        // First, fetch current stock to calculate new value
+        const { data: productData, error: fetchError } = await supabase
+          .from("products")
+          .select("current_stock")
+          .eq("id", productId)
+          .single();
+
+        if (!fetchError && productData) {
+          const newStock = (productData.current_stock || 0) + item.quantityReturned;
+          const { error: updateError } = await supabase
+            .from("products")
+            .update({ current_stock: newStock })
+            .eq("id", productId);
+
+          if (updateError) {
+            console.error("Error updating stock with direct method:", updateError);
+          }
+        } else {
+          console.error("Error fetching current stock:", fetchError);
+        }
+      }
     }
 
-    // 4. Update local state & close
+    // 4. Create payment-out log entry for the refund
+    await supabase.from("payment_out_log").insert({
+      sales_return_id: retRec.id,
+      vendor_name: selectedSale?.credit_customer_name || "Customer", // Using vendor_name field for customer name
+      total_payable: totalRefund,
+      amount_paid: totalRefund,
+      remaining_balance: 0,
+      cash_amount: totalRefund, // Default to cash refund
+      bank_amount: 0,
+      status: "paid",
+      payment_ref: `Return Refund for Sale #${returnData.receiptNumber}`,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    });
+
+    // 5. Update the original sale items to reflect the returned quantities
+    for (const item of activeItems) {
+      const originalItem = selectedSale?.sale_items.find(
+        (si) => si.id === item.saleItemId,
+      );
+      if (originalItem) {
+        const newQuantity = originalItem.quantity - item.quantityReturned;
+
+        if (newQuantity <= 0) {
+          // If quantity becomes 0 or negative, delete the item
+          const { error: deleteError } = await supabase
+            .from("sale_items")
+            .delete()
+            .eq("id", item.saleItemId);
+
+          if (deleteError) {
+            console.error("Error deleting sale item:", deleteError);
+          }
+        } else {
+          // Otherwise, update the quantity
+          const { error: updateError } = await supabase
+            .from("sale_items")
+            .update({ quantity: newQuantity })
+            .eq("id", item.saleItemId);
+
+          if (updateError) {
+            console.error("Error updating sale item:", updateError);
+          }
+        }
+      }
+    }
+
+    // 6. Recalculate and update the sale totals if needed
+    if (selectedSale) {
+      // Get the updated sale items after returns
+      const { data: updatedItems, error: itemsError } = await supabase
+        .from("sale_items")
+        .select("quantity, unit_price")
+        .eq("sale_id", selectedSale.id);
+
+      if (!itemsError && updatedItems) {
+        const newTotalAmount = updatedItems.reduce((sum, item) => {
+          return sum + item.quantity * item.unit_price;
+        }, 0);
+
+        // Update the sale with new totals
+        const { error: saleUpdateError } = await supabase
+          .from("sales")
+          .update({
+            total_amount: newTotalAmount,
+            final_amount: newTotalAmount, // Apply same logic as before
+          })
+          .eq("id", selectedSale.id);
+
+        if (saleUpdateError) {
+          console.error("Error updating sale totals:", saleUpdateError);
+        }
+      }
+    }
+
+    // 7. Update local state & close
     setIsDialogOpen(false);
     fetchSales(); // This re-fetches and triggers your filteredSales memo
     fetchReturns();
-    alert("Success: Inventory updated and sale adjusted.");
+    alert("Success: Inventory updated and return logged.");
   };
   return (
     <div className="container mx-auto py-10 px-4 bg-white min-h-screen text-black">
@@ -371,20 +470,18 @@ const SalesReturnPage = () => {
 
       {/* DIALOG */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-w-3xl border-4 border-black rounded-none shadow-[20px_20px_0px_0px_rgba(0,0,0,1)] bg-white p-0">
-          <div className="p-6 bg-black text-white flex justify-between items-center">
-            <h2 className="text-2xl font-black uppercase italic tracking-tighter">
-              Process Return
-            </h2>
-            <span className="bg-white text-black px-3 py-1 font-black text-xs">
+        <DialogContent className="max-w-3xl border-2 border-black rounded-lg bg-white p-0 shadow-2xl">
+          <div className="p-4 bg-black text-white flex justify-between items-center">
+            <h2 className="text-xl font-bold uppercase">Process Return</h2>
+            <span className="bg-white text-black px-2 py-1 font-bold text-sm">
               #{returnData.receiptNumber}
             </span>
           </div>
 
-          <div className="p-8 space-y-8">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="p-6 space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label className="font-black uppercase text-[10px]">
+                <Label className="font-bold uppercase text-sm text-black">
                   Return Reason
                 </Label>
                 <Select
@@ -393,22 +490,27 @@ const SalesReturnPage = () => {
                     setReturnData({ ...returnData, returnReason: v })
                   }
                 >
-                  <SelectTrigger className="border-2 border-black rounded-none h-12 font-black uppercase text-xs">
-                    <SelectValue placeholder="SELECT REASON" />
+                  <SelectTrigger className="border border-black-300 rounded text-white h-10 font-normal text-sm">
+                    <SelectValue placeholder="Select Reason" />
                   </SelectTrigger>
-                  <SelectContent className="border-2 border-black font-black uppercase">
+                  <SelectContent className="border border-gray-300 font-normal">
                     <SelectItem value="damaged">Damaged Item</SelectItem>
-                    <SelectItem value="wrong">Wrong Product</SelectItem>
-                    <SelectItem value="customer">Customer Return</SelectItem>
+                    <SelectItem value="wrong_product">Wrong Product</SelectItem>
+                    <SelectItem value="customer_return">
+                      Customer Return
+                    </SelectItem>
+                    <SelectItem value="excess_stock">Excess Stock</SelectItem>
+                    <SelectItem value="quality_issue">Quality Issue</SelectItem>
+                    <SelectItem value="other">Other</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label className="font-black uppercase text-[10px]">
+                <Label className="font-bold uppercase text-sm text-black">
                   Notes
                 </Label>
                 <Input
-                  className="border-2 border-black rounded-none h-12 font-black uppercase text-xs"
+                  className="border border-gray-300 rounded h-10 font-normal text-sm"
                   value={returnData.returnNotes}
                   onChange={(e) =>
                     setReturnData({
@@ -421,31 +523,31 @@ const SalesReturnPage = () => {
             </div>
 
             <div className="space-y-4">
-              <p className="font-black uppercase text-xs border-b-2 border-black pb-2">
+              <p className="font-bold uppercase text-sm border-b border-gray-300 pb-1 text-black">
                 Return Items List
               </p>
-              <div className="space-y-3">
+              <div className="space-y-3 max-h-96 overflow-y-auto">
                 {returnData.returnItems.map((item, index) => (
                   <div
                     key={index}
-                    className="flex flex-col md:flex-row items-start md:items-center justify-between p-4 border-2 border-black bg-gray-50 gap-4"
+                    className="flex flex-col md:flex-row items-start md:items-center justify-between p-3 border border-gray-200 bg-white gap-3"
                   >
                     <div className="flex-1">
-                      <p className="font-black uppercase text-sm leading-none">
+                      <p className="font-semibold text-sm text-black">
                         {item.productName}
                       </p>
-                      <p className="text-[10px] font-bold text-red-600 mt-1 uppercase italic">
+                      <p className="text-xs text-red-600 mt-1">
                         Left to return: {item.maxQuantity}
                       </p>
                     </div>
-                    <div className="flex items-center gap-6 w-full md:w-auto">
+                    <div className="flex items-center gap-4 w-full md:w-auto">
                       <div className="flex flex-col items-center">
-                        <Label className="text-[9px] font-black uppercase mb-1">
+                        <Label className="text-xs font-medium mb-1 text-black">
                           Return Qty
                         </Label>
                         <input
                           type="number"
-                          className="w-20 border-2 border-black h-10 text-center font-black text-lg focus:bg-white"
+                          className="text-black w-16 border border-gray-300 rounded h-8 text-center font-normal text-base"
                           value={item.quantityReturned}
                           onChange={(e) =>
                             handleQuantityChange(
@@ -456,10 +558,10 @@ const SalesReturnPage = () => {
                         />
                       </div>
                       <div className="text-right flex-1 md:flex-none">
-                        <p className="text-[9px] font-black uppercase text-gray-500">
+                        <p className="text-xs font-medium text-gray-600">
                           Credit Back
                         </p>
-                        <p className="font-black text-blue-600">
+                        <p className="font-semibold text-blue-600">
                           Rs{" "}
                           {(
                             (selectedSale?.sale_items.find(
@@ -474,16 +576,16 @@ const SalesReturnPage = () => {
               </div>
             </div>
 
-            <div className="flex gap-4 pt-6 border-t-2 border-black">
+            <div className="flex gap-3 pt-4 border-t border-gray-300 text-black">
               <button
                 onClick={() => setIsDialogOpen(false)}
-                className="flex-1 py-4 border-2 border-black font-black uppercase text-sm hover:bg-gray-100 transition-all"
+                className="flex-1 py-2 border border-gray-300 font-medium uppercase text-sm hover:bg-gray-50 transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSubmitReturn}
-                className="flex-1 py-4 bg-black text-white font-black uppercase text-sm hover:bg-red-600 transition-all shadow-[6px_6px_0px_0px_rgba(0,0,0,0.3)]"
+                className="flex-1 py-2 bg-black text-white font-medium uppercase text-sm hover:bg-gray-800 transition-colors"
               >
                 Confirm Return
               </button>

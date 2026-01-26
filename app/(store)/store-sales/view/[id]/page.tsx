@@ -37,6 +37,7 @@ interface SaleWithItems {
   customer: { name: string } | null;
   store: { name: string } | null;
   items: Array<{
+    id: string; // Added for return tracking
     quantity: number;
     unit_price: number;
     item_size: string;
@@ -45,6 +46,26 @@ interface SaleWithItems {
     item_thickness: string;
     product: { name: string; product_type: string } | null;
   }> | null;
+}
+
+// Interface for return information
+interface ReturnItem {
+  id: string;
+  return_id: string;
+  sale_item_id: string;
+  product_name: string;
+  quantity_returned: number;
+  created_at: string;
+}
+
+interface SalesReturn {
+  id: string;
+  receipt_number: string;
+  total_return_amount: number;
+  return_reason: string;
+  return_notes: string | null;
+  created_at: string;
+  return_items: ReturnItem[] | null;
 }
 
 export default async function ViewSalePage({
@@ -103,6 +124,7 @@ export default async function ViewSalePage({
       customer:customers (name),
       store:stores (name),
       items:sale_items (
+        id,
         quantity,
         unit_price,
         item_size,
@@ -120,7 +142,33 @@ export default async function ViewSalePage({
     notFound();
   }
 
-  // Transform the data
+  // Fetch returns for this sale
+  const { data: rawReturns, error: returnsError } = await supabase
+    .from("sales_returns")
+    .select(
+      `
+      id,
+      receipt_number,
+      total_return_amount,
+      return_reason,
+      return_notes,
+      created_at,
+      return_items:sales_return_items (
+        id,
+        return_id,
+        sale_item_id,
+        product_name,
+        quantity_returned,
+        created_at
+      )
+    `
+    )
+    .eq("sale_id", id);
+
+  if (returnsError) {
+    console.error("Error fetching returns:", returnsError);
+  }
+
   // Transform the data
   const sale: SaleWithItems = {
     ...rawSale,
@@ -136,6 +184,25 @@ export default async function ViewSalePage({
         product: Array.isArray(item.product) ? item.product[0] : item.product,
       })) || null,
   };
+
+  // Transform the returns data
+  const returns: SalesReturn[] = (rawReturns || []).map((rawReturn) => ({
+    ...rawReturn,
+    return_items: Array.isArray(rawReturn.return_items) ? rawReturn.return_items : null,
+  }));
+
+  // Calculate effective quantities after returns for each sale item
+  const itemsWithEffectiveQuantities = sale.items?.map(item => {
+    const totalReturned = returns.flatMap(ret => ret.return_items || [])
+      .filter(ritem => ritem.sale_item_id === item.id)
+      .reduce((sum, ritem) => sum + ritem.quantity_returned, 0);
+
+    return {
+      ...item,
+      effective_quantity: item.quantity - totalReturned,
+      total_returned: totalReturned
+    };
+  }) || null;
 
   // Check authorization
   if (profile.role !== "admin" && sale.store_id !== profile.store_id) {
@@ -215,32 +282,84 @@ export default async function ViewSalePage({
                   Financial Summary
                 </h3>
                 <div className="space-y-3">
-                  <div className="flex justify-between">
-                    <span className="font-bold text-black uppercase">
-                      Subtotal:
-                    </span>
-                    <span className="font-black text-black">
-                      Rs {sale.total_amount.toFixed(2)}
-                    </span>
-                  </div>
-                  {sale.discount > 0 && (
-                    <div className="flex justify-between">
+                  {/* Calculate original amounts before returns */}
+                  {returns && returns.length > 0 && (
+                    <>
+                      <div className="flex justify-between">
+                        <span className="font-bold text-black uppercase">
+                          Original Subtotal:
+                        </span>
+                        <span className="font-black text-black">
+                          Rs {sale.total_amount.toFixed(2)}
+                        </span>
+                      </div>
+                      {sale.discount > 0 && (
+                        <div className="flex justify-between">
+                          <span className="font-bold text-black uppercase">
+                            Original Discount:
+                          </span>
+                          <span className="font-black text-red-600">
+                            -Rs {sale.discount.toFixed(2)}
+                          </span>
+                        </div>
+                      )}
+                      <div className="flex justify-between">
+                        <span className="font-bold text-black uppercase">
+                          Original Final Amount:
+                        </span>
+                        <span className="font-black text-black">
+                          Rs {sale.final_amount.toFixed(2)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between pt-2 border-t-2 border-black font-black text-lg">
+                        <span className="font-bold text-black uppercase">
+                          Current Amount:
+                        </span>
+                        <span className="text-black">
+                          Rs {Math.max(0, sale.total_amount - returns.reduce((sum, ret) => sum + ret.total_return_amount, 0)).toFixed(2)}
+                        </span>
+                      </div>
+                    </>
+                  )}
+                  {!returns || returns.length === 0 ? (
+                    <>
+                      <div className="flex justify-between">
+                        <span className="font-bold text-black uppercase">
+                          Subtotal:
+                        </span>
+                        <span className="font-black text-black">
+                          Rs {sale.total_amount.toFixed(2)}
+                        </span>
+                      </div>
+                      {sale.discount > 0 && (
+                        <div className="flex justify-between">
+                          <span className="font-bold text-black uppercase">
+                            Discount:
+                          </span>
+                          <span className="font-black text-red-600">
+                            -Rs {sale.discount.toFixed(2)}
+                          </span>
+                        </div>
+                      )}
+                      <div className="flex justify-between pt-2 border-t-2 border-black">
+                        <span className="font-bold text-black uppercase">
+                          Final Amount:
+                        </span>
+                        <span className=" text-black font-black text-2xl">
+                          Rs {sale.final_amount.toFixed(2)}
+                        </span>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex justify-between pt-2 border-t-2 border-black">
                       <span className="font-bold text-black uppercase">
-                        Discount:
+                        Total Returned:
                       </span>
                       <span className="font-black text-red-600">
-                        -Rs {sale.discount.toFixed(2)}
+                        -Rs {returns.reduce((sum, ret) => sum + ret.total_return_amount, 0).toFixed(2)}
                       </span>
                     </div>
                   )}
-                  <div className="flex justify-between pt-2 border-t-2 border-black">
-                    <span className="font-bold text-black uppercase">
-                      Final Amount:
-                    </span>
-                    <span className=" text-black font-black text-2xl">
-                      Rs {sale.final_amount.toFixed(2)}
-                    </span>
-                  </div>
                   <div className="flex justify-between">
                     <span className="font-bold text-black uppercase">
                       Payment Type:
@@ -403,7 +522,7 @@ export default async function ViewSalePage({
               Sale Items
             </h3>
 
-            {sale.items && sale.items.length > 0 ? (
+            {itemsWithEffectiveQuantities && itemsWithEffectiveQuantities.length > 0 ? (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-max">
                   <thead>
@@ -412,7 +531,13 @@ export default async function ViewSalePage({
                         Product
                       </th>
                       <th className="text-center py-3 px-3 sm:px-4 font-black text-black uppercase text-xs sm:text-sm tracking-wider">
-                        Quantity
+                        Original QTY
+                      </th>
+                      <th className="text-center py-3 px-3 sm:px-4 font-black text-black uppercase text-xs sm:text-sm tracking-wider">
+                        Returned QTY
+                      </th>
+                      <th className="text-center py-3 px-3 sm:px-4 font-black text-black uppercase text-xs sm:text-sm tracking-wider">
+                        Effective QTY
                       </th>
                       <th className="text-right py-3 px-3 sm:px-4 font-black text-black uppercase text-xs sm:text-sm tracking-wider">
                         Unit Price
@@ -423,10 +548,10 @@ export default async function ViewSalePage({
                     </tr>
                   </thead>
                   <tbody>
-                    {sale.items.map((item, idx) => (
+                    {itemsWithEffectiveQuantities.map((item, idx) => (
                       <tr
                         key={idx}
-                        className="border-b border-gray-100 hover:bg-gray-50"
+                        className={`border-b border-gray-100 hover:bg-gray-50 ${item.effective_quantity <= 0 ? 'bg-red-50 opacity-70' : ''}`}
                       >
                         <td className="py-3 sm:py-4 px-3 sm:px-4">
                           <div className="font-black text-black uppercase text-sm break-all">
@@ -456,11 +581,17 @@ export default async function ViewSalePage({
                         <td className="py-3 sm:py-4 px-3 sm:px-4 text-center font-black text-black text-sm">
                           {item.quantity}
                         </td>
+                        <td className="py-3 sm:py-4 px-3 sm:px-4 text-center font-black text-red-600 text-sm">
+                          {item.total_returned}
+                        </td>
+                        <td className={`py-3 sm:py-4 px-3 sm:px-4 text-center font-black text-sm ${item.effective_quantity <= 0 ? 'text-red-600' : 'text-black'}`}>
+                          {item.effective_quantity}
+                        </td>
                         <td className="py-3 sm:py-4 px-3 sm:px-4 text-right font-black text-black text-sm">
                           Rs {item.unit_price.toFixed(2)}
                         </td>
                         <td className="py-3 sm:py-4 px-3 sm:px-4 text-right font-black text-black text-sm">
-                          Rs {(item.quantity * item.unit_price).toFixed(2)}
+                          Rs {(item.effective_quantity * item.unit_price).toFixed(2)}
                         </td>
                       </tr>
                     ))}
@@ -476,6 +607,84 @@ export default async function ViewSalePage({
               </div>
             )}
           </div>
+
+          {/* Returns Section */}
+          {returns && returns.length > 0 && (
+            <div className="p-6 border-t-2 border-gray-200">
+              <h3 className="text-xl font-black text-black uppercase mb-6 border-b-2 border-gray-200 pb-2">
+                Return Information
+              </h3>
+
+              {returns.map((returnInfo, returnIndex) => (
+                <div key={returnInfo.id} className="mb-6 last:mb-0">
+                  <div className="bg-red-50 p-4 rounded-lg border-2 border-red-200">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                      <div>
+                        <span className="text-sm font-bold text-black uppercase">Return Receipt:</span>
+                        <p className="font-black text-black">#{returnInfo.receipt_number}</p>
+                      </div>
+                      <div>
+                        <span className="text-sm font-bold text-black uppercase">Return Amount:</span>
+                        <p className="font-black text-red-600">Rs {returnInfo.total_return_amount.toFixed(2)}</p>
+                      </div>
+                      <div>
+                        <span className="text-sm font-bold text-black uppercase">Return Date:</span>
+                        <p className="font-black text-black">{new Date(returnInfo.created_at).toLocaleDateString()}</p>
+                      </div>
+                      <div>
+                        <span className="text-sm font-bold text-black uppercase">Return Reason:</span>
+                        <p className="font-black text-black capitalize">{returnInfo.return_reason.replace(/_/g, ' ')}</p>
+                      </div>
+                      {returnInfo.return_notes && (
+                        <div className="md:col-span-2">
+                          <span className="text-sm font-bold text-black uppercase">Return Notes:</span>
+                          <p className="font-black text-black">{returnInfo.return_notes}</p>
+                        </div>
+                      )}
+                    </div>
+
+                    {returnInfo.return_items && returnInfo.return_items.length > 0 && (
+                      <div>
+                        <h4 className="font-black text-black uppercase mb-3">Returned Items</h4>
+                        <div className="overflow-x-auto">
+                          <table className="w-full min-w-max">
+                            <thead>
+                              <tr className="border-b-2 border-gray-200">
+                                <th className="text-left py-2 px-3 sm:px-4 font-black text-black uppercase text-xs sm:text-sm tracking-wider">
+                                  Product
+                                </th>
+                                <th className="text-center py-2 px-3 sm:px-4 font-black text-black uppercase text-xs sm:text-sm tracking-wider">
+                                  Quantity Returned
+                                </th>
+                                <th className="text-right py-2 px-3 sm:px-4 font-black text-black uppercase text-xs sm:text-sm tracking-wider">
+                                  Date
+                                </th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {returnInfo.return_items.map((returnItem, itemIndex) => (
+                                <tr key={returnItem.id} className="border-b border-gray-100">
+                                  <td className="py-2 sm:py-3 px-3 sm:px-4 font-black text-black text-sm">
+                                    {returnItem.product_name}
+                                  </td>
+                                  <td className="py-2 sm:py-3 px-3 sm:px-4 text-center font-black text-red-600 text-sm">
+                                    {returnItem.quantity_returned}
+                                  </td>
+                                  <td className="py-2 sm:py-3 px-3 sm:px-4 text-right font-black text-black text-sm">
+                                    {new Date(returnItem.created_at).toLocaleDateString()}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
 
           {/* Action Buttons */}
           <div className="p-6 bg-gray-50 border-t-2 border-gray-200 flex flex-col sm:flex-row justify-end gap-4">

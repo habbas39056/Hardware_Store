@@ -13,7 +13,8 @@ interface PaymentOutLog {
   id: string;
   po_id: string | null;
   grn_id: string | null;
-  vendor_name: string;
+  sales_return_id: string | null; // Added for sales returns
+  vendor_name: string; // Will also be used for customer name in returns
   total_payable: number;
   amount_paid: number;
   remaining_balance: number;
@@ -56,22 +57,37 @@ const PaymentOutPage = () => {
 
       if (!profile) return;
 
-      // First get the GRNs for the store
-      const { data: grnIds, error: grnError } = await supabase
+      // Get GRN IDs for the store first
+      const { data: grnIds, error: grnIdError } = await supabase
         .from("grns")
         .select("id")
         .eq("store_id", profile.store_id);
 
-      if (grnError) throw grnError;
+      if (grnIdError) throw grnIdError;
 
-      const grnIdsArray = grnIds?.map(grn => grn.id) || [];
+      // Get sales return IDs for the store first
+      const { data: saleIds, error: saleIdError } = await supabase
+        .from("sales")
+        .select("id")
+        .eq("store_id", profile.store_id);
 
-      const { data, error } = await supabase
+      if (saleIdError) throw saleIdError;
+
+      const { data: salesReturnIds, error: returnIdError } = await supabase
+        .from("sales_returns")
+        .select("id")
+        .in("sale_id", saleIds?.map(s => s.id) || []);
+
+      if (returnIdError) throw returnIdError;
+
+      // Query for payment_out_log entries related to GRNs
+      const { data: grnPayments, error: grnError } = await supabase
         .from("payment_out_log")
         .select(`
           id,
           po_id,
           grn_id,
+          sales_return_id,
           vendor_name,
           total_payable,
           amount_paid,
@@ -84,10 +100,43 @@ const PaymentOutPage = () => {
           actual_payment_date,
           created_at
         `)
-        .in("grn_id", grnIdsArray)
+        .not("grn_id", "is", null)
+        .in("grn_id", grnIds?.map(g => g.id) || [])
         .order("created_at", { ascending: false });
 
-      if (error) throw error;
+      if (grnError) throw grnError;
+
+      // Query for payment_out_log entries related to sales returns
+      const { data: returnPayments, error: returnError } = await supabase
+        .from("payment_out_log")
+        .select(`
+          id,
+          po_id,
+          grn_id,
+          sales_return_id,
+          vendor_name,
+          total_payable,
+          amount_paid,
+          remaining_balance,
+          cash_amount,
+          bank_amount,
+          status,
+          payment_ref,
+          expected_payment_date,
+          actual_payment_date,
+          created_at
+        `)
+        .not("sales_return_id", "is", null)
+        .in("sales_return_id", salesReturnIds?.map(r => r.id) || [])
+        .order("created_at", { ascending: false });
+
+      if (returnError) throw returnError;
+
+      // Combine both arrays
+      const data = [...(grnPayments || []), ...(returnPayments || [])];
+
+      // Sort combined data by created_at in descending order
+      data.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
       setPayments(data || []);
     } catch (error) {
@@ -261,16 +310,16 @@ const PaymentOutPage = () => {
                 <thead className="bg-gray-50">
                   <tr>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Vendor
+                      Type
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Total Payable
+                      Party
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Total Amount
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Amount Paid
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Remaining Balance
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Cash Amount
@@ -282,10 +331,10 @@ const PaymentOutPage = () => {
                       Status
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Expected Date
+                      Reference
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Actual Payment Date
+                      Date
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Actions
@@ -293,48 +342,81 @@ const PaymentOutPage = () => {
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
-                  {filteredPayments.map((payment, index) => (
-                    <tr key={index}>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {payment.vendor_name}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        ₹{payment.total_payable.toLocaleString('en-IN')}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        ₹{payment.amount_paid.toLocaleString('en-IN')}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        ₹{payment.remaining_balance.toLocaleString('en-IN')}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        ₹{payment.cash_amount.toLocaleString('en-IN')}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        ₹{payment.bank_amount.toLocaleString('en-IN')}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm">
-                        <Badge className={`${getStatusBadgeVariant(payment.status)} text-white capitalize`}>
-                          {payment.status}
-                        </Badge>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {payment.expected_payment_date ? new Date(payment.expected_payment_date).toLocaleDateString() : "-"}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {payment.actual_payment_date ? new Date(payment.actual_payment_date).toLocaleDateString() : "-"}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => router.push(`/store-receive-purchase/${payment.grn_id}`)}
-                        >
-                          <Eye className="h-4 w-4" />
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
+                  {filteredPayments.map((payment, index) => {
+                    const isReturn = payment.sales_return_id !== null;
+                    const paymentType = isReturn ? "Return Refund" : "Vendor Payment";
+
+                    return (
+                      <tr key={index}>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                            isReturn ? "bg-red-100 text-red-800" : "bg-blue-100 text-blue-800"
+                          }`}>
+                            {paymentType}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          {payment.vendor_name}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          ₹{payment.total_payable.toLocaleString('en-IN')}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          ₹{payment.amount_paid.toLocaleString('en-IN')}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          ₹{payment.cash_amount.toLocaleString('en-IN')}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          ₹{payment.bank_amount.toLocaleString('en-IN')}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm">
+                          <Badge className={`${getStatusBadgeVariant(payment.status)} text-white capitalize`}>
+                            {payment.status}
+                          </Badge>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          {payment.payment_ref || (payment.sales_return_id ? `Return #${payment.sales_return_id.substring(0, 8)}...` : `-`)}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          {new Date(payment.created_at).toLocaleDateString()}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              if (isReturn) {
+                                // For returns, we need to get the sale ID from the sales_returns table
+                                const fetchAndNavigate = async () => {
+                                  try {
+                                    const supabase = createClient();
+                                    const { data, error } = await supabase
+                                      .from("sales_returns")
+                                      .select("sale_id")
+                                      .eq("id", payment.sales_return_id)
+                                      .single();
+
+                                    if (error) throw error;
+                                    if (data?.sale_id) {
+                                      router.push(`/store-sales/view/${data.sale_id}`);
+                                    }
+                                  } catch (err) {
+                                    console.error("Error navigating to sale:", err);
+                                  }
+                                };
+                                fetchAndNavigate();
+                              } else {
+                                router.push(`/store-receive-purchase/${payment.grn_id}`);
+                              }
+                            }}
+                          >
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

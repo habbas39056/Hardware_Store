@@ -6,9 +6,29 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, Plus, FileText, Calendar, User, Receipt, Trash2 } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Search,
+  Plus,
+  FileText,
+  Calendar,
+  User,
+  Receipt,
+  Trash2,
+} from "lucide-react";
 
 interface ExpenseCashbook {
   id: string;
@@ -23,7 +43,9 @@ interface ExpenseCashbook {
 
 const ExpenseCashbookPage = () => {
   const [expenses, setExpenses] = useState<ExpenseCashbook[]>([]);
-  const [filteredExpenses, setFilteredExpenses] = useState<ExpenseCashbook[]>([]);
+  const [filteredExpenses, setFilteredExpenses] = useState<ExpenseCashbook[]>(
+    [],
+  );
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -32,8 +54,8 @@ const ExpenseCashbookPage = () => {
     amount: "",
     category: "",
     paymentMethod: "",
-    dateSpent: new Date().toISOString().split('T')[0],
-    description: ""
+    dateSpent: new Date().toISOString().split("T")[0],
+    description: "",
   });
 
   useEffect(() => {
@@ -48,7 +70,9 @@ const ExpenseCashbookPage = () => {
     try {
       const supabase = createClient();
 
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (!user) return;
 
       const { data: profile } = await supabase
@@ -61,7 +85,8 @@ const ExpenseCashbookPage = () => {
 
       const { data, error } = await supabase
         .from("expense_cashbook")
-        .select(`
+        .select(
+          `
           id,
           expense_name,
           amount,
@@ -70,15 +95,19 @@ const ExpenseCashbookPage = () => {
           date_spent,
           description,
           created_by,
-          profiles!inner(name)
-        `)
+          profiles:profiles!expense_cashbook_created_by_fkey (
+    full_name
+  )
+
+        `,
+        )
         .eq("store_id", profile.store_id)
         .order("date_spent", { ascending: false });
 
       if (error) throw error;
 
       if (data) {
-        const formattedData = data.map(expense => ({
+        const formattedData = data.map((expense) => ({
           id: expense.id,
           expense_name: expense.expense_name,
           amount: parseFloat(expense.amount),
@@ -86,7 +115,7 @@ const ExpenseCashbookPage = () => {
           payment_method: expense.payment_method,
           date_spent: expense.date_spent,
           description: expense.description,
-          created_by_name: expense.profiles?.[0]?.name || "Unknown"
+          created_by_name: expense.profiles?.[0]?.full_name ?? "Unknown",
         }));
         setExpenses(formattedData);
       }
@@ -103,10 +132,12 @@ const ExpenseCashbookPage = () => {
       return;
     }
 
-    const filtered = expenses.filter(expense =>
-      expense.expense_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      expense.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      expense.description?.toLowerCase().includes(searchTerm.toLowerCase()) || false
+    const filtered = expenses.filter(
+      (expense) =>
+        expense.expense_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        expense.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        expense.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        false,
     );
 
     setFilteredExpenses(filtered);
@@ -116,7 +147,9 @@ const ExpenseCashbookPage = () => {
     try {
       const supabase = createClient();
 
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (!user) return;
 
       const { data: profile } = await supabase
@@ -127,18 +160,16 @@ const ExpenseCashbookPage = () => {
 
       if (!profile) return;
 
-      const { error } = await supabase
-        .from("expense_cashbook")
-        .insert({
-          expense_name: expenseData.expenseName,
-          amount: parseFloat(expenseData.amount),
-          category: expenseData.category,
-          payment_method: expenseData.paymentMethod,
-          date_spent: expenseData.dateSpent,
-          description: expenseData.description,
-          store_id: profile.store_id,
-          created_by: user.id
-        });
+      const { error } = await supabase.from("expense_cashbook").insert({
+        expense_name: expenseData.expenseName,
+        amount: parseFloat(expenseData.amount),
+        category: expenseData.category,
+        payment_method: expenseData.paymentMethod,
+        date_spent: expenseData.dateSpent,
+        description: expenseData.description,
+        store_id: profile.store_id,
+        created_by: user.id,
+      });
 
       if (error) throw error;
 
@@ -149,8 +180,8 @@ const ExpenseCashbookPage = () => {
         amount: "",
         category: "",
         paymentMethod: "",
-        dateSpent: new Date().toISOString().split('T')[0],
-        description: ""
+        dateSpent: new Date().toISOString().split("T")[0],
+        description: "",
       });
 
       // Refresh data
@@ -191,9 +222,7 @@ const ExpenseCashbookPage = () => {
       accessorKey: "amount",
       header: "Amount",
       cell: ({ row }: { row: any }) => (
-        <div>
-          ₹{row.original.amount.toLocaleString('en-IN')}
-        </div>
+        <div>Rs{row.original.amount.toLocaleString("en-IN")}</div>
       ),
     },
     {
@@ -208,9 +237,7 @@ const ExpenseCashbookPage = () => {
       accessorKey: "date_spent",
       header: "Date",
       cell: ({ row }: { row: any }) => (
-        <div>
-          {new Date(row.original.date_spent).toLocaleDateString()}
-        </div>
+        <div>{new Date(row.original.date_spent).toLocaleDateString()}</div>
       ),
     },
     {
@@ -281,17 +308,27 @@ const ExpenseCashbookPage = () => {
                       <Input
                         id="expenseName"
                         value={expenseData.expenseName}
-                        onChange={(e) => setExpenseData({...expenseData, expenseName: e.target.value})}
+                        onChange={(e) =>
+                          setExpenseData({
+                            ...expenseData,
+                            expenseName: e.target.value,
+                          })
+                        }
                         placeholder="Enter expense name..."
                       />
                     </div>
                     <div>
-                      <Label htmlFor="amount">Amount (₹)</Label>
+                      <Label htmlFor="amount">Amount (Rs)</Label>
                       <Input
                         id="amount"
                         type="number"
                         value={expenseData.amount}
-                        onChange={(e) => setExpenseData({...expenseData, amount: e.target.value})}
+                        onChange={(e) =>
+                          setExpenseData({
+                            ...expenseData,
+                            amount: e.target.value,
+                          })
+                        }
                         placeholder="Enter amount..."
                       />
                     </div>
@@ -300,18 +337,28 @@ const ExpenseCashbookPage = () => {
                         <Label htmlFor="category">Category</Label>
                         <Select
                           value={expenseData.category}
-                          onValueChange={(value) => setExpenseData({...expenseData, category: value})}
+                          onValueChange={(value) =>
+                            setExpenseData({ ...expenseData, category: value })
+                          }
                         >
                           <SelectTrigger>
                             <SelectValue placeholder="Select category" />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="petty_cash">Petty Cash</SelectItem>
-                            <SelectItem value="office_supplies">Office Supplies</SelectItem>
+                            <SelectItem value="petty_cash">
+                              Petty Cash
+                            </SelectItem>
+                            <SelectItem value="office_supplies">
+                              Office Supplies
+                            </SelectItem>
                             <SelectItem value="utilities">Utilities</SelectItem>
-                            <SelectItem value="transportation">Transportation</SelectItem>
+                            <SelectItem value="transportation">
+                              Transportation
+                            </SelectItem>
                             <SelectItem value="meals">Meals</SelectItem>
-                            <SelectItem value="maintenance">Maintenance</SelectItem>
+                            <SelectItem value="maintenance">
+                              Maintenance
+                            </SelectItem>
                             <SelectItem value="marketing">Marketing</SelectItem>
                             <SelectItem value="other">Other</SelectItem>
                           </SelectContent>
@@ -321,17 +368,28 @@ const ExpenseCashbookPage = () => {
                         <Label htmlFor="paymentMethod">Payment Method</Label>
                         <Select
                           value={expenseData.paymentMethod}
-                          onValueChange={(value) => setExpenseData({...expenseData, paymentMethod: value})}
+                          onValueChange={(value) =>
+                            setExpenseData({
+                              ...expenseData,
+                              paymentMethod: value,
+                            })
+                          }
                         >
                           <SelectTrigger>
                             <SelectValue placeholder="Select payment method" />
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="cash">Cash</SelectItem>
-                            <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
+                            <SelectItem value="bank_transfer">
+                              Bank Transfer
+                            </SelectItem>
                             <SelectItem value="cheque">Cheque</SelectItem>
-                            <SelectItem value="credit_card">Credit Card</SelectItem>
-                            <SelectItem value="mobile_payment">Mobile Payment</SelectItem>
+                            <SelectItem value="credit_card">
+                              Credit Card
+                            </SelectItem>
+                            <SelectItem value="mobile_payment">
+                              Mobile Payment
+                            </SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
@@ -342,7 +400,12 @@ const ExpenseCashbookPage = () => {
                         id="dateSpent"
                         type="date"
                         value={expenseData.dateSpent}
-                        onChange={(e) => setExpenseData({...expenseData, dateSpent: e.target.value})}
+                        onChange={(e) =>
+                          setExpenseData({
+                            ...expenseData,
+                            dateSpent: e.target.value,
+                          })
+                        }
                       />
                     </div>
                     <div>
@@ -350,7 +413,12 @@ const ExpenseCashbookPage = () => {
                       <Input
                         id="description"
                         value={expenseData.description}
-                        onChange={(e) => setExpenseData({...expenseData, description: e.target.value})}
+                        onChange={(e) =>
+                          setExpenseData({
+                            ...expenseData,
+                            description: e.target.value,
+                          })
+                        }
                         placeholder="Enter description..."
                       />
                     </div>
@@ -363,7 +431,12 @@ const ExpenseCashbookPage = () => {
                       </Button>
                       <Button
                         onClick={handleSubmitExpense}
-                        disabled={!expenseData.expenseName || !expenseData.amount || !expenseData.category || !expenseData.paymentMethod}
+                        disabled={
+                          !expenseData.expenseName ||
+                          !expenseData.amount ||
+                          !expenseData.category ||
+                          !expenseData.paymentMethod
+                        }
                       >
                         Add Expense
                       </Button>
@@ -416,7 +489,7 @@ const ExpenseCashbookPage = () => {
                         {expense.expense_name}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        ₹{expense.amount.toLocaleString('en-IN')}
+                        Rs{expense.amount.toLocaleString("en-IN")}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                         {expense.category}

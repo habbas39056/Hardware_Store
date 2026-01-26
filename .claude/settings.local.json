@@ -119,7 +119,10 @@
       "Bash(dir \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\app\\\\\\(store\\)\\\\sales\\\\[id]\" /s)",
       "Bash(dir \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\app\\\\\\(store\\)\\\\sales\\\\[id]\\\\print\")",
       "Bash(dir app \"\\(store\\)\" sales)",
-      "Bash(npx tsc --noEmit)"
+      "Bash(npx tsc --noEmit)",
+      "Bash(dir /s *.tsx)",
+      "Bash(findstr -i payment)",
+      "Bash(powershell Get-ChildItem -Recurse -Name \"*.tsx\")"
     ]
   }
 }
