@@ -32,6 +32,12 @@ type PaymentSplitParams = {
   bankAmount: number;
 };
 
+type BankDetailsParams = {
+  bankName?: string;
+  bankAccountNumber?: string;
+  bankReferenceNumber?: string;
+};
+
 type AdvanceSaleParams = {
   expectedDeliveryDate?: string;
 };
@@ -46,6 +52,7 @@ export async function processSale(
   onlineParams?: OnlineSaleParams,
   paymentSplitParams?: PaymentSplitParams,
   advanceSaleParams?: AdvanceSaleParams,
+  bankDetailsParams?: BankDetailsParams,
 ) {
   const supabase = await createClient();
 
@@ -108,6 +115,13 @@ export async function processSale(
     // For advance method, we still need to set cash and bank amounts for the trigger to work properly
     saleData.cash_amount = parseFloat(String(paymentSplitParams.cashAmount || 0));
     saleData.bank_amount = parseFloat(String(paymentSplitParams.bankAmount || 0));
+
+    // Add bank details if provided (for bank payments)
+    if (bankDetailsParams) {
+      saleData.bank_name = bankDetailsParams.bankName || null;
+      saleData.bank_account_number = bankDetailsParams.bankAccountNumber || null;
+      saleData.bank_reference_number = bankDetailsParams.bankReferenceNumber || null;
+    }
 
     // Calculate amount paid based on payment method
     if (paymentSplitParams.paymentMethod === "split") {

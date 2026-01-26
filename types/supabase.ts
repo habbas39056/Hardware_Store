@@ -159,6 +159,9 @@ export interface Sale {
   advance_completed_at?: string | null;
   cash_amount?: number;
   bank_amount?: number;
+  bank_name?: string;
+  bank_account_number?: string;
+  bank_reference_number?: string;
 }
 
 export interface SaleItem {

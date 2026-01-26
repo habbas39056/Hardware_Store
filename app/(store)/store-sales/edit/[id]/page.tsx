@@ -461,40 +461,32 @@ export default async function EditSalePage({
                   Advance Sale Details
                 </h4>
 
-                {sale.advance_completed ? (
-                  <div className="bg-green-50 border-2 border-green-200 p-4 rounded-xl">
-                    <p className="font-black text-green-800 uppercase mb-2">
-                      ✓ Advance Sale Completed
-                    </p>
+                <div className="bg-blue-50 border-2 border-blue-200 p-4 rounded-xl">
+                  <p className="font-black text-blue-800 uppercase mb-2">
+                    {sale.advance_completed ? '✓ Advance Sale Completed' : '⏳ Pending Advance Sale'}
+                  </p>
+                  <p className="text-black mb-2">
+                    <span className="font-bold">Status:</span> {sale.advance_completed ? 'Completed' : 'Pending'}
+                  </p>
+                  {sale.expected_delivery_date && (
                     <p className="text-black mb-2">
-                      <span className="font-bold">Completed on:</span> {sale.advance_completed_at ? new Date(sale.advance_completed_at).toLocaleDateString() : 'Date not available'}
+                      <span className="font-bold">Expected Delivery:</span> {new Date(sale.expected_delivery_date).toLocaleDateString()}
                     </p>
-                    {sale.expected_delivery_date && (
-                      <p className="text-black">
-                        <span className="font-bold">Expected Delivery:</span> {new Date(sale.expected_delivery_date).toLocaleDateString()}
-                      </p>
-                    )}
-                  </div>
-                ) : (
-                  <div className="bg-yellow-50 border-2 border-yellow-200 p-4 rounded-xl">
+                  )}
+                  {sale.advance_completed_at && (
+                    <p className="text-black">
+                      <span className="font-bold">Completed on:</span> {new Date(sale.advance_completed_at).toLocaleDateString()}
+                    </p>
+                  )}
+                </div>
+
+                {!sale.advance_completed && (
+                  <div className="bg-yellow-50 border-2 border-yellow-200 p-4 rounded-xl mt-4">
                     <p className="font-black text-yellow-800 uppercase mb-4">
-                      This is an advance sale. When inventory arrives, you can complete this sale to fulfill the order.
+                      Complete this advance sale when inventory arrives
                     </p>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-sm font-bold uppercase text-black mb-2">
-                          Expected Delivery Date
-                        </label>
-                        <input
-                          type="date"
-                          name="expectedDeliveryDate"
-                          className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl font-bold text-black bg-white"
-                          placeholder="Select delivery date"
-                          defaultValue={sale.expected_delivery_date || ""}
-                        />
-                      </div>
-
                       <div>
                         <label className="block text-sm font-bold uppercase text-black mb-2">
                           Remaining Balance (Rs)

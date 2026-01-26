@@ -49,6 +49,9 @@ export default function EnhancedSizeModalClient({
   const [isPending, startTransition] = useTransition();
   const [search, setSearch] = useState("");
   const [expectedDeliveryDate, setExpectedDeliveryDate] = useState<string>("");
+  const [bankName, setBankName] = useState<string>("");
+  const [bankAccountNumber, setBankAccountNumber] = useState<string>("");
+  const [bankReferenceNumber, setBankReferenceNumber] = useState<string>("");
 
   const filteredProducts = products.filter((p) =>
     p.name.toLowerCase().includes(search.toLowerCase()),
@@ -184,6 +187,15 @@ export default function EnhancedSizeModalClient({
           expectedDeliveryDate
         } : undefined;
 
+        // Add bank details params for bank payments
+        const bankDetailsParams = (paymentMethod === "full_bank" || paymentMethod === "split") && bankName
+          ? {
+              bankName,
+              bankAccountNumber: bankAccountNumber || undefined,
+              bankReferenceNumber: bankReferenceNumber || undefined,
+            }
+          : undefined;
+
         const result = await processSale(
           selectedStoreId,
           cartData,
@@ -194,6 +206,7 @@ export default function EnhancedSizeModalClient({
           onlineParams,
           paymentSplitParams,
           advanceSaleParams,
+          bankDetailsParams,
         );
 
         if (result.success) {
@@ -308,14 +321,12 @@ export default function EnhancedSizeModalClient({
                               <Plus size={18} /> Add
                             </button>
                           ) : (
-                            paymentMethod === "advance" && (
-                              <button
-                                onClick={() => addToCart(product)}
-                                className="mt-3 w-full bg-yellow-400 hover:bg-yellow-500 text-black font-medium py-2.5 rounded flex items-center justify-center gap-2 transition-colors"
-                              >
-                                <Plus size={18} /> Add to Advance Order
-                              </button>
-                            )
+                            <button
+                              onClick={() => addToCart(product, true)}
+                              className="mt-3 w-full bg-yellow-400 hover:bg-yellow-500 text-black font-medium py-2.5 rounded flex items-center justify-center gap-2 transition-colors"
+                            >
+                              <Plus size={18} /> Add to Advance Order
+                            </button>
                           )}
                         </div>
                       </div>
@@ -652,32 +663,115 @@ export default function EnhancedSizeModalClient({
                                   className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
                                 />
                               </div>
+                              <div>
+                                <label className="block text-sm text-black mb-1">
+                                  Bank Name
+                                </label>
+                                <input
+                                  type="text"
+                                  value={bankName}
+                                  onChange={(e) => setBankName(e.target.value)}
+                                  className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
+                                  placeholder="Enter bank name"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-sm text-black mb-1">
+                                  Account Number (Optional)
+                                </label>
+                                <input
+                                  type="text"
+                                  value={bankAccountNumber}
+                                  onChange={(e) => setBankAccountNumber(e.target.value)}
+                                  className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
+                                  placeholder="Enter account number"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-sm text-black mb-1">
+                                  Reference Number (Optional)
+                                </label>
+                                <input
+                                  type="text"
+                                  value={bankReferenceNumber}
+                                  onChange={(e) => setBankReferenceNumber(e.target.value)}
+                                  className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
+                                  placeholder="Enter reference number"
+                                />
+                              </div>
                             </div>
                           )}
 
                           {(paymentMethod === "full_cash" ||
                             paymentMethod === "full_bank") && (
-                            <div className="pt-2">
-                              <label className="block text-sm text-black mb-1">
-                                {paymentMethod === "full_cash"
-                                  ? "Cash"
-                                  : "Bank"}{" "}
-                                Amount
-                              </label>
-                              <input
-                                type="number"
-                                value={
-                                  paymentMethod === "full_cash"
-                                    ? cashAmount
-                                    : bankAmount
-                                }
-                                onChange={(e) =>
-                                  paymentMethod === "full_cash"
-                                    ? setCashAmount(Number(e.target.value))
-                                    : setBankAmount(Number(e.target.value))
-                                }
-                                className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
-                              />
+                            <div className="space-y-4 pt-2">
+                              <div>
+                                <label className="block text-sm text-black mb-1">
+                                  {paymentMethod === "full_cash"
+                                    ? "Cash"
+                                    : "Bank"}{" "}
+                                  Amount
+                                </label>
+                                <input
+                                  type="number"
+                                  value={
+                                    paymentMethod === "full_cash"
+                                      ? cashAmount
+                                      : bankAmount
+                                  }
+                                  onChange={(e) =>
+                                    paymentMethod === "full_cash"
+                                      ? setCashAmount(Number(e.target.value))
+                                      : setBankAmount(Number(e.target.value))
+                                  }
+                                  className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
+                                />
+                              </div>
+
+                              {paymentMethod === "full_bank" && (
+                                <div>
+                                  <label className="block text-sm text-black mb-1">
+                                    Bank Name
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={bankName}
+                                    onChange={(e) => setBankName(e.target.value)}
+                                    className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
+                                    placeholder="Enter bank name"
+                                  />
+                                </div>
+                              )}
+
+                              {paymentMethod === "full_bank" && (
+                                <div>
+                                  <label className="block text-sm text-black mb-1">
+                                    Account Number (Optional)
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={bankAccountNumber}
+                                    onChange={(e) => setBankAccountNumber(e.target.value)}
+                                    className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
+                                    placeholder="Enter account number"
+                                  />
+                                </div>
+                              )}
+
+                              {paymentMethod === "full_bank" && (
+                                <div>
+                                  <label className="block text-sm text-black mb-1">
+                                    Reference Number (Optional)
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={bankReferenceNumber}
+                                    onChange={(e) => setBankReferenceNumber(e.target.value)}
+                                    className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
+                                    placeholder="Enter reference number"
+                                  />
+                                </div>
+                              )}
                             </div>
                           )}
 

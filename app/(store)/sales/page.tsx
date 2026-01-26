@@ -30,6 +30,14 @@ interface RawSale {
   is_admin_sale: boolean;
   is_credit_sale: boolean;
   is_online_sale: boolean;
+  is_advance_sale: boolean;
+  advance_completed: boolean;
+  advance_remaining_balance: number;
+  expected_delivery_date: string | null;
+  advance_completed_at: string | null;
+  bank_name: string | null;
+  bank_account_number: string | null;
+  bank_reference_number: string | null;
   credit_customer_name: string;
   credit_paid: boolean;
   credit_amount_paid: number;
@@ -59,6 +67,14 @@ interface Sale {
   is_admin_sale: boolean;
   is_credit_sale: boolean;
   is_online_sale: boolean;
+  is_advance_sale: boolean;
+  advance_completed: boolean;
+  advance_remaining_balance: number;
+  expected_delivery_date: string | null;
+  advance_completed_at: string | null;
+  bank_name: string | null;
+  bank_account_number: string | null;
+  bank_reference_number: string | null;
   credit_customer_name: string;
   credit_paid: boolean;
   credit_amount_paid: number;
@@ -141,6 +157,11 @@ export default async function SalesPage({
       is_admin_sale,
       is_credit_sale,
       is_online_sale,
+      is_advance_sale,
+      advance_completed,
+      advance_remaining_balance,
+      expected_delivery_date,
+      advance_completed_at,
       credit_customer_name,
       credit_paid,
       credit_amount_paid,
@@ -177,6 +198,9 @@ export default async function SalesPage({
                 : { name: "Unknown Product", product_type: null },
           }))
         : null,
+      bank_name: sale.bank_name || null,
+      bank_account_number: sale.bank_account_number || null,
+      bank_reference_number: sale.bank_reference_number || null,
     }),
   );
 
@@ -338,18 +362,29 @@ export default async function SalesPage({
                     // 1. Convert all currency fields to numbers for safe math
                     const bill = Number(sale.final_amount || 0);
 
-                    // 2. SUM ALL PAYMENTS: Initial Cash + Initial Bank + Total Credit Installments
-                    const totalMoneyReceived =
-                      Number(sale.cash_amount || 0) +
-                      Number(sale.bank_amount || 0) +
-                      Number(sale.credit_amount_paid || 0);
+                    // 2. Calculate total money received based on sale type
+                    let totalMoneyReceived = 0;
+                    let balanceDue = 0;
 
-                    // 3. Calculate the remaining debt
-                    const balanceDue = Math.max(0, bill - totalMoneyReceived);
+                    if (sale.is_credit_sale) {
+                      // For credit sales, only credit_amount_paid counts towards the total paid
+                      totalMoneyReceived = Number(sale.credit_amount_paid || 0);
+                      balanceDue = Math.max(0, bill - totalMoneyReceived);
+                    } else if (sale.is_advance_sale) {
+                      // For advance sales, use advance_remaining_balance to calculate due
+                      totalMoneyReceived = bill - Number(sale.advance_remaining_balance || 0);
+                      balanceDue = Number(sale.advance_remaining_balance || 0);
+                    } else {
+                      // For regular sales, sum cash and bank amounts
+                      totalMoneyReceived =
+                        Number(sale.cash_amount || 0) +
+                        Number(sale.bank_amount || 0);
+                      balanceDue = Math.max(0, bill - totalMoneyReceived);
+                    }
 
-                    // 4. Determine Settlement Status
+                    // 3. Determine Settlement Status
                     // A sale is settled if the balance is negligible (< 1) OR the explicit flag is set
-                    const isSettleFully = balanceDue < 1 || sale.credit_paid;
+                    const isSettleFully = balanceDue < 1 || (sale.is_credit_sale && sale.credit_paid) || (sale.is_advance_sale && sale.advance_completed);
 
                     return (
                       <tr
@@ -405,8 +440,9 @@ export default async function SalesPage({
                                 Due: Rs {balanceDue.toLocaleString()}
                               </span>
                               <span className="text-[9px] font-bold text-gray-400 uppercase mt-1">
-                                Received: Rs{" "}
-                                {totalMoneyReceived.toLocaleString()}
+                                {sale.is_credit_sale
+                                  ? `Paid: Rs ${totalMoneyReceived.toLocaleString()}`
+                                  : `Received: Rs ${totalMoneyReceived.toLocaleString()}`}
                               </span>
                             </div>
                           )}
@@ -414,7 +450,11 @@ export default async function SalesPage({
 
                         <td className="py-4 px-6">
                           <div className="flex items-center gap-2">
-                            {sale.is_credit_sale ? (
+                            {sale.is_advance_sale ? (
+                              <div className="flex items-center gap-1 text-purple-600 font-black text-[10px] uppercase border border-purple-200 bg-purple-50 px-2 py-0.5">
+                                <Package size={12} /> Advance
+                              </div>
+                            ) : sale.is_credit_sale ? (
                               <div className="flex items-center gap-1 text-blue-600 font-black text-[10px] uppercase border border-blue-200 bg-blue-50 px-2 py-0.5">
                                 <CreditCard size={12} /> Credit
                               </div>

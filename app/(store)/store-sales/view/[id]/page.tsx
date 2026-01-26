@@ -21,7 +21,15 @@ interface SaleWithItems {
   is_admin_sale: boolean;
   is_credit_sale: boolean;
   is_online_sale: boolean;
+  is_advance_sale: boolean;
+  advance_completed: boolean;
+  advance_remaining_balance: number;
+  expected_delivery_date: string | null;
+  advance_completed_at: string | null;
   online_sale_image_url: string | null;
+  bank_name: string | null;
+  bank_account_number: string | null;
+  bank_reference_number: string | null;
   credit_customer_name: string;
   credit_paid: boolean;
   credit_amount_paid: number;
@@ -79,7 +87,15 @@ export default async function ViewSalePage({
       is_admin_sale,
       is_credit_sale,
       is_online_sale,
+      is_advance_sale,
+      advance_completed,
+      advance_remaining_balance,
+      expected_delivery_date,
+      advance_completed_at,
       online_sale_image_url,
+      bank_name,
+      bank_account_number,
+      bank_reference_number,
       credit_customer_name,
       credit_paid,
       credit_amount_paid,
@@ -249,6 +265,17 @@ export default async function ViewSalePage({
                     </div>
                   )}
 
+                  {sale.is_credit_sale && (
+                    <div className="flex justify-between">
+                      <span className="font-bold text-black uppercase">
+                        Credit Customer:
+                      </span>
+                      <span className="font-black text-black">
+                        {sale.credit_customer_name || "N/A"}
+                      </span>
+                    </div>
+                  )}
+
                   {sale.is_admin_sale && (
                     <div className="flex justify-between">
                       <span className="font-bold text-black uppercase">
@@ -264,6 +291,105 @@ export default async function ViewSalePage({
                         Online Sale:
                       </span>
                       <span className="font-black text-black">Yes</span>
+                    </div>
+                  )}
+
+                  {sale.is_online_sale && sale.online_sale_image_url && (
+                    <div className="mt-4">
+                      <span className="font-bold text-black uppercase block mb-2">
+                        Online Sale Image:
+                      </span>
+                      <img
+                        src={sale.online_sale_image_url}
+                        alt="Online Sale"
+                        className="max-w-full h-auto rounded-lg border border-gray-300"
+                      />
+                    </div>
+                  )}
+
+                  {(sale.payment_type === "full_bank" || sale.payment_type === "split") && sale.bank_name && (
+                    <div className="flex justify-between">
+                      <span className="font-bold text-black uppercase">
+                        Bank Name:
+                      </span>
+                      <span className="font-black text-black">
+                        {sale.bank_name}
+                      </span>
+                    </div>
+                  )}
+
+                  {(sale.payment_type === "full_bank" || sale.payment_type === "split") && sale.bank_account_number && (
+                    <div className="flex justify-between">
+                      <span className="font-bold text-black uppercase">
+                        Account Number:
+                      </span>
+                      <span className="font-black text-black">
+                        {sale.bank_account_number}
+                      </span>
+                    </div>
+                  )}
+
+                  {(sale.payment_type === "full_bank" || sale.payment_type === "split") && sale.bank_reference_number && (
+                    <div className="flex justify-between">
+                      <span className="font-bold text-black uppercase">
+                        Reference Number:
+                      </span>
+                      <span className="font-black text-black">
+                        {sale.bank_reference_number}
+                      </span>
+                    </div>
+                  )}
+
+                  {sale.is_advance_sale && (
+                    <div className="flex justify-between">
+                      <span className="font-bold text-black uppercase">
+                        Advance Sale:
+                      </span>
+                      <span className="font-black text-black">Yes</span>
+                    </div>
+                  )}
+
+                  {sale.is_advance_sale && (
+                    <div className="flex justify-between">
+                      <span className="font-bold text-black uppercase">
+                        Status:
+                      </span>
+                      <span className={`font-black ${sale.advance_completed ? "text-green-600" : "text-yellow-600"}`}>
+                        {sale.advance_completed ? "COMPLETED" : "PENDING"}
+                      </span>
+                    </div>
+                  )}
+
+                  {sale.is_advance_sale && sale.expected_delivery_date && (
+                    <div className="flex justify-between">
+                      <span className="font-bold text-black uppercase">
+                        Expected Delivery:
+                      </span>
+                      <span className="font-black text-black">
+                        {new Date(sale.expected_delivery_date).toLocaleDateString()}
+                      </span>
+                    </div>
+                  )}
+
+                  {sale.is_advance_sale && sale.advance_completed_at && (
+                    <div className="flex justify-between">
+                      <span className="font-bold text-black uppercase">
+                        Completed On:
+                      </span>
+                      <span className="font-black text-black">
+                        {new Date(sale.advance_completed_at).toLocaleDateString()}
+                      </span>
+                    </div>
+                  )}
+
+                  {sale.is_advance_sale && !sale.advance_completed && (
+                    <div className="flex justify-between">
+                      <span className="font-bold text-black uppercase">
+                        Remaining Balance:
+                      </span>
+                      <span className="font-black text-black">
+                        Rs {sale.advance_remaining_balance.toFixed(2)}
+                      </span>
                     </div>
                   )}
                 </div>

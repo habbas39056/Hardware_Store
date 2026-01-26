@@ -12,7 +12,15 @@ interface SaleWithItems {
   is_admin_sale: boolean;
   is_credit_sale: boolean;
   is_online_sale: boolean;
+  is_advance_sale: boolean;
+  advance_completed: boolean;
+  advance_remaining_balance: number;
+  expected_delivery_date: string | null;
+  advance_completed_at: string | null;
   online_sale_image_url: string | null;
+  bank_name: string | null;
+  bank_account_number: string | null;
+  bank_reference_number: string | null;
   credit_customer_name: string;
   credit_paid: boolean;
   credit_amount_paid: number;
@@ -54,7 +62,10 @@ export default async function PrintSaleReceipt({
     .select(
       `
       id, receipt_number, total_amount, discount, final_amount, payment_type, created_at,
-      is_admin_sale, is_credit_sale, is_online_sale, online_sale_image_url, credit_customer_name, credit_paid,
+      is_admin_sale, is_credit_sale, is_online_sale, is_advance_sale, advance_completed,
+      advance_remaining_balance, expected_delivery_date, advance_completed_at,
+      online_sale_image_url, bank_name, bank_account_number, bank_reference_number,
+      credit_customer_name, credit_paid,
       credit_amount_paid, store_id,
       customer:customers (name),
       store:stores (name),
@@ -286,6 +297,88 @@ export default async function PrintSaleReceipt({
                       "Walk-In"
                     ).toUpperCase()}</span>
                 </div>
+                ${
+                  sale.is_advance_sale
+                    ? `<div class="meta-row">
+                        <span class="label">Sale Type</span>
+                        <span class="value">ADVANCE ORDER</span>
+                       </div>
+                       <div class="meta-row">
+                        <span class="label">Status</span>
+                        <span class="value">${sale.advance_completed ? 'COMPLETED' : 'PENDING'}</span>
+                       </div>`
+                    : sale.is_credit_sale
+                      ? `<div class="meta-row">
+                          <span class="label">Sale Type</span>
+                          <span class="value">CREDIT SALE</span>
+                         </div>
+                         <div class="meta-row">
+                          <span class="label">Credit Status</span>
+                          <span class="value">${sale.credit_paid ? 'PAID' : 'UNPAID'}</span>
+                         </div>`
+                      : sale.payment_type === 'full_bank' || sale.payment_type === 'split'
+                        ? `<div class="meta-row">
+                            <span class="label">Sale Type</span>
+                            <span class="value">BANK PAYMENT</span>
+                           </div>`
+                        : sale.is_online_sale
+                          ? `<div class="meta-row">
+                              <span class="label">Sale Type</span>
+                              <span class="value">ONLINE SALE</span>
+                             </div>`
+                          : `<div class="meta-row">
+                              <span class="label">Sale Type</span>
+                              <span class="value">REGULAR SALE</span>
+                             </div>`
+                }
+                ${
+                  (sale.payment_type === 'full_bank' || sale.payment_type === 'split') && sale.bank_name
+                    ? `<div class="meta-row">
+                        <span class="label">Bank Name</span>
+                        <span class="value">${sale.bank_name.toUpperCase()}</span>
+                       </div>`
+                    : ''
+                }
+                ${
+                  (sale.payment_type === 'full_bank' || sale.payment_type === 'split') && sale.bank_account_number
+                    ? `<div class="meta-row">
+                        <span class="label">Account Number</span>
+                        <span class="value">${sale.bank_account_number}</span>
+                       </div>`
+                    : ''
+                }
+                ${
+                  (sale.payment_type === 'full_bank' || sale.payment_type === 'split') && sale.bank_reference_number
+                    ? `<div class="meta-row">
+                        <span class="label">Reference Number</span>
+                        <span class="value">${sale.bank_reference_number}</span>
+                       </div>`
+                    : ''
+                }
+                ${
+                  sale.is_advance_sale && sale.expected_delivery_date
+                    ? `<div class="meta-row">
+                        <span class="label">Expected Delivery</span>
+                        <span class="value">${new Date(sale.expected_delivery_date).toLocaleDateString()}</span>
+                       </div>`
+                    : ''
+                }
+                ${
+                  sale.is_advance_sale && sale.advance_completed_at
+                    ? `<div class="meta-row">
+                        <span class="label">Completed On</span>
+                        <span class="value">${new Date(sale.advance_completed_at).toLocaleDateString()}</span>
+                       </div>`
+                    : ''
+                }
+                ${
+                  sale.is_advance_sale && !sale.advance_completed
+                    ? `<div class="meta-row">
+                        <span class="label">Remaining Balance</span>
+                        <span class="value">Rs ${sale.advance_remaining_balance.toFixed(2)}</span>
+                       </div>`
+                    : ''
+                }
             </div>
 
             <div class="items-container">
