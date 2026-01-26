@@ -46,7 +46,9 @@ const PaymentOutPage = () => {
     try {
       const supabase = createClient();
 
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (!user) return;
 
       const { data: profile } = await supabase
@@ -76,14 +78,15 @@ const PaymentOutPage = () => {
       const { data: salesReturnIds, error: returnIdError } = await supabase
         .from("sales_returns")
         .select("id")
-        .in("sale_id", saleIds?.map(s => s.id) || []);
+        .in("sale_id", saleIds?.map((s) => s.id) || []);
 
       if (returnIdError) throw returnIdError;
 
       // Query for payment_out_log entries related to GRNs
       const { data: grnPayments, error: grnError } = await supabase
         .from("payment_out_log")
-        .select(`
+        .select(
+          `
           id,
           po_id,
           grn_id,
@@ -99,9 +102,10 @@ const PaymentOutPage = () => {
           expected_payment_date,
           actual_payment_date,
           created_at
-        `)
+        `,
+        )
         .not("grn_id", "is", null)
-        .in("grn_id", grnIds?.map(g => g.id) || [])
+        .in("grn_id", grnIds?.map((g) => g.id) || [])
         .order("created_at", { ascending: false });
 
       if (grnError) throw grnError;
@@ -109,7 +113,8 @@ const PaymentOutPage = () => {
       // Query for payment_out_log entries related to sales returns
       const { data: returnPayments, error: returnError } = await supabase
         .from("payment_out_log")
-        .select(`
+        .select(
+          `
           id,
           po_id,
           grn_id,
@@ -125,9 +130,10 @@ const PaymentOutPage = () => {
           expected_payment_date,
           actual_payment_date,
           created_at
-        `)
+        `,
+        )
         .not("sales_return_id", "is", null)
-        .in("sales_return_id", salesReturnIds?.map(r => r.id) || [])
+        .in("sales_return_id", salesReturnIds?.map((r) => r.id) || [])
         .order("created_at", { ascending: false });
 
       if (returnError) throw returnError;
@@ -136,7 +142,10 @@ const PaymentOutPage = () => {
       const data = [...(grnPayments || []), ...(returnPayments || [])];
 
       // Sort combined data by created_at in descending order
-      data.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+      data.sort(
+        (a, b) =>
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+      );
 
       setPayments(data || []);
     } catch (error) {
@@ -152,10 +161,12 @@ const PaymentOutPage = () => {
       return;
     }
 
-    const filtered = payments.filter(payment =>
-      payment.vendor_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      payment.status.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      payment.payment_ref?.toLowerCase().includes(searchTerm.toLowerCase()) || false
+    const filtered = payments.filter(
+      (payment) =>
+        payment.vendor_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        payment.status.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        payment.payment_ref?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        false,
     );
 
     setFilteredPayments(filtered);
@@ -185,52 +196,44 @@ const PaymentOutPage = () => {
       accessorKey: "total_payable",
       header: "Total Payable",
       cell: ({ row }: { row: any }) => (
-        <div>
-          ₹{row.original.total_payable.toLocaleString('en-IN')}
-        </div>
+        <div>Rs{row.original.total_payable.toLocaleString("en-IN")}</div>
       ),
     },
     {
       accessorKey: "amount_paid",
       header: "Amount Paid",
       cell: ({ row }: { row: any }) => (
-        <div>
-          ₹{row.original.amount_paid.toLocaleString('en-IN')}
-        </div>
+        <div>Rs{row.original.amount_paid.toLocaleString("en-IN")}</div>
       ),
     },
     {
       accessorKey: "remaining_balance",
       header: "Remaining Balance",
       cell: ({ row }: { row: any }) => (
-        <div>
-          ₹{row.original.remaining_balance.toLocaleString('en-IN')}
-        </div>
+        <div>Rs{row.original.remaining_balance.toLocaleString("en-IN")}</div>
       ),
     },
     {
       accessorKey: "cash_amount",
       header: "Cash Amount",
       cell: ({ row }: { row: any }) => (
-        <div>
-          ₹{row.original.cash_amount.toLocaleString('en-IN')}
-        </div>
+        <div>Rs{row.original.cash_amount.toLocaleString("en-IN")}</div>
       ),
     },
     {
       accessorKey: "bank_amount",
       header: "Bank Amount",
       cell: ({ row }: { row: any }) => (
-        <div>
-          ₹{row.original.bank_amount.toLocaleString('en-IN')}
-        </div>
+        <div>Rs{row.original.bank_amount.toLocaleString("en-IN")}</div>
       ),
     },
     {
       accessorKey: "status",
       header: "Status",
       cell: ({ row }: { row: any }) => (
-        <Badge className={`${getStatusBadgeVariant(row.original.status)} text-white capitalize`}>
+        <Badge
+          className={`${getStatusBadgeVariant(row.original.status)} text-white capitalize`}
+        >
           {row.original.status}
         </Badge>
       ),
@@ -240,7 +243,9 @@ const PaymentOutPage = () => {
       header: "Expected Date",
       cell: ({ row }: { row: any }) => (
         <div>
-          {row.original.expected_payment_date ? new Date(row.original.expected_payment_date).toLocaleDateString() : "-"}
+          {row.original.expected_payment_date
+            ? new Date(row.original.expected_payment_date).toLocaleDateString()
+            : "-"}
         </div>
       ),
     },
@@ -249,7 +254,9 @@ const PaymentOutPage = () => {
       header: "Actual Payment Date",
       cell: ({ row }: { row: any }) => (
         <div>
-          {row.original.actual_payment_date ? new Date(row.original.actual_payment_date).toLocaleDateString() : "-"}
+          {row.original.actual_payment_date
+            ? new Date(row.original.actual_payment_date).toLocaleDateString()
+            : "-"}
         </div>
       ),
     },
@@ -259,7 +266,9 @@ const PaymentOutPage = () => {
         <Button
           variant="outline"
           size="sm"
-          onClick={() => router.push(`/store-receive-purchase/${row.original.grn_id}`)}
+          onClick={() =>
+            router.push(`/store-receive-purchase/${row.original.grn_id}`)
+          }
         >
           <Eye className="h-4 w-4" />
         </Button>
@@ -344,14 +353,20 @@ const PaymentOutPage = () => {
                 <tbody className="bg-white divide-y divide-gray-200">
                   {filteredPayments.map((payment, index) => {
                     const isReturn = payment.sales_return_id !== null;
-                    const paymentType = isReturn ? "Return Refund" : "Vendor Payment";
+                    const paymentType = isReturn
+                      ? "Return Refund"
+                      : "Vendor Payment";
 
                     return (
                       <tr key={index}>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                            isReturn ? "bg-red-100 text-red-800" : "bg-blue-100 text-blue-800"
-                          }`}>
+                          <span
+                            className={`px-2 py-1 rounded-full text-xs font-medium ${
+                              isReturn
+                                ? "bg-red-100 text-red-800"
+                                : "bg-blue-100 text-blue-800"
+                            }`}
+                          >
                             {paymentType}
                           </span>
                         </td>
@@ -359,24 +374,29 @@ const PaymentOutPage = () => {
                           {payment.vendor_name}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          ₹{payment.total_payable.toLocaleString('en-IN')}
+                          Rs{payment.total_payable.toLocaleString("en-IN")}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          ₹{payment.amount_paid.toLocaleString('en-IN')}
+                          Rs{payment.amount_paid.toLocaleString("en-IN")}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          ₹{payment.cash_amount.toLocaleString('en-IN')}
+                          Rs{payment.cash_amount.toLocaleString("en-IN")}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          ₹{payment.bank_amount.toLocaleString('en-IN')}
+                          Rs{payment.bank_amount.toLocaleString("en-IN")}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm">
-                          <Badge className={`${getStatusBadgeVariant(payment.status)} text-white capitalize`}>
+                          <Badge
+                            className={`${getStatusBadgeVariant(payment.status)} text-white capitalize`}
+                          >
                             {payment.status}
                           </Badge>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          {payment.payment_ref || (payment.sales_return_id ? `Return #${payment.sales_return_id.substring(0, 8)}...` : `-`)}
+                          {payment.payment_ref ||
+                            (payment.sales_return_id
+                              ? `Return #${payment.sales_return_id.substring(0, 8)}...`
+                              : `-`)}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                           {new Date(payment.created_at).toLocaleDateString()}
@@ -399,15 +419,22 @@ const PaymentOutPage = () => {
 
                                     if (error) throw error;
                                     if (data?.sale_id) {
-                                      router.push(`/store-sales/view/${data.sale_id}`);
+                                      router.push(
+                                        `/store-sales/view/${data.sale_id}`,
+                                      );
                                     }
                                   } catch (err) {
-                                    console.error("Error navigating to sale:", err);
+                                    console.error(
+                                      "Error navigating to sale:",
+                                      err,
+                                    );
                                   }
                                 };
                                 fetchAndNavigate();
                               } else {
-                                router.push(`/store-receive-purchase/${payment.grn_id}`);
+                                router.push(
+                                  `/store-receive-purchase/${payment.grn_id}`,
+                                );
                               }
                             }}
                           >
