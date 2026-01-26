@@ -32,6 +32,10 @@ type PaymentSplitParams = {
   bankAmount: number;
 };
 
+type AdvanceSaleParams = {
+  expectedDeliveryDate?: string;
+};
+
 export async function processSale(
   storeId: string,
   cart: CartItem[],
@@ -41,6 +45,7 @@ export async function processSale(
   creditParams?: CreditSaleParams,
   onlineParams?: OnlineSaleParams,
   paymentSplitParams?: PaymentSplitParams,
+  advanceSaleParams?: AdvanceSaleParams,
 ) {
   const supabase = await createClient();
 
@@ -99,15 +104,10 @@ export async function processSale(
   // Add payment split fields if provided
   if (paymentSplitParams) {
     saleData.payment_method = paymentSplitParams.paymentMethod;
+
     // For advance method, we still need to set cash and bank amounts for the trigger to work properly
-    saleData.cash_amount =
-      paymentSplitParams.paymentMethod === "advance"
-        ? 0
-        : parseFloat(String(paymentSplitParams.cashAmount || 0));
-    saleData.bank_amount =
-      paymentSplitParams.paymentMethod === "advance"
-        ? 0
-        : parseFloat(String(paymentSplitParams.bankAmount || 0));
+    saleData.cash_amount = parseFloat(String(paymentSplitParams.cashAmount || 0));
+    saleData.bank_amount = parseFloat(String(paymentSplitParams.bankAmount || 0));
 
     // Calculate amount paid based on payment method
     if (paymentSplitParams.paymentMethod === "split") {
@@ -119,8 +119,18 @@ export async function processSale(
     } else if (paymentSplitParams.paymentMethod === "full_bank") {
       saleData.amount_paid = parseFloat(String(paymentSplitParams.bankAmount));
     } else if (paymentSplitParams.paymentMethod === "advance") {
-      // For advance method, no payment is made initially, but we still need to track the final amount
-      saleData.amount_paid = 0; // No payment made initially
+      // For advance method, track the advance payment amount made
+      saleData.amount_paid = parseFloat(String(paymentSplitParams.cashAmount || 0));
+      // Calculate remaining balance for advance sales
+      saleData.advance_remaining_balance = Math.max(0, finalAmount - saleData.amount_paid);
+    }
+
+    // Set advance sale flag
+    saleData.is_advance_sale = paymentSplitParams.paymentMethod === "advance";
+
+    // Add expected delivery date if provided for advance sales
+    if (saleData.is_advance_sale && advanceSaleParams?.expectedDeliveryDate) {
+      saleData.expected_delivery_date = advanceSaleParams.expectedDeliveryDate;
     }
   } else {
     // Default to full cash if no payment split params provided
@@ -128,6 +138,7 @@ export async function processSale(
     saleData.cash_amount = parseFloat(String(finalAmount));
     saleData.bank_amount = 0;
     saleData.amount_paid = parseFloat(String(finalAmount));
+    saleData.is_advance_sale = false;
   }
 
   // Handle online sale image upload if provided
@@ -234,6 +245,15 @@ export async function processSale(
 
   // 4. DECREASE STOCK for each product
   for (const item of cart) {
+    // Skip stock decrement for advance sales of out-of-stock items
+    const isAdvanceSale = paymentSplitParams?.paymentMethod === "advance";
+
+    if (isAdvanceSale) {
+      // For advance sales, we don't decrement stock immediately
+      // Instead, we'll mark the sale as an advance sale and track it for later fulfillment
+      continue;
+    }
+
     const { error: stockError } = await supabase.rpc("decrement_stock", {
       p_id: item.product_id,
       qty: item.qty,
@@ -357,6 +377,166 @@ export async function updateCreditSale(
   revalidatePath("/admin-sales");
   revalidatePath("/sales"); // For store users
   return { success: true };
+}
+
+export async function completeAdvanceSale(
+  saleId: string,
+  expectedDeliveryDate?: string,
+  advanceRemainingBalance?: number
+) {
+  const supabase = await createClient();
+
+  // Get the current user to determine if they are an admin
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    throw new Error("User not authenticated");
+  }
+
+  // Get user's role and store from profile
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("role, store_id")
+    .eq("id", user.id)
+    .single();
+
+  if (profileError) {
+    throw new Error("Failed to get user profile: " + profileError.message);
+  }
+
+  // Fetch the sale to verify it's an advance sale and belongs to the correct store
+  const { data: sale, error: saleError } = await supabase
+    .from("sales")
+    .select(`
+      id,
+      store_id,
+      is_advance_sale,
+      advance_completed,
+      final_amount
+    `)
+    .eq("id", saleId)
+    .single();
+
+  if (saleError || !sale) {
+    throw new Error("Failed to fetch sale: " + saleError?.message || "Sale not found");
+  }
+
+  // Verify this is an advance sale that hasn't been completed yet
+  if (!sale.is_advance_sale || sale.advance_completed) {
+    throw new Error("Cannot complete this sale - it's not an incomplete advance sale");
+  }
+
+  // Check if user is authorized to complete this sale
+  if (profile.role !== "admin" && sale.store_id !== profile.store_id) {
+    throw new Error("Unauthorized to complete this advance sale");
+  }
+
+  // Fetch sale items to verify inventory availability
+  const { data: saleItems, error: itemsError } = await supabase
+    .from("sale_items")
+    .select("product_id, quantity")
+    .eq("sale_id", saleId);
+
+  if (itemsError) {
+    throw new Error("Failed to fetch sale items: " + itemsError.message);
+  }
+
+  if (!saleItems) {
+    throw new Error("No sale items found for this sale");
+  }
+
+  // For each item, fetch product information separately to avoid nested structure issues
+  for (const item of saleItems) {
+    const { data: product, error: productError } = await supabase
+      .from("products")
+      .select("current_stock, name")
+      .eq("id", item.product_id)
+      .single();
+
+    if (productError || !product) {
+      throw new Error(
+        `Failed to get product information for product ${item.product_id}: ${productError?.message || "Product not found"}`
+      );
+    }
+
+    if (product.current_stock < item.quantity) {
+      throw new Error(
+        `Insufficient stock for product ${product.name}. Available: ${product.current_stock}, Required: ${item.quantity}`
+      );
+    }
+  }
+
+  // Perform stock decrement for all items
+  for (const item of saleItems) {
+    const { error: stockError } = await supabase.rpc("decrement_stock", {
+      p_id: item.product_id,
+      qty: item.quantity,
+    });
+
+    if (stockError) {
+      // If decrement_stock RPC fails, fall back to direct update
+      const { data: product, error: productError } = await supabase
+        .from("products")
+        .select("current_stock")
+        .eq("id", item.product_id)
+        .single();
+
+      if (productError || !product) {
+        throw new Error(
+          `Failed to get product stock for product ${item.product_id}: ${productError?.message || "Product not found"}`
+        );
+      }
+
+      if (product.current_stock < item.quantity) {
+        throw new Error(
+          `Insufficient stock for product ${item.product_id}. Available: ${product.current_stock}, Required: ${item.quantity}`
+        );
+      }
+
+      // Update stock directly
+      const { error: updateError } = await supabase
+        .from("products")
+        .update({ current_stock: product.current_stock - item.quantity })
+        .eq("id", item.product_id);
+
+      if (updateError) {
+        throw new Error(
+          `Failed to update stock for product ${item.product_id}: ${updateError.message}`
+        );
+      }
+    }
+  }
+
+  // Update the sale to mark it as completed
+  const updateData: any = {
+    advance_completed: true,
+    advance_completed_at: new Date().toISOString(), // Add completed timestamp
+  };
+
+  if (expectedDeliveryDate) {
+    updateData.expected_delivery_date = expectedDeliveryDate;
+  }
+
+  if (advanceRemainingBalance !== undefined) {
+    updateData.advance_remaining_balance = advanceRemainingBalance;
+  }
+
+  const { error: updateError } = await supabase
+    .from("sales")
+    .update(updateData)
+    .eq("id", saleId);
+
+  if (updateError) {
+    throw new Error("Failed to update advance sale status: " + updateError.message);
+  }
+
+  revalidatePath("/store-sales");
+  revalidatePath("/store-inventory");
+  revalidatePath("/admin-sales");
+
+  return { success: true, saleId };
 }
 
 export async function searchSales(formData: FormData) {

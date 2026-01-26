@@ -182,6 +182,13 @@ export default function StoreLayout({
               notificationType={["new_po", "po_approved"]}
             />
             <HighlightedNavLink
+              href="/store-advance-sales"
+              icon={ClipboardList}
+              label="Advance Sales"
+              isActive={pathname === "/store-advance-sales" || pathname.startsWith("/store-advance-sales")}
+              notificationType="advance_sale"
+            />
+            <HighlightedNavLink
               href="/store-receive-purchase"
               icon={ClipboardList}
               label="Receive Purchase"

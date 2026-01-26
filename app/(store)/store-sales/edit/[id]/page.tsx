@@ -24,6 +24,11 @@ interface SaleWithItems {
   is_admin_sale: boolean;
   is_credit_sale: boolean;
   is_online_sale: boolean;
+  is_advance_sale: boolean;
+  advance_completed: boolean;
+  advance_completed_at: string | null;
+  advance_remaining_balance: number;
+  expected_delivery_date: string | null;
   online_sale_image_url: string | null;
   credit_customer_name: string;
   credit_paid: boolean;
@@ -83,6 +88,11 @@ export default async function EditSalePage({
       is_admin_sale,
       is_credit_sale,
       is_online_sale,
+      is_advance_sale,
+      advance_completed,
+      advance_completed_at,
+      advance_remaining_balance,
+      expected_delivery_date,
       online_sale_image_url,
       credit_customer_name,
       credit_paid,
@@ -138,7 +148,6 @@ export default async function EditSalePage({
   }
 
   // Server action to handle form submission
-  // Server action to handle form submission
   async function updateSale(formData: FormData) {
     "use server";
 
@@ -166,53 +175,74 @@ export default async function EditSalePage({
       redirect(`/store-sales/view/${id}`);
     }
 
-    // 1. Extract form data
-    const discount = parseFloat(formData.get("discount") as string) || 0;
-    const creditCustomerName = formData.get("creditCustomerName") as string;
-    const manualPaidFlag = formData.get("creditPaid") === "on";
-    const newPayment = parseFloat(formData.get("newPayment") as string) || 0;
+    // Check if this is an advance sale completion request
+    const isAdvanceCompletion = formData.get("completeAdvanceSale") === "true";
 
-    // 2. Calculate updated totals for the master 'sales' record
-    const updatedFinalAmount = sale.total_amount - discount;
-    const updatedTotalReceived = (sale.credit_amount_paid || 0) + newPayment;
-    const isFullyPaid =
-      updatedTotalReceived >= updatedFinalAmount || manualPaidFlag;
+    if (isAdvanceCompletion) {
+      // Handle advance sale completion
+      const expectedDeliveryDate = formData.get("expectedDeliveryDate") as string;
+      const advanceRemainingBalance = parseFloat(formData.get("advanceRemainingBalance") as string) || 0;
 
-    // 3. Update the master 'sales' record
-    const { error: updateError } = await supabase
-      .from("sales")
-      .update({
-        discount: discount,
-        final_amount: updatedFinalAmount,
-        credit_customer_name: creditCustomerName,
-        credit_amount_paid: updatedTotalReceived,
-        credit_paid: isFullyPaid,
-        is_credit_sale: !isFullyPaid,
-      })
-      .eq("id", id);
+      // Import and call the completeAdvanceSale function
+      const { completeAdvanceSale } = await import("@/app/actions/sales-actions");
 
-    if (updateError) throw new Error(`Update failed: ${updateError.message}`);
-
-    // 4. IMPORTANT: Log this specific installment into 'payment_in_log'
-    // This makes the payment show up in your Ledger/Payment In page
-    if (newPayment > 0) {
-      const { error: logError } = await supabase.from("payment_in_log").insert({
-        sale_id: id,
-        receipt_number: sale.receipt_number,
-        cash_amount: newPayment, // Edit payments are treated as cash by default here
-        bank_amount: 0,
-        total_amount: newPayment,
-        status: isFullyPaid ? "paid" : "partial",
-        payment_ref: "Added via Sale Edit",
-      });
-
-      if (logError) {
-        console.error("Failed to create ledger entry:", logError.message);
+      try {
+        await completeAdvanceSale(id, expectedDeliveryDate, advanceRemainingBalance);
+      } catch (error) {
+        console.error("Error completing advance sale:", error);
+        throw new Error(`Failed to complete advance sale: ${error instanceof Error ? error.message : "Unknown error"}`);
       }
-    }
 
-    // 5. Refresh paths and redirect
-    redirect(`/store-sales/view/${id}`);
+      redirect(`/store-sales/view/${id}`);
+    } else {
+      // 1. Extract form data
+      const discount = parseFloat(formData.get("discount") as string) || 0;
+      const creditCustomerName = formData.get("creditCustomerName") as string;
+      const manualPaidFlag = formData.get("creditPaid") === "on";
+      const newPayment = parseFloat(formData.get("newPayment") as string) || 0;
+
+      // 2. Calculate updated totals for the master 'sales' record
+      const updatedFinalAmount = sale.total_amount - discount;
+      const updatedTotalReceived = (sale.credit_amount_paid || 0) + newPayment;
+      const isFullyPaid =
+        updatedTotalReceived >= updatedFinalAmount || manualPaidFlag;
+
+      // 3. Update the master 'sales' record
+      const { error: updateError } = await supabase
+        .from("sales")
+        .update({
+          discount: discount,
+          final_amount: updatedFinalAmount,
+          credit_customer_name: creditCustomerName,
+          credit_amount_paid: updatedTotalReceived,
+          credit_paid: isFullyPaid,
+          is_credit_sale: !isFullyPaid,
+        })
+        .eq("id", id);
+
+      if (updateError) throw new Error(`Update failed: ${updateError.message}`);
+
+      // 4. IMPORTANT: Log this specific installment into 'payment_in_log'
+      // This makes the payment show up in your Ledger/Payment In page
+      if (newPayment > 0) {
+        const { error: logError } = await supabase.from("payment_in_log").insert({
+          sale_id: id,
+          receipt_number: sale.receipt_number,
+          cash_amount: newPayment, // Edit payments are treated as cash by default here
+          bank_amount: 0,
+          total_amount: newPayment,
+          status: isFullyPaid ? "paid" : "partial",
+          payment_ref: "Added via Sale Edit",
+        });
+
+        if (logError) {
+          console.error("Failed to create ledger entry:", logError.message);
+        }
+      }
+
+      // 5. Refresh paths and redirect
+      redirect(`/store-sales/view/${id}`);
+    }
   }
 
   return (
@@ -423,6 +453,76 @@ export default async function EditSalePage({
                 </label>
               </div>
             </div>
+
+            {/* Advance Sale Completion Section */}
+            {sale.is_advance_sale && (
+              <div className="space-y-4 pt-6 border-t-4 border-black">
+                <h4 className="font-black text-black uppercase text-lg">
+                  Advance Sale Details
+                </h4>
+
+                {sale.advance_completed ? (
+                  <div className="bg-green-50 border-2 border-green-200 p-4 rounded-xl">
+                    <p className="font-black text-green-800 uppercase mb-2">
+                      ✓ Advance Sale Completed
+                    </p>
+                    <p className="text-black mb-2">
+                      <span className="font-bold">Completed on:</span> {sale.advance_completed_at ? new Date(sale.advance_completed_at).toLocaleDateString() : 'Date not available'}
+                    </p>
+                    {sale.expected_delivery_date && (
+                      <p className="text-black">
+                        <span className="font-bold">Expected Delivery:</span> {new Date(sale.expected_delivery_date).toLocaleDateString()}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="bg-yellow-50 border-2 border-yellow-200 p-4 rounded-xl">
+                    <p className="font-black text-yellow-800 uppercase mb-4">
+                      This is an advance sale. When inventory arrives, you can complete this sale to fulfill the order.
+                    </p>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm font-bold uppercase text-black mb-2">
+                          Expected Delivery Date
+                        </label>
+                        <input
+                          type="date"
+                          name="expectedDeliveryDate"
+                          className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl font-bold text-black bg-white"
+                          placeholder="Select delivery date"
+                          defaultValue={sale.expected_delivery_date || ""}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-bold uppercase text-black mb-2">
+                          Remaining Balance (Rs)
+                        </label>
+                        <input
+                          type="number"
+                          name="advanceRemainingBalance"
+                          step="0.01"
+                          min="0"
+                          className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl font-bold text-black bg-white"
+                          placeholder="0.00"
+                          defaultValue={sale.advance_remaining_balance || 0}
+                        />
+                      </div>
+                    </div>
+
+                    <input type="hidden" name="completeAdvanceSale" value="true" />
+
+                    <button
+                      type="submit"
+                      className="mt-4 w-full py-3 bg-green-600 text-white font-black rounded-xl uppercase hover:bg-green-700 transition-colors"
+                    >
+                      Complete Advance Sale
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Sale Items Display */}
             <div className="pt-6 border-t border-gray-200">

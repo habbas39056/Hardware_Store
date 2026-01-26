@@ -108,7 +108,18 @@
       "Bash(find \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\migrations\" -name \"*.sql\" -exec grep -l \"current_stock\\\\|stock\" {} ;)",
       "Bash(find . -type f -name \"*.sql\" -exec grep -l \"decrement_stock\" {} ;)",
       "Bash(find . -name \"*.sql\" -exec grep -l \"FUNCTION.*stock\" {} ;)",
-      "Bash(find . -name \"*.sql\" -exec grep -l \"decrement_stock\" {} ;)"
+      "Bash(find . -name \"*.sql\" -exec grep -l \"decrement_stock\" {} ;)",
+      "Bash(find C:UsersMeDesktopProjectsH projectHardwareFirstClonehardware_1migrations -name \"*.sql\" -exec grep -l \"sales\" {} ;)",
+      "Bash(findstr \".sql\")",
+      "Bash(findstr -i supabase)",
+      "Bash(dir \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\" /ad)",
+      "Bash(dir \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\database\" /s)",
+      "Bash(dir \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\database\\\\migrations\")",
+      "Bash(dir \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\app\\\\\\(store\\)\\\\sales\" /s)",
+      "Bash(dir \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\app\\\\\\(store\\)\\\\sales\\\\[id]\" /s)",
+      "Bash(dir \"C:\\\\Users\\\\Me\\\\Desktop\\\\Projects\\\\H project\\\\Hardware\\\\First\\\\Clone\\\\hardware_1\\\\app\\\\\\(store\\)\\\\sales\\\\[id]\\\\print\")",
+      "Bash(dir app \"\\(store\\)\" sales)",
+      "Bash(npx tsc --noEmit)"
     ]
   }
 }

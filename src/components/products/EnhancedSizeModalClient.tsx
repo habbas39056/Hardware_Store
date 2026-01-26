@@ -48,6 +48,7 @@ export default function EnhancedSizeModalClient({
   const [bankAmount, setBankAmount] = useState(0);
   const [isPending, startTransition] = useTransition();
   const [search, setSearch] = useState("");
+  const [expectedDeliveryDate, setExpectedDeliveryDate] = useState<string>("");
 
   const filteredProducts = products.filter((p) =>
     p.name.toLowerCase().includes(search.toLowerCase()),
@@ -61,7 +62,7 @@ export default function EnhancedSizeModalClient({
 
   const total = Math.max(0, subtotal - discount);
 
-  const addToCart = (product: Product) => {
+  const addToCart = (product: Product, forceAdvance: boolean = false) => {
     setCart((prev) => {
       const existing = prev.find((item) => item.product.id === product.id);
       if (existing) {
@@ -71,6 +72,15 @@ export default function EnhancedSizeModalClient({
             : item,
         );
       }
+
+      // If product is out of stock and advance payment is selected or forced, automatically set payment method to advance
+      if ((forceAdvance || product.current_stock <= 0) && paymentMethod !== "advance") {
+        setPaymentMethod("advance");
+        // For advance, set amounts to 0 initially but allow user to set custom amount
+        setCashAmount(0);
+        setBankAmount(0);
+      }
+
       return [...prev, { product, qty: 1, discountAmount: 0 }];
     });
   };
@@ -137,6 +147,12 @@ export default function EnhancedSizeModalClient({
         alert(`Bank amount (${bankAmount}) must equal final total (${total})`);
         return;
       }
+    } else if (paymentMethod === "advance") {
+      // For advance payment, the amount can be any value up to the total
+      if (cashAmount < 0 || cashAmount > total) {
+        alert(`Advance payment amount must be between 0 and ${total}`);
+        return;
+      }
     }
 
     startTransition(async () => {
@@ -159,9 +175,14 @@ export default function EnhancedSizeModalClient({
 
         const paymentSplitParams = {
           paymentMethod,
-          cashAmount: paymentMethod === "advance" ? 0 : cashAmount,
+          cashAmount: paymentMethod === "advance" ? cashAmount : cashAmount,
           bankAmount: paymentMethod === "advance" ? 0 : bankAmount,
         };
+
+        // Add expected delivery date for advance sales
+        const advanceSaleParams = paymentMethod === "advance" && expectedDeliveryDate ? {
+          expectedDeliveryDate
+        } : undefined;
 
         const result = await processSale(
           selectedStoreId,
@@ -172,6 +193,7 @@ export default function EnhancedSizeModalClient({
           creditParams,
           onlineParams,
           paymentSplitParams,
+          advanceSaleParams,
         );
 
         if (result.success) {
@@ -278,13 +300,22 @@ export default function EnhancedSizeModalClient({
                           <div className="text-xl font-bold text-black">
                             Rs {product.selling_price}
                           </div>
-                          {!outOfStock && (
+                          {!outOfStock ? (
                             <button
                               onClick={() => addToCart(product)}
                               className="mt-3 w-full bg-yellow-400 hover:bg-yellow-500 text-black font-medium py-2.5 rounded flex items-center justify-center gap-2 transition-colors"
                             >
                               <Plus size={18} /> Add
                             </button>
+                          ) : (
+                            paymentMethod === "advance" && (
+                              <button
+                                onClick={() => addToCart(product)}
+                                className="mt-3 w-full bg-yellow-400 hover:bg-yellow-500 text-black font-medium py-2.5 rounded flex items-center justify-center gap-2 transition-colors"
+                              >
+                                <Plus size={18} /> Add to Advance Order
+                              </button>
+                            )
                           )}
                         </div>
                       </div>
@@ -647,6 +678,48 @@ export default function EnhancedSizeModalClient({
                                 }
                                 className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
                               />
+                            </div>
+                          )}
+
+                          {paymentMethod === "advance" && (
+                            <div className="space-y-4 pt-2">
+                              <div>
+                                <label className="block text-sm text-black mb-1">
+                                  Advance Payment Amount (Rs)
+                                </label>
+                                <input
+                                  type="number"
+                                  value={cashAmount}
+                                  onChange={(e) => {
+                                    const v = Number(e.target.value) || 0;
+                                    // For advance, we only track the advance amount in cashAmount field
+                                    setCashAmount(v);
+                                    // Ensure we don't exceed the total
+                                    if (v > total) {
+                                      setCashAmount(total);
+                                    }
+                                  }}
+                                  min="0"
+                                  max={total}
+                                  step="0.01"
+                                  className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
+                                  placeholder={`Enter amount up to ${total}`}
+                                />
+                                <p className="text-xs text-gray-500 mt-1">
+                                  Amount paid in advance (max: Rs {total.toFixed(2)})
+                                </p>
+                              </div>
+                              <div>
+                                <label className="block text-sm text-black mb-1">
+                                  Expected Delivery Date
+                                </label>
+                                <input
+                                  type="date"
+                                  value={expectedDeliveryDate}
+                                  onChange={(e) => setExpectedDeliveryDate(e.target.value)}
+                                  className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
+                                />
+                              </div>
                             </div>
                           )}
                         </div>

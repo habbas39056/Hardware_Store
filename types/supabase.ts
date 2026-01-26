@@ -152,6 +152,13 @@ export interface Sale {
   cashier_approved?: boolean;
   warehouse_approved?: boolean;
   sale_status?: 'pending' | 'cashier_pending' | 'warehouse_pending' | 'processing' | 'completed' | 'cancelled';
+  is_advance_sale?: boolean;
+  expected_delivery_date?: string | null;
+  advance_remaining_balance?: number;
+  advance_completed?: boolean;
+  advance_completed_at?: string | null;
+  cash_amount?: number;
+  bank_amount?: number;
 }
 
 export interface SaleItem {
