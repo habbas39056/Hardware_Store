@@ -122,7 +122,15 @@
       "Bash(npx tsc --noEmit)",
       "Bash(dir /s *.tsx)",
       "Bash(findstr -i payment)",
-      "Bash(powershell Get-ChildItem -Recurse -Name \"*.tsx\")"
+      "Bash(powershell Get-ChildItem -Recurse -Name \"*.tsx\")",
+      "Bash(find . -name \"*.sql\" -exec grep -l \"stores\" {} ;)",
+      "Bash(find . -name \"*.sql\" -exec grep -l \"CREATE TABLE.*stores\\\\|stores.*UUID\" {} ;)",
+      "Bash(find . -name \"*.sql\" -exec grep -l \"store_id.*UUID.*REFERENCES.*stores\" {} ;)",
+      "Bash(find . -name \"*.sql\" -exec grep -l \"CREATE TABLE.*profiles\\\\|CREATE TABLE.*stores\" {} ;)",
+      "Bash(grep -r \"CREATE TABLE\" migrations/00*.sql)",
+      "Bash(find . -name \"*.sql\" -exec grep -H -n \"CREATE TABLE\" {} ;)",
+      "Bash(grep -r \"CREATE TABLE\" migrations/001* migrations/002* migrations/003* migrations/004*)",
+      "Bash(find . -name \"*.sql\" -exec grep -l \"store_id.*UUID.*NOT NULL\" {} ;)"
     ]
   }
 }

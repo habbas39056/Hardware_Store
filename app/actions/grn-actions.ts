@@ -96,6 +96,8 @@ export async function createGRN(
       received_qty: number;
 
       notes?: string;
+
+      split_locations?: any;
     }> = [];
 
     let extraIndex = 0;
@@ -568,6 +570,8 @@ export async function createGRN(
         is_extra: true,
 
         notes: extraItem.notes || null,
+        split_locations: extraItem.split_locations,
+        is_split: !!extraItem.split_locations,
       });
     }
 

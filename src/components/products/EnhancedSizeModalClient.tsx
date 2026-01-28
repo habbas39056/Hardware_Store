@@ -52,7 +52,13 @@ export default function EnhancedSizeModalClient({
   const [bankName, setBankName] = useState<string>("");
   const [bankAccountNumber, setBankAccountNumber] = useState<string>("");
   const [bankReferenceNumber, setBankReferenceNumber] = useState<string>("");
-
+  // --- Size Modal State ---
+  const [showSizeModal, setShowSizeModal] = useState(false);
+  const [tempProductToAdd, setTempProductToAdd] = useState<Product | null>(
+    null,
+  );
+  const [sizeInput, setSizeInput] = useState("");
+  const [isForcedAdvance, setIsForcedAdvance] = useState(false);
   const filteredProducts = products.filter((p) =>
     p.name.toLowerCase().includes(search.toLowerCase()),
   );
@@ -66,52 +72,80 @@ export default function EnhancedSizeModalClient({
   const total = Math.max(0, subtotal - discount);
 
   const addToCart = (product: Product, forceAdvance: boolean = false) => {
+    const type = product.product_type?.toLowerCase().trim();
+
+    // Check if it needs a size selection
+    if (type === "sheet" || type === "wood") {
+      setTempProductToAdd(product);
+      setIsForcedAdvance(forceAdvance);
+      setShowSizeModal(true);
+      return;
+    }
+
+    // Otherwise, add directly
+    processAddToCart(product, forceAdvance);
+  };
+
+  // Helper function to handle the actual cart insertion
+  const processAddToCart = (
+    product: Product,
+    forceAdvance: boolean = false,
+    size?: string,
+  ) => {
     setCart((prev) => {
-      const existing = prev.find((item) => item.product.id === product.id);
+      // Find existing by ID AND Size (so different sizes of the same board stay separate)
+      const existing = prev.find(
+        (item) =>
+          item.product.id === product.id && (item.product as any).size === size,
+      );
+
       if (existing) {
         return prev.map((item) =>
-          item.product.id === product.id
+          item.product.id === product.id && (item.product as any).size === size
             ? { ...item, qty: item.qty + 1 }
             : item,
         );
       }
 
-      // If product is out of stock and advance payment is selected or forced, automatically set payment method to advance
-      if ((forceAdvance || product.current_stock <= 0) && paymentMethod !== "advance") {
+      // Handle Advance Payment logic
+      if (
+        (forceAdvance || product.current_stock <= 0) &&
+        paymentMethod !== "advance"
+      ) {
         setPaymentMethod("advance");
-        // For advance, set amounts to 0 initially but allow user to set custom amount
         setCashAmount(0);
         setBankAmount(0);
       }
 
-      return [...prev, { product, qty: 1, discountAmount: 0 }];
+      // Merge size into the product object for the cart display
+      const productData = size ? { ...product, size } : product;
+      return [...prev, { product: productData, qty: 1, discountAmount: 0 }];
     });
   };
 
-  const removeFromCart = (productId: string) => {
-    setCart((prev) =>
-      prev.filter(
-        (item) =>
-          !(
-            item.product.id === productId
-          ),
-      ),
-    );
+  const handleSizeSubmit = () => {
+    if (tempProductToAdd && sizeInput.trim()) {
+      processAddToCart(tempProductToAdd, isForcedAdvance, sizeInput.trim());
+      // Reset
+      setShowSizeModal(false);
+      setTempProductToAdd(null);
+      setSizeInput("");
+      setIsForcedAdvance(false);
+    }
   };
 
-  const updateCartItemQuantity = (
-    productId: string,
-    newQty: number,
-  ) => {
+  const removeFromCart = (productId: string) => {
+    setCart((prev) => prev.filter((item) => !(item.product.id === productId)));
+  };
+
+  const updateCartItemQuantity = (productId: string, newQty: number) => {
     if (newQty <= 0) {
       removeFromCart(productId);
       return;
     }
     setCart((prev) =>
       prev.map((item) =>
-        item.product.id === productId
-          ? { ...item, qty: newQty }
-          : item,
+        item.product.id === productId ? { ...item, qty: newQty } : item,
       ),
     );
   };
@@ -165,6 +199,7 @@ export default function EnhancedSizeModalClient({
           qty: item.qty,
           price: item.product.selling_price,
           discount_amount: item.discountAmount || 0,
+          size: (item.product as any).size || null,
         }));
 
         const creditParams = isCreditSale
@@ -183,18 +218,23 @@ export default function EnhancedSizeModalClient({
         };
 
         // Add expected delivery date for advance sales
-        const advanceSaleParams = paymentMethod === "advance" && expectedDeliveryDate ? {
-          expectedDeliveryDate
-        } : undefined;
+        const advanceSaleParams =
+          paymentMethod === "advance" && expectedDeliveryDate
+            ? {
+                expectedDeliveryDate,
+              }
+            : undefined;
 
         // Add bank details params for bank payments
-        const bankDetailsParams = (paymentMethod === "full_bank" || paymentMethod === "split") && bankName
-          ? {
-              bankName,
-              bankAccountNumber: bankAccountNumber || undefined,
-              bankReferenceNumber: bankReferenceNumber || undefined,
-            }
-          : undefined;
+        const bankDetailsParams =
+          (paymentMethod === "full_bank" || paymentMethod === "split") &&
+          bankName
+            ? {
+                bankName,
+                bankAccountNumber: bankAccountNumber || undefined,
+                bankReferenceNumber: bankReferenceNumber || undefined,
+              }
+            : undefined;
 
         const result = await processSale(
           selectedStoreId,
@@ -337,6 +377,63 @@ export default function EnhancedSizeModalClient({
             </div>
           </div>
         )}
+        {/* ===== SIZE INPUT MODAL ===== */}
+        {showSizeModal && (
+          <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[100] p-4 backdrop-blur-sm">
+            <div className="bg-white rounded-2xl border-2 border-black p-6 max-w-md w-full shadow-2xl animate-in fade-in zoom-in duration-200">
+              <h3 className="text-xl font-bold uppercase mb-2 text-black">
+                Select Dimensions
+              </h3>
+              <p className="mb-4 text-gray-500 font-medium">
+                {tempProductToAdd?.name}
+              </p>
+
+              {/* Quick size selection */}
+              <div className="grid grid-cols-2 gap-3 mb-4">
+                {["8ft x 4ft", "7ft x 4ft", "6ft x 4ft"].map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => setSizeInput(s)}
+                    className={`border-2 border-black py-3 rounded-lg font-bold transition-all ${
+                      sizeInput === s
+                        ? "bg-yellow-400 border-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]"
+                        : "bg-white hover:bg-gray-50"
+                    }`}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+
+              <input
+                value={sizeInput}
+                onChange={(e) => setSizeInput(e.target.value)}
+                placeholder="Or enter custom (e.g. 5ft x 3ft)"
+                className="w-full px-4 py-3 border-2 border-black rounded-lg font-bold mb-6 text-black focus:ring-2 focus:ring-yellow-400 outline-none"
+                autoFocus
+              />
+
+              <div className="flex gap-3">
+                <button
+                  onClick={() => {
+                    setShowSizeModal(false);
+                    setSizeInput("");
+                  }}
+                  className="flex-1 border-2 border-black py-3 font-bold rounded-lg text-black hover:bg-gray-50 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleSizeSubmit}
+                  disabled={!sizeInput.trim()}
+                  className="flex-1 bg-yellow-400 border-2 border-black text-black py-3 font-bold rounded-lg disabled:opacity-40 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] active:shadow-none active:translate-x-[2px] active:translate-y-[2px] transition-all"
+                >
+                  Add to Cart
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* CART / CHECKOUT SECTION */}
         {(showCart || showCartOnly) && (
@@ -402,11 +499,12 @@ export default function EnhancedSizeModalClient({
                               <h3 className="font-medium text-black line-clamp-2">
                                 {item.product.name}
                               </h3>
-                              {item.product.hasOwnProperty('size') && (item.product as any).size && (
-                                <p className="text-sm text-black mt-1">
-                                  Size: {(item.product as any).size}
-                                </p>
-                              )}
+                              {item.product.hasOwnProperty("size") &&
+                                (item.product as any).size && (
+                                  <p className="text-sm text-black mt-1">
+                                    Size: {(item.product as any).size}
+                                  </p>
+                                )}
                               <p className="mt-2 text-sm text-black">
                                 Rs {item.product.selling_price} × {item.qty}
                               </p>
@@ -447,9 +545,7 @@ export default function EnhancedSizeModalClient({
                                 </div>
                                 <button
                                   onClick={() =>
-                                    removeFromCart(
-                                      item.product.id,
-                                    )
+                                    removeFromCart(item.product.id)
                                   }
                                   className="text-red-600 hover:text-red-800 self-end mt-5 sm:mt-0"
                                 >
@@ -682,7 +778,9 @@ export default function EnhancedSizeModalClient({
                                 <input
                                   type="text"
                                   value={bankAccountNumber}
-                                  onChange={(e) => setBankAccountNumber(e.target.value)}
+                                  onChange={(e) =>
+                                    setBankAccountNumber(e.target.value)
+                                  }
                                   className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
                                   placeholder="Enter account number"
                                 />
@@ -694,7 +792,9 @@ export default function EnhancedSizeModalClient({
                                 <input
                                   type="text"
                                   value={bankReferenceNumber}
-                                  onChange={(e) => setBankReferenceNumber(e.target.value)}
+                                  onChange={(e) =>
+                                    setBankReferenceNumber(e.target.value)
+                                  }
                                   className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
                                   placeholder="Enter reference number"
                                 />
@@ -736,7 +836,9 @@ export default function EnhancedSizeModalClient({
                                   <input
                                     type="text"
                                     value={bankName}
-                                    onChange={(e) => setBankName(e.target.value)}
+                                    onChange={(e) =>
+                                      setBankName(e.target.value)
+                                    }
                                     className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
                                     placeholder="Enter bank name"
                                   />
@@ -751,7 +853,9 @@ export default function EnhancedSizeModalClient({
                                   <input
                                     type="text"
                                     value={bankAccountNumber}
-                                    onChange={(e) => setBankAccountNumber(e.target.value)}
+                                    onChange={(e) =>
+                                      setBankAccountNumber(e.target.value)
+                                    }
                                     className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
                                     placeholder="Enter account number"
                                   />
@@ -766,7 +870,9 @@ export default function EnhancedSizeModalClient({
                                   <input
                                     type="text"
                                     value={bankReferenceNumber}
-                                    onChange={(e) => setBankReferenceNumber(e.target.value)}
+                                    onChange={(e) =>
+                                      setBankReferenceNumber(e.target.value)
+                                    }
                                     className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
                                     placeholder="Enter reference number"
                                   />
@@ -800,7 +906,8 @@ export default function EnhancedSizeModalClient({
                                   placeholder={`Enter amount up to ${total}`}
                                 />
                                 <p className="text-xs text-gray-500 mt-1">
-                                  Amount paid in advance (max: Rs {total.toFixed(2)})
+                                  Amount paid in advance (max: Rs{" "}
+                                  {total.toFixed(2)})
                                 </p>
                               </div>
                               <div>
@@ -810,7 +917,9 @@ export default function EnhancedSizeModalClient({
                                 <input
                                   type="date"
                                   value={expectedDeliveryDate}
-                                  onChange={(e) => setExpectedDeliveryDate(e.target.value)}
+                                  onChange={(e) =>
+                                    setExpectedDeliveryDate(e.target.value)
+                                  }
                                   className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
                                 />
                               </div>

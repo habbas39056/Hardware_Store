@@ -58,12 +58,12 @@ export default function SalesTerminal({
   // State for size modal
   const [showSizeModal, setShowSizeModal] = useState(false);
   const [tempProductToAdd, setTempProductToAdd] = useState<Product | null>(
-    null
+    null,
   );
   const [sizeInput, setSizeInput] = useState("");
 
   const filteredProducts = products.filter((p) =>
-    p.name.toLowerCase().includes(search.toLowerCase())
+    p.name.toLowerCase().includes(search.toLowerCase()),
   );
 
   const addToCart = (product: Product) => {
@@ -79,7 +79,7 @@ export default function SalesTerminal({
           return prev.map((item) =>
             item.product.id === product.id
               ? { ...item, qty: item.qty + 1 }
-              : item
+              : item,
           );
         }
         return [...prev, { product, qty: 1 }];
@@ -95,7 +95,7 @@ export default function SalesTerminal({
         const existing = prev.find(
           (item) =>
             item.product.id === tempProductToAdd!.id &&
-            item.size === sizeInput.trim()
+            item.size === sizeInput.trim(),
         );
 
         if (existing) {
@@ -103,7 +103,7 @@ export default function SalesTerminal({
             item.product.id === tempProductToAdd!.id &&
             item.size === sizeInput.trim()
               ? { ...item, qty: item.qty + 1 }
-              : item
+              : item,
           );
         }
 
@@ -134,8 +134,8 @@ export default function SalesTerminal({
           !(
             item.product.id === productId &&
             (!itemSize || item.size === itemSize)
-          )
-      )
+          ),
+      ),
     );
   };
 
@@ -146,14 +146,14 @@ export default function SalesTerminal({
           !(
             item.product.id === productId &&
             (!itemSize || item.size === itemSize)
-          )
-      )
+          ),
+      ),
     );
   };
 
   const subtotal = cart.reduce(
     (sum, item) => sum + item.product.selling_price * item.qty,
-    0
+    0,
   );
 
   // Calculate final total with discount
@@ -194,7 +194,7 @@ export default function SalesTerminal({
           discount,
           creditCustomerName || "Walk-in Customer", // customerName parameter
           creditParams,
-          onlineParams
+          onlineParams,
         );
 
         alert("Sale Recorded Successfully!");
@@ -376,8 +376,8 @@ export default function SalesTerminal({
                                   cartItem.product.id === product.id &&
                                   (!item.size || cartItem.size === item.size) // For sheet/wood items, match by size too
                                     ? { ...cartItem, qty: newQty }
-                                    : cartItem
-                                )
+                                    : cartItem,
+                                ),
                               );
                             } else if (newQty === 0) {
                               removeFromCart(product.id);
@@ -397,8 +397,8 @@ export default function SalesTerminal({
                                   cartItem.qty === item.qty &&
                                   cartItem.size === item.size
                                     ? { ...cartItem, size: e.target.value }
-                                    : cartItem
-                                )
+                                    : cartItem,
+                                ),
                               );
                             }}
                             placeholder="Size (e.g., 8ft x 4ft)"
@@ -450,7 +450,7 @@ export default function SalesTerminal({
                   onChange={(e) => {
                     const value = Math.max(
                       0,
-                      Math.min(parseFloat(e.target.value) || 0, subtotal)
+                      Math.min(parseFloat(e.target.value) || 0, subtotal),
                     );
                     setDiscount(value);
                   }}

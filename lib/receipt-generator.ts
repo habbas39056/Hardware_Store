@@ -221,7 +221,7 @@ export async function generateGRNReceiptHTML(grnId: string): Promise<string> {
         <th>SKU</th>
         <th>Ordered Qty</th>
         <th>Received Qty</th>
-        <th>Extra Item</th>
+        <th>Split Details</th>
       </tr>
     </thead>
     <tbody>
@@ -231,7 +231,16 @@ export async function generateGRNReceiptHTML(grnId: string): Promise<string> {
           <td>${item.products?.sku || "N/A"}</td>
           <td>${item.ordered_qty}</td>
           <td>${item.received_qty}</td>
-          <td>${item.is_extra ? "Yes" : "No"}</td>
+          <td>
+            ${item.is_split && item.split_locations ? `
+               <div>
+                 <div><strong>Split Warehouses:</strong></div>
+                 ${item.split_locations.map((loc: any) => `
+                   <div>${loc.warehouse_name || loc.location}: ${loc.qty}</div>
+                 `).join('')}
+               </div>
+             ` : 'Not split'}
+          </td>
         </tr>
       `).join('')}
     </tbody>

@@ -320,10 +320,10 @@ export default function StoreGRNDetailPage() {
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-black">
                             {item.is_split && item.split_locations ? (
                               <div>
-                                <div className="font-medium">Split Locations:</div>
+                                <div className="font-medium">Split Warehouses:</div>
                                 {item.split_locations.map((loc: any, idx: number) => (
                                   <div key={idx} className="text-xs">
-                                    {loc.location}: {loc.qty}
+                                    {loc.warehouse_name || loc.location}: {loc.qty}
                                   </div>
                                 ))}
                               </div>
@@ -334,10 +334,10 @@ export default function StoreGRNDetailPage() {
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-black">
                             {item.is_split && item.split_locations ? (
                               <div>
-                                <div className="font-medium">Split Locations:</div>
+                                <div className="font-medium">Split Warehouses:</div>
                                 {item.split_locations.map((loc: any, idx: number) => (
                                   <div key={idx} className="text-xs">
-                                    {loc.location}: {loc.qty}
+                                    {loc.warehouse_name || loc.location}: {loc.qty}
                                   </div>
                                 ))}
                               </div>
