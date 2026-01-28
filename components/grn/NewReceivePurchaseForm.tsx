@@ -140,6 +140,7 @@ export default function NewReceivePurchaseForm({
             id: user.id, // Use the user profile ID as the identifier for this "warehouse"
             name: user.full_name || `Warehouse User ${user.id.substring(0, 8)}`,
             location: "", // Could be extended with more details if needed
+            created_at: new Date().toISOString(), // Add required field
           }))
           .filter((wh) => wh.id); // Filter out entries without an ID
 
