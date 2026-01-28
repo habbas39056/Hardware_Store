@@ -448,6 +448,7 @@ export default function EnhancedSizeModalClient({
                   <ChevronLeft size={20} className="mr-1" /> Back to products
                 </button>
               )}
+
               <div className="bg-white rounded-lg shadow-sm border p-6">
                 <label className="block text-sm font-medium text-black mb-2">
                   Customer Name *
@@ -566,75 +567,78 @@ export default function EnhancedSizeModalClient({
                       </div>
                     </div>
                   </div>
-
-                  {/* Store, Credit, Online toggles */}
-                  <div className="bg-white rounded-lg shadow-sm border p-6 space-y-6">
-                    {stores.length > 0 && (
-                      <div>
-                        <label className="block text-sm font-medium text-black mb-2">
-                          Store
-                        </label>
-                        <select
-                          value={selectedStoreId}
-                          onChange={(e) => setSelectedStoreId(e.target.value)}
-                          className="w-full border border-gray-300 rounded px-4 py-3 focus:border-yellow-500 text-black"
-                        >
-                          {stores.map((store) => (
-                            <option key={store.id} value={store.id}>
-                              {store.name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-                    <div className="flex items-center justify-between py-2">
-                      <span className="font-medium text-black">
-                        Credit Sale
-                      </span>
-                      <input
-                        type="checkbox"
-                        checked={isCreditSale}
-                        onChange={(e) => setIsCreditSale(e.target.checked)}
-                        className="h-5 w-5 rounded"
-                      />
-                    </div>
-                    {isCreditSale && (
-                      <input
-                        type="text"
-                        value={creditCustomerName}
-                        onChange={(e) => setCreditCustomerName(e.target.value)}
-                        placeholder="Credit customer name"
-                        className="w-full border border-gray-300 rounded px-4 py-3 text-black"
-                      />
-                    )}
-                    <div className="flex items-center justify-between py-2">
-                      <span className="font-medium text-black">
-                        Online Sale
-                      </span>
-                      <input
-                        type="checkbox"
-                        checked={isOnlineSale}
-                        onChange={(e) => setIsOnlineSale(e.target.checked)}
-                        className="h-5 w-5 rounded"
-                      />
-                    </div>
-                    {isOnlineSale && (
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={(e) =>
-                          setOnlineSaleImage(e.target.files?.[0] ?? null)
-                        }
-                        className="w-full border border-gray-300 rounded px-4 py-3 text-black file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-medium file:bg-yellow-50 file:text-yellow-700 hover:file:bg-yellow-100"
-                      />
-                    )}
-                  </div>
                 </div>
 
                 {/* Right: Scrollable Order Summary (now matches product/cart list style) */}
                 <div className="lg:col-span-1">
                   <div className="bg-white rounded-lg shadow-sm border overflow-hidden">
                     <div className="overflow-y-auto max-h-[calc(100vh-480px)] lg:max-h-[calc(100vh-380px)] scrollbar-thin scrollbar-thumb-gray-400 scrollbar-track-gray-100 pr-2 -mr-2">
+                      {/* Store, Credit, Online toggles */}
+                      <div className="bg-white rounded-lg shadow-sm border p-6 space-y-6">
+                        {stores.length > 0 && (
+                          <div>
+                            <label className="block text-sm font-medium text-black mb-2">
+                              Store
+                            </label>
+                            <select
+                              value={selectedStoreId}
+                              onChange={(e) =>
+                                setSelectedStoreId(e.target.value)
+                              }
+                              className="w-full border border-gray-300 rounded px-4 py-3 focus:border-yellow-500 text-black"
+                            >
+                              {stores.map((store) => (
+                                <option key={store.id} value={store.id}>
+                                  {store.name}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
+                        <div className="flex items-center justify-between py-2">
+                          <span className="font-medium text-black">
+                            Credit Sale
+                          </span>
+                          <input
+                            type="checkbox"
+                            checked={isCreditSale}
+                            onChange={(e) => setIsCreditSale(e.target.checked)}
+                            className="h-5 w-5 rounded"
+                          />
+                        </div>
+                        {isCreditSale && (
+                          <input
+                            type="text"
+                            value={creditCustomerName}
+                            onChange={(e) =>
+                              setCreditCustomerName(e.target.value)
+                            }
+                            placeholder="Credit customer name"
+                            className="w-full border border-gray-300 rounded px-4 py-3 text-black"
+                          />
+                        )}
+                        <div className="flex items-center justify-between py-2">
+                          <span className="font-medium text-black">
+                            Online Sale
+                          </span>
+                          <input
+                            type="checkbox"
+                            checked={isOnlineSale}
+                            onChange={(e) => setIsOnlineSale(e.target.checked)}
+                            className="h-5 w-5 rounded"
+                          />
+                        </div>
+                        {isOnlineSale && (
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) =>
+                              setOnlineSaleImage(e.target.files?.[0] ?? null)
+                            }
+                            className="w-full border border-gray-300 rounded px-4 py-3 text-black file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-medium file:bg-yellow-50 file:text-yellow-700 hover:file:bg-yellow-100"
+                          />
+                        )}
+                      </div>
                       <div className="p-6 space-y-6">
                         <h2 className="text-xl font-bold text-black sticky top-0 bg-white z-10 pb-2 border-b">
                           Order Summary
