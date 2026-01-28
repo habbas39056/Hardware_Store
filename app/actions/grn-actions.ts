@@ -107,11 +107,11 @@ export async function createGRN(
         `extra_items[${extraIndex}][product_id]`
       ) as string;
 
-      if (!productId) break;
-
       const productName = formData.get(
         `extra_items[${extraIndex}][product_name]`
       ) as string;
+
+      if (!productName) break;
 
       const receivedQty = formData.get(
         `extra_items[${extraIndex}][received_qty]`
@@ -121,6 +121,11 @@ export async function createGRN(
         `extra_items[${extraIndex}][notes]`
       ) as string;
 
+      const splitLocationsStr = formData.get(
+        `extra_items[${extraIndex}][split_locations]`
+      ) as string;
+      const splitLocations = splitLocationsStr ? JSON.parse(splitLocationsStr) : null;
+
       extraItems.push({
         product_id: productId,
 
@@ -129,6 +134,7 @@ export async function createGRN(
         received_qty: parseInt(receivedQty) || 0,
 
         notes: extraNotes || undefined,
+        split_locations: splitLocations,
       });
 
       extraIndex++;
@@ -856,7 +862,9 @@ export async function getGRNById(
 
           is_extra,
 
-          notes
+          notes,
+          is_split,
+          split_locations
 
         )
 
