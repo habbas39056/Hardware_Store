@@ -4,7 +4,6 @@ import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { Customer } from "@/types/supabase";
 
-
 export type CreateCustomerInput = {
   store_id: string;
   name: string;
@@ -46,12 +45,17 @@ export async function getCustomers(storeId: string) {
     .order("created_at", { ascending: false }));
 
   if (error) {
-    console.warn("Warning: Full customer select failed, trying basic fields:", error);
+    console.warn(
+      "Warning: Full customer select failed, trying basic fields:",
+      error,
+    );
 
     // If full select fails, try with basic fields only
     ({ data, error } = await supabase
       .from("customers")
-      .select("id, store_id, name, email, phone, total_spent, total_credit_due, created_at")
+      .select(
+        "id, store_id, name, email, phone, total_spent, total_credit_due, created_at",
+      )
       .eq("store_id", storeId)
       .order("created_at", { ascending: false }));
 
@@ -95,12 +99,17 @@ export async function getCustomerById(customerId: string) {
   console.log("First query result - data:", data, "error:", error);
 
   if (error) {
-    console.warn("Warning: Full customer select failed, trying basic fields:", error);
+    console.warn(
+      "Warning: Full customer select failed, trying basic fields:",
+      error,
+    );
 
     // If full select fails, try with basic fields only
     ({ data, error } = await supabase
       .from("customers")
-      .select("id, store_id, name, email, phone, total_spent, total_credit_due, created_at")
+      .select(
+        "id, store_id, name, email, phone, total_spent, total_credit_due, created_at",
+      )
       .eq("id", customerId)
       .single());
 
@@ -108,15 +117,30 @@ export async function getCustomerById(customerId: string) {
 
     if (error) {
       console.error("Error fetching customer:", error);
-      console.error("Error details - message:", error?.message, "code:", error?.code, "details:", error?.details, "hint:", error?.hint);
+      console.error(
+        "Error details - message:",
+        error?.message,
+        "code:",
+        error?.code,
+        "details:",
+        error?.details,
+        "hint:",
+        error?.hint,
+      );
 
       // Check if the error is due to RLS policy (permission denied) vs. customer not existing
-      if (error.code === '42501') { // Permission denied error code
-        throw new Error(`Permission denied: Cannot access customer with ID ${customerId}. This may be due to store access restrictions.`);
-      } else if (error.code === 'PGRST116') { // Row not found
+      if (error.code === "42501") {
+        // Permission denied error code
+        throw new Error(
+          `Permission denied: Cannot access customer with ID ${customerId}. This may be due to store access restrictions.`,
+        );
+      } else if (error.code === "PGRST116") {
+        // Row not found
         throw new Error(`Customer with ID ${customerId} does not exist.`);
       } else {
-        throw new Error(`Failed to fetch customer: ${error?.message || 'Unknown error'}`);
+        throw new Error(
+          `Failed to fetch customer: ${error?.message || "Unknown error"}`,
+        );
       }
     }
   }
@@ -141,7 +165,10 @@ export async function createCustomer(input: CreateCustomerInput) {
   }
 
   // Get the current user to verify authorization
-  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
 
   if (!user || userError) {
     throw new Error("User not authenticated");
@@ -185,7 +212,7 @@ export async function createCustomer(input: CreateCustomerInput) {
       message: error.message,
       details: error.details,
       hint: error.hint,
-      code: error.code
+      code: error.code,
     });
 
     // Try with minimal required fields only
@@ -232,7 +259,10 @@ export async function createCustomer(input: CreateCustomerInput) {
   return data as unknown as Customer;
 }
 
-export async function updateCustomer(customerId: string, input: UpdateCustomerInput) {
+export async function updateCustomer(
+  customerId: string,
+  input: UpdateCustomerInput,
+) {
   const supabase = await createClient();
 
   // First, check if the customers table exists
@@ -248,7 +278,10 @@ export async function updateCustomer(customerId: string, input: UpdateCustomerIn
   }
 
   // Get the current user to verify authorization
-  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
 
   if (!user || userError) {
     throw new Error("User not authenticated");
@@ -326,7 +359,7 @@ export async function updateCustomer(customerId: string, input: UpdateCustomerIn
 
           if (!nameError) updatedSuccessfully = true;
         } catch (e) {
-          errorFields.push('name');
+          errorFields.push("name");
         }
       }
 
@@ -339,7 +372,7 @@ export async function updateCustomer(customerId: string, input: UpdateCustomerIn
 
           if (!phoneError) updatedSuccessfully = true;
         } catch (e) {
-          errorFields.push('phone');
+          errorFields.push("phone");
         }
       }
 
@@ -352,7 +385,7 @@ export async function updateCustomer(customerId: string, input: UpdateCustomerIn
 
           if (!emailError) updatedSuccessfully = true;
         } catch (e) {
-          errorFields.push('email');
+          errorFields.push("email");
         }
       }
 
@@ -365,12 +398,14 @@ export async function updateCustomer(customerId: string, input: UpdateCustomerIn
 
           if (!addressError) updatedSuccessfully = true;
         } catch (e) {
-          errorFields.push('address');
+          errorFields.push("address");
         }
       }
 
       if (!updatedSuccessfully) {
-        throw new Error("Failed to update customer - none of the fields could be updated");
+        throw new Error(
+          "Failed to update customer - none of the fields could be updated",
+        );
       }
     }
 
@@ -395,7 +430,10 @@ export async function deleteCustomer(customerId: string) {
   const supabase = await createClient();
 
   // Get the current user to verify authorization
-  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
 
   if (!user || userError) {
     throw new Error("User not authenticated");
@@ -453,7 +491,9 @@ export async function searchCustomers(storeId: string, query: string) {
 
   if (tableCheckError && tableCheckError.message.includes("does not exist")) {
     // If the table doesn't exist, return empty array
-    console.warn("Customers table does not exist, returning empty search results");
+    console.warn(
+      "Customers table does not exist, returning empty search results",
+    );
     return [] as unknown as Customer[];
   }
 
@@ -461,33 +501,48 @@ export async function searchCustomers(storeId: string, query: string) {
   let selectFields = "*";
   let data;
   let error;
-
+  let queryBuilder: any;
   // Attempt to fetch with all fields
-  let queryBuilder = supabase
+  queryBuilder = supabase
     .from("customers")
-    .select(selectFields)
+    .select(
+      "id, store_id, name, email, phone, total_spent, total_credit_due, created_at",
+    )
     .eq("store_id", storeId);
 
   if (query) {
-    queryBuilder = queryBuilder.or(`name.ilike.%${query}%,email.ilike.%${query}%,phone.ilike.%${query}%`);
+    queryBuilder = queryBuilder.or(
+      `name.ilike.%${query}%,email.ilike.%${query}%,phone.ilike.%${query}%`,
+    );
   }
 
-  ({ data, error } = await queryBuilder.order("created_at", { ascending: false }));
+  ({ data, error } = await queryBuilder.order("created_at", {
+    ascending: false,
+  }));
 
   if (error) {
-    console.warn("Warning: Full customer select failed, trying basic fields:", error);
+    console.warn(
+      "Warning: Full customer select failed, trying basic fields:",
+      error,
+    );
 
     // If full select fails, try with basic fields only
     queryBuilder = supabase
       .from("customers")
-      .select("id, store_id, name, email, phone, total_spent, total_credit_due, created_at")
+      .select(
+        "id, store_id, name, email, phone, total_spent, total_credit_due, created_at",
+      )
       .eq("store_id", storeId);
 
     if (query) {
-      queryBuilder = queryBuilder.or(`name.ilike.%${query}%,email.ilike.%${query}%,phone.ilike.%${query}%`);
+      queryBuilder = queryBuilder.or(
+        `name.ilike.%${query}%,email.ilike.%${query}%,phone.ilike.%${query}%`,
+      );
     }
 
-    ({ data, error } = await queryBuilder.order("created_at", { ascending: false }));
+    ({ data, error } = await queryBuilder.order("created_at", {
+      ascending: false,
+    }));
 
     if (error) {
       console.error("Error searching customers:", error);
@@ -498,7 +553,7 @@ export async function searchCustomers(storeId: string, query: string) {
   return data as unknown as Customer[];
 }
 
-export async function getCustomerSalesHistory(customerId: string) {
+export async function getCustomerSalesHistory(customerId: string): Promise<any[]> {
   const supabase = await createClient();
 
   // First, check if the customers table exists
@@ -512,11 +567,16 @@ export async function getCustomerSalesHistory(customerId: string) {
   if (tableCheckError && tableCheckError.message.includes("does not exist")) {
     // If the customers table doesn't exist, we can't fetch by customer_id
     // In this case, we'll return an empty array
-    console.warn("Customers table does not exist, returning empty sales history");
+    console.warn(
+      "Customers table does not exist, returning empty sales history",
+    );
     return [];
   } else {
     // Get the current user to verify authorization
-    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser();
 
     if (!user || userError) {
       throw new Error("User not authenticated");
@@ -547,7 +607,10 @@ export async function getCustomerSalesHistory(customerId: string) {
     }
 
     // Check if user is authorized to view sales for this store
-    if (profile.role !== "admin" && profile.store_id !== customerInfo.store_id) {
+    if (
+      profile.role !== "admin" &&
+      profile.store_id !== customerInfo.store_id
+    ) {
       throw new Error("Unauthorized to view sales for this store");
     }
   }
@@ -555,13 +618,14 @@ export async function getCustomerSalesHistory(customerId: string) {
   // Get sales for this customer by customer_id - try full select first, then basic fields
 
   // Get sales for this customer by customer_id - try full select first, then basic fields
-  let salesData: any[] = [];
+  let salesData: any[] | null = [];
   let salesError;
 
   // First, try to get sales linked by customer_id
   ({ data: salesData, error: salesError } = await supabase
     .from("sales")
-    .select(`
+    .select(
+      `
       id,
       receipt_number,
       total_amount,
@@ -569,28 +633,39 @@ export async function getCustomerSalesHistory(customerId: string) {
       final_amount,
       created_at,
       customer_name
-    `)
+    `,
+    )
     .eq("customer_id", customerId)
     .order("created_at", { ascending: false }));
 
   if (salesError) {
-    console.warn("Warning: Full sales select by customer_id failed, trying basic fields:", salesError);
+    console.warn(
+      "Warning: Full sales select by customer_id failed, trying basic fields:",
+      salesError,
+    );
 
     // Try with basic fields only
     ({ data: salesData, error: salesError } = await supabase
       .from("sales")
-      .select("id, receipt_number, total_amount, discount, final_amount, created_at, customer_name")
+      .select(
+        "id, receipt_number, total_amount, discount, final_amount, created_at, customer_name",
+      )
       .eq("customer_id", customerId)
       .order("created_at", { ascending: false }));
 
     if (salesError) {
-      console.warn("Warning: Sales fetch by customer_id failed completely, falling back to customer name:", salesError);
+      console.warn(
+        "Warning: Sales fetch by customer_id failed completely, falling back to customer name:",
+        salesError,
+      );
       // If customer_id approach fails, try to find sales by customer name
       if (customerInfo?.name) {
         ({ data: salesData, error: salesError } = await supabase
           .from("sales")
-          .select("id, receipt_number, total_amount, discount, final_amount, created_at, customer_name")
-          .ilike("customer_name", `%${customerInfo.name}%`)  // Using ilike for case-insensitive partial match
+          .select(
+            "id, receipt_number, total_amount, discount, final_amount, created_at, customer_name",
+          )
+          .ilike("customer_name", `%${customerInfo.name}%`) // Using ilike for case-insensitive partial match
           .order("created_at", { ascending: false }));
 
         if (salesError) {
@@ -603,5 +678,5 @@ export async function getCustomerSalesHistory(customerId: string) {
     }
   }
 
-  return salesData;
+  return salesData || [];
 }

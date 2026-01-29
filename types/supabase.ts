@@ -285,6 +285,18 @@ export interface Vendor {
   updated_at: string;
 }
 
+export interface VendorPayment {
+  id: string;
+  vendor_id: string;
+  store_id: string;
+  amount: number;
+  payment_type?: string;
+  description?: string;
+  payment_date: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface ServerActionResponse {
   success: boolean;
   message?: string;

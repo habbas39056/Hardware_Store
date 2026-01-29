@@ -3,7 +3,10 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { ServerActionResponse } from "@/types/supabase";
+import { ServerActionResponse as SupabaseResponse } from "@/types/supabase";
+
+// Now you can use 'SupabaseResponse' for the imported one
+// and 'ServerActionResponse' for your local one.
 
 export type CreatePOWithVendorInput = {
   notes?: string;
@@ -24,7 +27,9 @@ export type ServerActionResponse = {
   poId?: string;
 };
 
-export async function createPOWithVendor(input: CreatePOWithVendorInput): Promise<ServerActionResponse> {
+export async function createPOWithVendor(
+  input: CreatePOWithVendorInput,
+): Promise<ServerActionResponse> {
   const supabase = await createClient();
 
   // Verify user is authenticated
@@ -64,7 +69,10 @@ export async function createPOWithVendor(input: CreatePOWithVendorInput): Promis
       .single();
 
     if (vendorError || !vendor) {
-      return { success: false, error: "Selected vendor not found or doesn't belong to your store" };
+      return {
+        success: false,
+        error: "Selected vendor not found or doesn't belong to your store",
+      };
     }
 
     vendorId = input.vendor_id;
@@ -79,14 +87,17 @@ export async function createPOWithVendor(input: CreatePOWithVendorInput): Promis
         email: input.new_vendor_email || null,
         balance: 0,
         total_paid: 0,
-        total_received: 0
+        total_received: 0,
       })
       .select("id")
       .single();
 
     if (vendorCreationError) {
       console.error("Error creating vendor:", vendorCreationError);
-      return { success: false, error: `Failed to create vendor: ${vendorCreationError.message}` };
+      return {
+        success: false,
+        error: `Failed to create vendor: ${vendorCreationError.message}`,
+      };
     }
 
     vendorId = newVendor.id;
@@ -116,7 +127,7 @@ export async function createPOWithVendor(input: CreatePOWithVendorInput): Promis
     }
 
     // Insert purchase order items
-    const itemsToInsert = input.items.map(item => ({
+    const itemsToInsert = input.items.map((item) => ({
       po_id: newPO.id,
       product_id: item.product_id,
       requested_qty: item.requested_quantity,
@@ -130,7 +141,9 @@ export async function createPOWithVendor(input: CreatePOWithVendorInput): Promis
     if (itemsError) {
       // Rollback: Delete the PO if items insertion fails
       await supabase.from("purchase_orders").delete().eq("id", newPO.id);
-      throw new Error(`Failed to create purchase order items: ${itemsError.message}`);
+      throw new Error(
+        `Failed to create purchase order items: ${itemsError.message}`,
+      );
     }
 
     // Revalidate the PO list page
@@ -140,13 +153,14 @@ export async function createPOWithVendor(input: CreatePOWithVendorInput): Promis
     return {
       success: true,
       message: "Purchase order created successfully",
-      poId: newPO.id
+      poId: newPO.id,
     };
   } catch (error) {
     console.error("Error creating PO with vendor:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : "An unknown error occurred"
+      error:
+        error instanceof Error ? error.message : "An unknown error occurred",
     };
   }
 }

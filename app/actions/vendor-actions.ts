@@ -430,27 +430,30 @@ export async function searchVendors(storeId: string, query: string) {
   }
 
   // Try to select all fields first, if that fails, select only known fields
-  let selectFields = "*";
-  let data;
+  let data: any;
   let error;
 
   // Attempt to fetch with all fields
-  let queryBuilder = supabase
-    .from("vendors")
-    .select(selectFields)
-    .eq("store_id", storeId);
+  try {
+    let queryBuilder = supabase
+      .from("vendors")
+      .select("*")
+      .eq("store_id", storeId);
 
-  if (query) {
-    queryBuilder = queryBuilder.or(`name.ilike.%${query}%,email.ilike.%${query}%,phone.ilike.%${query}%`);
-  }
+    if (query) {
+      queryBuilder = queryBuilder.or(`name.ilike.%${query}%,email.ilike.%${query}%,phone.ilike.%${query}%`);
+    }
 
-  ({ data, error } = await queryBuilder.order("created_at", { ascending: false }));
+    ({ data, error } = await queryBuilder.order("created_at", { ascending: false }));
 
-  if (error) {
-    console.warn("Warning: Full vendor select failed, trying basic fields:", error);
+    if (error) {
+      throw error; // Throw to trigger catch block
+    }
+  } catch (err) {
+    console.warn("Warning: Full vendor select failed, trying basic fields:", err);
 
     // If full select fails, try with basic fields only
-    queryBuilder = supabase
+    let queryBuilder = supabase
       .from("vendors")
       .select("id, store_id, name, email, phone, balance, total_paid, total_received, created_at")
       .eq("store_id", storeId);
@@ -520,7 +523,7 @@ export async function getVendorPayments(vendorId: string) {
   }
 
   // Get payments for this vendor
-  let paymentsData: any[] = [];
+  let paymentsData: any[] | null = [];
   let paymentsError;
 
   ({ data: paymentsData, error: paymentsError } = await supabase
@@ -534,7 +537,7 @@ export async function getVendorPayments(vendorId: string) {
     return []; // Return empty array if payments fetch fails
   }
 
-  return paymentsData as VendorPayment[];
+  return (paymentsData || []) as VendorPayment[];
 }
 
 export async function createVendorPayment(input: CreateVendorPaymentInput) {
