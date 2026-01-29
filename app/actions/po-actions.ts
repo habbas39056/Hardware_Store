@@ -33,6 +33,7 @@ export async function createPO(
 
     // 2. Extract Data
     const notes = formData.get("notes") as string;
+    const vendorId = formData.get("vendor_id") as string;
 
     // Extract items from form data
     const items: Array<{
@@ -66,15 +67,32 @@ export async function createPO(
     const poNumber = await generatePONumber();
 
     // 5. Insert Purchase Order
+    const insertData: any = {
+      store_id: profile.store_id,
+      created_by: user.id,
+      status: "pending",
+      admin_note: notes || null,
+      po_number: poNumber,
+    };
+
+    // Add vendor information if provided
+    if (vendorId) {
+      // Get vendor details to include vendor name
+      const { data: vendor, error: vendorError } = await supabase
+        .from("vendors")
+        .select("id, name")
+        .eq("id", vendorId)
+        .single();
+
+      if (vendor && !vendorError) {
+        insertData.vendor_id = vendor.id;
+        insertData.vendor_name = vendor.name;
+      }
+    }
+
     const { data: newPO, error: poError } = await supabase
       .from("purchase_orders")
-      .insert({
-        store_id: profile.store_id,
-        created_by: user.id,
-        status: "pending",
-        admin_note: notes || null,
-        po_number: poNumber,
-      })
+      .insert(insertData)
       .select()
       .single();
 
@@ -512,7 +530,7 @@ export async function getPOsWithImageRefs(): Promise<
       return { success: false, error: "No profile found for user" };
     }
 
-    // 2. Query purchase orders with items and product images
+    // 2. Query purchase orders with items, product images, and vendor information
     let query = supabase
       .from("purchase_orders")
       .select(
@@ -524,6 +542,10 @@ export async function getPOsWithImageRefs(): Promise<
         admin_note,
         store_id,
         created_by,
+        vendor_id,
+        vendor_name,
+        vendor_price,
+        payment_time,
         purchase_order_items (
           id,
           product_id,
@@ -592,6 +614,7 @@ export async function updatePOReview(
   items: { id: string; approved_qty: number }[],
   status: "pending" | "admin_reviewed" | "rejected",
   adminNote: string,
+  vendorId?: string,
   vendorName?: string,
   vendorPrice?: number | null,
   paymentTime?: string
@@ -658,6 +681,7 @@ export async function updatePOReview(
     };
 
     // Add vendor fields if they are provided
+    if (vendorId !== undefined) updates.vendor_id = vendorId;
     if (vendorName !== undefined) updates.vendor_name = vendorName;
     if (vendorPrice !== undefined) updates.vendor_price = vendorPrice;
     if (paymentTime !== undefined) updates.payment_time = paymentTime;

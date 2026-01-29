@@ -38,10 +38,11 @@ export default async function VendorDetailPage({
 
     // If user is admin, check if vendor exists in any store
     if (!profileError && profile && profile.role === 'admin') {
+      const resolvedParams = await params;
       const { data: vendorCheck, error: vendorCheckError } = await supabase
         .from("vendors")
         .select("id, name, store_id")
-        .eq("id", params.id)
+        .eq("id", resolvedParams.id)
         .single();
 
       if (vendorCheck && !vendorCheckError) {
@@ -95,9 +96,9 @@ export default async function VendorDetailPage({
   }
 
   // Get vendor payments
-  let vendorPayments = [];
+  let vendorPayments: any[] = [];
   try {
-    vendorPayments = await getVendorPayments(params.id);
+    vendorPayments = await getVendorPayments(id);
   } catch (error) {
     console.error("Error fetching vendor payments:", error);
     // Continue without payments

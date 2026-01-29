@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Customer, UpdateCustomerInput, updateCustomer } from "@/app/actions/customer-actions";
+import { UpdateCustomerInput, updateCustomer } from "@/app/actions/customer-actions";
+import { Customer } from "@/types/supabase";
 import { Button } from "@/components/ui/button";
 
 export function EditCustomerForm({ customer }: { customer: Customer }) {

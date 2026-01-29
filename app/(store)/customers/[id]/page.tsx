@@ -39,10 +39,11 @@ export default async function CustomerDetailPage({
 
     // If user is admin, check if customer exists in any store
     if (!profileError && profile && profile.role === 'admin') {
+      const resolvedParams = await params;
       const { data: customerCheck, error: customerCheckError } = await supabase
         .from("customers")
         .select("id, name, store_id")
-        .eq("id", params.id)
+        .eq("id", resolvedParams.id)
         .single();
 
       if (customerCheck && !customerCheckError) {

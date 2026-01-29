@@ -9,13 +9,13 @@ import { useState } from "react";
 import { updateVendor } from "@/app/actions/update-vendor";
 
 type FormState = {
-  errors?: {
+  errors: {
     name?: string[];
     phone?: string[];
     email?: string[];
     address?: string[];
   };
-  message?: string;
+  message: string;
 };
 
 function SubmitButton() {
@@ -38,11 +38,34 @@ export function EditVendorForm({ vendor }: { vendor: any }) {
     message: "",
   };
 
+  const updateVendorWrapper = async (prevState: FormState, formData: FormData) => {
+    try {
+      // Add the vendor ID to the form data since it's not included in the form
+      formData.append("vendor_id", vendor.id);
+
+      // Call the server action with the form data
+      const result = await updateVendor(formData);
+
+      // Return the result in the expected format for useFormState
+      return {
+        errors: result.errors || {},
+        message: result.message || ""
+      };
+    } catch (error) {
+      console.error("Error updating vendor:", error);
+      return {
+        errors: {},
+        message: error instanceof Error ? error.message : "An error occurred while updating the vendor"
+      };
+    }
+  };
+
+  const [state, formAction] = useFormState(updateVendorWrapper, initialState);
   const [balance, setBalance] = useState<string>(vendor.balance?.toString() || "0");
 
   return (
     <div className="bg-slate-50 rounded-2xl p-6 border-2 border-slate-100">
-      <form action={updateVendor}>
+      <form action={formAction}>
         <input type="hidden" name="vendor_id" value={vendor.id} />
         <div className="space-y-4">
           <div>

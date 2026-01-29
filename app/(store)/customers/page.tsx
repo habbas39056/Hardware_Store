@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { SearchCustomers } from "./search-form";
 import { CustomersTable } from "./customers-table";
+import { Customer } from "@/types/supabase";
 
 export default async function CustomersPage({
   searchParams,
@@ -39,7 +40,7 @@ export default async function CustomersPage({
   const storeId = profile.store_id;
   const query = resolvedSearchParams.query ?? "";
 
-  let customers = [];
+  let customers: Customer[] = [];
   try {
     customers = await getCustomers(storeId);
 

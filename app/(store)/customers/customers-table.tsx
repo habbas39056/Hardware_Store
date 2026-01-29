@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Customer } from "@/app/actions/customer-actions";
+import { Customer } from "@/types/supabase";
 
 export function CustomersTable({ customers }: { customers: Customer[] }) {
   if (customers.length === 0) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { updatePOReview } from "@/app/actions/po-actions";
 import Image from "next/image";
@@ -17,9 +17,34 @@ export default function POReviewForm({ po }: { po: any }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [note, setNote] = useState(po.admin_note || "");
+  const [vendorId, setVendorId] = useState<string>(po.vendor_id || "");
   const [vendorName, setVendorName] = useState(po.vendor_name || "");
   const [vendorPrice, setVendorPrice] = useState(po.vendor_price || "");
   const [paymentTime, setPaymentTime] = useState(po.payment_time || "");
+  const [vendors, setVendors] = useState<{ id: string; name: string }[]>([]);
+  const [loadingVendors, setLoadingVendors] = useState(true);
+
+  // Fetch vendors when component mounts
+  useEffect(() => {
+    const fetchVendors = async () => {
+      try {
+        const response = await fetch("/api/vendors");
+        const data = await response.json();
+
+        if (data.success) {
+          setVendors(data.vendors || []);
+        } else {
+          console.error("Failed to fetch vendors:", data.error);
+        }
+      } catch (error) {
+        console.error("Error fetching vendors:", error);
+      } finally {
+        setLoadingVendors(false);
+      }
+    };
+
+    fetchVendors();
+  }, []);
 
   // Initialize state with existing items and their requested quantities
   const [items, setItems] = useState(
@@ -67,9 +92,10 @@ export default function POReviewForm({ po }: { po: any }) {
         itemsToUpdate,
         status,
         note,
-        vendorName,
+        vendorId || undefined, // Pass vendor ID if selected
+        vendorName || undefined, // Pass vendor name for historical reference
         vendorPrice ? parseFloat(vendorPrice) : null,
-        paymentTime,
+        paymentTime || undefined,
       );
 
       if (result.success) {
@@ -268,15 +294,43 @@ export default function POReviewForm({ po }: { po: any }) {
             <div className="space-y-3">
               <div>
                 <label className="text-xs font-black text-slate-400 uppercase tracking-wider block mb-1">
-                  Vendor Name
+                  Select Vendor
                 </label>
-                <input
-                  type="text"
-                  className="w-full p-3 border-2 text-black border-slate-200 rounded-lg focus:border-black focus:ring-0 outline-none font-medium bg-white transition-all"
-                  placeholder="Enter vendor name"
-                  value={vendorName}
-                  onChange={(e) => setVendorName(e.target.value)}
-                />
+                {loadingVendors ? (
+                  <div className="w-full p-3 border-2 border-slate-200 rounded-lg bg-slate-100">
+                    <p className="text-slate-500 text-center">
+                      Loading vendors...
+                    </p>
+                  </div>
+                ) : (
+                  <select
+                    className="w-full p-3 border-2 text-black border-slate-200 rounded-lg focus:border-black focus:ring-0 outline-none font-medium bg-white transition-all"
+                    value={vendorId}
+                    onChange={(e) => {
+                      const selectedVendorId = e.target.value;
+                      setVendorId(selectedVendorId);
+
+                      // Update vendor name based on selection
+                      if (selectedVendorId) {
+                        const selectedVendor = vendors.find(
+                          (v) => v.id === selectedVendorId,
+                        );
+                        if (selectedVendor) {
+                          setVendorName(selectedVendor.name);
+                        }
+                      } else {
+                        setVendorName("");
+                      }
+                    }}
+                  >
+                    <option value="">-- Select Vendor --</option>
+                    {vendors.map((vendor) => (
+                      <option key={vendor.id} value={vendor.id}>
+                        {vendor.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
 
               <div>

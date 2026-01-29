@@ -62,7 +62,10 @@ export interface Customer {
   id: string;
   store_id: string;
   name: string;
+  email?: string;
   phone?: string;
+  address?: string;
+  total_spent?: number;
   total_credit_due?: number;
   created_at: string;
 }
@@ -264,6 +267,20 @@ export interface Notification {
   message: string;
   read: boolean;
   metadata?: any;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Vendor {
+  id: string;
+  store_id: string;
+  name: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  balance?: number;
+  total_paid?: number;
+  total_received?: number;
   created_at: string;
   updated_at: string;
 }

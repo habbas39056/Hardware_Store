@@ -123,6 +123,13 @@ export default function AdminLayout({
             />
 
             <SidebarLink
+              href="/admin-vendors"
+              icon={Users}
+              label="Vendors"
+              isActive={pathname === "/admin-vendors"}
+            />
+
+            <SidebarLink
               href="/admin-users"
               icon={UserCog}
               label="Users"

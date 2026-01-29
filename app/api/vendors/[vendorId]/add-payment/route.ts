@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 
-export async function POST(request: NextRequest, { params }: { params: { vendorId: string } }) {
+export async function POST(request: NextRequest, { params }: { params: Promise<{ vendorId: string }> }) {
   try {
     // Create a FormData object manually since we're handling a POST request
     const formData = await request.formData();
@@ -73,10 +73,11 @@ export async function POST(request: NextRequest, { params }: { params: { vendorI
     }
 
     // Verify the vendor exists and belongs to the store
+    const { vendorId } = await params;
     const { data: vendor, error: vendorError } = await supabase
       .from("vendors")
       .select("id, balance, total_paid, total_received")
-      .eq("id", params.vendorId)
+      .eq("id", vendorId)
       .eq("store_id", profile.store_id)
       .single();
 
@@ -96,7 +97,7 @@ export async function POST(request: NextRequest, { params }: { params: { vendorI
     const { data: paymentData, error: paymentError } = await supabase
       .from("vendor_payments")
       .insert([{
-        vendor_id: params.vendorId,
+        vendor_id: vendorId,
         store_id: profile.store_id,
         amount: amount,
         payment_type: paymentType || 'payment',
@@ -128,7 +129,7 @@ export async function POST(request: NextRequest, { params }: { params: { vendorI
         total_paid: amount > 0 ? (vendor.total_paid || 0) + amount : vendor.total_paid,
         total_received: amount < 0 ? (vendor.total_received || 0) + Math.abs(amount) : vendor.total_received
       })
-      .eq("id", params.vendorId);
+      .eq("id", vendorId);
 
     if (balanceError) {
       console.error("Error updating vendor balance:", balanceError);
@@ -136,7 +137,7 @@ export async function POST(request: NextRequest, { params }: { params: { vendorI
     }
 
     // Revalidate the vendor page to show the updated information
-    revalidatePath(`/vendors/${params.vendorId}`);
+    revalidatePath(`/vendors/${vendorId}`);
 
     // Return a response indicating success
     return new Response(JSON.stringify({
