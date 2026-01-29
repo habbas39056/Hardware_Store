@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, useEffect } from "react";
 import {
   ShoppingCart,
   Plus,
@@ -49,11 +49,31 @@ export default function SalesTerminal({
   const [search, setSearch] = useState("");
   const [discount, setDiscount] = useState(0);
   const [isCreditSale, setIsCreditSale] = useState(false);
+  const [customerType, setCustomerType] = useState<"new" | "existing">("new");
   const [creditCustomerName, setCreditCustomerName] = useState("");
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
+  const [existingCustomers, setExistingCustomers] = useState<{ id: string; name: string }[]>([]);
   const [isOnlineSale, setIsOnlineSale] = useState(false);
   const [onlineSaleImage, setOnlineSaleImage] = useState<File | null>(null);
   const [selectedStoreId, setSelectedStoreId] = useState(storeId); // For admin to select different stores
   const [isPending, startTransition] = useTransition();
+
+  // Load existing customers on component mount
+  useEffect(() => {
+    const fetchCustomers = async () => {
+      try {
+        const response = await fetch(`/api/customers?storeId=${storeId}`);
+        if (response.ok) {
+          const data = await response.json();
+          setExistingCustomers(data);
+        }
+      } catch (error) {
+        console.error('Error fetching customers:', error);
+      }
+    };
+
+    fetchCustomers();
+  }, [storeId]);
 
   // State for size modal
   const [showSizeModal, setShowSizeModal] = useState(false);
@@ -195,6 +215,10 @@ export default function SalesTerminal({
           creditCustomerName || "Walk-in Customer", // customerName parameter
           creditParams,
           onlineParams,
+          undefined, // paymentSplitParams
+          undefined, // advanceSaleParams
+          undefined, // bankDetailsParams
+          selectedCustomerId || undefined, // Pass customer ID if selected
         );
 
         alert("Sale Recorded Successfully!");
@@ -476,19 +500,80 @@ export default function SalesTerminal({
               </label>
             </div>
 
-            {/* Credit Customer Name - Only show when credit sale is enabled */}
+            {/* Customer Type Selection - Only show when credit sale is enabled */}
             {isCreditSale && (
               <div className="pt-2 border-t border-gray-200">
                 <label className="block text-black font-extrabold uppercase text-sm tracking-wider mb-2">
-                  Customer Name
+                  Customer Type
                 </label>
-                <input
-                  type="text"
-                  value={creditCustomerName}
-                  onChange={(e) => setCreditCustomerName(e.target.value)}
-                  placeholder="Enter customer name"
-                  className="w-full px-3 py-2 border-2 border-gray-300 rounded-lg font-bold uppercase"
-                />
+                <div className="flex gap-4 mb-4">
+                  <label className="inline-flex items-center cursor-pointer">
+                    <input
+                      type="radio"
+                      name="customerType"
+                      checked={customerType === "new"}
+                      onChange={() => setCustomerType("new")}
+                      className="sr-only peer"
+                    />
+                    <div className="px-4 py-2 rounded-lg border-2 border-gray-200 bg-white font-bold text-black peer-checked:bg-black peer-checked:text-white peer-checked:border-black transition-colors">
+                      New Customer
+                    </div>
+                  </label>
+                  <label className="inline-flex items-center cursor-pointer">
+                    <input
+                      type="radio"
+                      name="customerType"
+                      checked={customerType === "existing"}
+                      onChange={() => setCustomerType("existing")}
+                      className="sr-only peer"
+                    />
+                    <div className="px-4 py-2 rounded-lg border-2 border-gray-200 bg-white font-bold text-black peer-checked:bg-black peer-checked:text-white peer-checked:border-black transition-colors">
+                      Existing Customer
+                    </div>
+                  </label>
+                </div>
+
+                {customerType === "new" ? (
+                  <div>
+                    <label className="block text-black font-extrabold uppercase text-sm tracking-wider mb-2">
+                      Customer Name
+                    </label>
+                    <input
+                      type="text"
+                      value={creditCustomerName}
+                      onChange={(e) => setCreditCustomerName(e.target.value)}
+                      placeholder="Enter customer name"
+                      className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-black focus:ring-0 outline-none font-bold uppercase"
+                    />
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block text-black font-extrabold uppercase text-sm tracking-wider mb-2">
+                      Select Customer
+                    </label>
+                    <select
+                      value={selectedCustomerId || ""}
+                      onChange={(e) => {
+                        const customerId = e.target.value;
+                        setSelectedCustomerId(customerId);
+                        if (customerId) {
+                          const customer = existingCustomers.find(c => c.id === customerId);
+                          if (customer) {
+                            setCreditCustomerName(customer.name);
+                          }
+                        }
+                      }}
+                      className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-black focus:ring-0 outline-none font-bold uppercase"
+                    >
+                      <option value="">Choose a customer</option>
+                      {existingCustomers.map(customer => (
+                        <option key={customer.id} value={customer.id}>
+                          {customer.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
             )}
 

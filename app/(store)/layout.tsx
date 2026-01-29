@@ -79,7 +79,7 @@ export default function StoreLayout({
               </div>
               <NotificationIndicator />
             </div>
-            <h2 className="text-3xl font-black uppercase tracking-tighter leading-none">
+            <h2 className="text-3xl font-black uppercase tracking-tighter leading-none text-white">
               Store
               <br />
               Portal
@@ -109,6 +109,9 @@ export default function StoreLayout({
                 "/payment-in",
                 "/sales-return",
                 "/sales",
+                "/customers",
+                "/vendors",
+                "/store-advance-sales",
               ]}
             >
               <SidebarLink
@@ -116,6 +119,17 @@ export default function StoreLayout({
                 icon={ShoppingCart}
                 label="New Sale"
                 isActive={pathname === "/store-sales"}
+              />
+              {/* MOVED ADVANCE SALES HERE */}
+              <HighlightedNavLink
+                href="/store-advance-sales"
+                icon={ClipboardList}
+                label="Advance Sales"
+                isActive={
+                  pathname === "/store-advance-sales" ||
+                  pathname.startsWith("/store-advance-sales")
+                }
+                notificationType="advance_sale"
               />
               <SidebarLink
                 href="/payment-in"
@@ -135,6 +149,12 @@ export default function StoreLayout({
                 label="Sale History"
                 isActive={pathname === "/sales"}
               />
+              <SidebarLink
+                href="/customers"
+                icon={ShoppingCart}
+                label="Customers"
+                isActive={pathname === "/customers"}
+              />
             </NavGroup>
 
             {/* --- RETURNS/EXPENSES DROPDOWN --- */}
@@ -144,9 +164,27 @@ export default function StoreLayout({
               activePaths={[
                 "/payment-out",
                 "/expense-cashbook",
-                "/purchase-return",
+                // "/purchase-return",
+                "/pos",
+                "/store-receive-purchase",
               ]}
             >
+              {/* MOVED MY ORDERS HERE */}
+              <HighlightedNavLink
+                href="/pos"
+                icon={ClipboardList}
+                label="Create PO"
+                isActive={pathname === "/pos" || pathname.startsWith("/pos/")}
+                notificationType={["new_po", "po_approved"]}
+              />
+              {/* MOVED RECEIVE PURCHASE HERE */}
+              <HighlightedNavLink
+                href="/store-receive-purchase"
+                icon={ClipboardList}
+                label="Create GRN"
+                isActive={pathname === "/store-receive-purchase"}
+                notificationType="new_grn"
+              />
               <SidebarLink
                 href="/payment-out"
                 icon={FilePlus}
@@ -159,45 +197,16 @@ export default function StoreLayout({
                 label="Expense Cashbook"
                 isActive={pathname === "/expense-cashbook"}
               />
-              <SidebarLink
+              {/* <SidebarLink
                 href="/purchase-return"
                 icon={ClipboardList}
                 label="Purchase Return"
                 isActive={pathname === "/purchase-return"}
-              />
+              /> */}
             </NavGroup>
-
-            <div className="pt-6 pb-2">
-              <div className="border-t border-slate-800 mb-4 mx-2"></div>
-              <p className="px-4 text-xs font-bold text-slate-500 uppercase tracking-widest mb-2">
-                Orders
-              </p>
-            </div>
-
-            <HighlightedNavLink
-              href="/pos"
-              icon={ClipboardList}
-              label="My Orders"
-              isActive={pathname === "/pos" || pathname.startsWith("/pos/")}
-              notificationType={["new_po", "po_approved"]}
-            />
-            <HighlightedNavLink
-              href="/store-advance-sales"
-              icon={ClipboardList}
-              label="Advance Sales"
-              isActive={pathname === "/store-advance-sales" || pathname.startsWith("/store-advance-sales")}
-              notificationType="advance_sale"
-            />
-            <HighlightedNavLink
-              href="/store-receive-purchase"
-              icon={ClipboardList}
-              label="Receive Purchase"
-              isActive={pathname === "/store-receive-purchase"}
-              notificationType="new_grn"
-            />
           </nav>
 
-          {/* Admin Back & Logout (Same as before) */}
+          {/* Admin Back & Logout */}
           {isAdmin && (
             <div className="p-4 border-t border-slate-800">
               <Link
@@ -227,7 +236,7 @@ export default function StoreLayout({
   );
 }
 
-// --- NEW DROPDOWN GROUP COMPONENT ---
+// --- DROPDOWN GROUP COMPONENT ---
 function NavGroup({
   label,
   icon: Icon,
@@ -240,8 +249,16 @@ function NavGroup({
   activePaths: string[];
 }) {
   const pathname = usePathname();
-  const isCurrentlyActive = activePaths.includes(pathname);
+  // Check if current path starts with any of the activePaths to keep dropdown open
+  const isCurrentlyActive = activePaths.some((path) =>
+    pathname.startsWith(path),
+  );
   const [isOpen, setIsOpen] = useState(isCurrentlyActive);
+
+  // Sync open state if navigation happens externally
+  useEffect(() => {
+    if (isCurrentlyActive) setIsOpen(true);
+  }, [isCurrentlyActive]);
 
   return (
     <div className="space-y-1">
@@ -274,7 +291,7 @@ function NavGroup({
   );
 }
 
-// --- SidebarLink (Keep as you have it) ---
+// --- SidebarLink ---
 function SidebarLink({
   href,
   icon: Icon,

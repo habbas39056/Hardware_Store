@@ -53,6 +53,7 @@ export async function processSale(
   paymentSplitParams?: PaymentSplitParams,
   advanceSaleParams?: AdvanceSaleParams,
   bankDetailsParams?: BankDetailsParams,
+  saleCustomerId?: string,
 ) {
   const supabase = await createClient();
 
@@ -95,6 +96,25 @@ export async function processSale(
     customer_name: customerName,
     is_admin_sale: profile?.role === "admin", // Set admin sale flag based on user role
   };
+
+  // Add customer ID if provided
+  if (saleCustomerId) {
+    // Verify the customer exists and belongs to the same store before adding to sale
+    const { data: customer, error: customerError } = await supabase
+      .from("customers")
+      .select("id, name")
+      .eq("id", saleCustomerId)
+      .eq("store_id", storeId)
+      .single();
+
+    if (customerError || !customer) {
+      console.warn("Customer not found or doesn't belong to this store, proceeding without customer association:", customerError?.message);
+    } else {
+      saleData.customer_id = saleCustomerId;
+      // Also update the customer name to match the selected customer
+      saleData.customer_name = customer.name;
+    }
+  }
 
   // Add credit sale fields if it's a credit sale
   if (creditParams?.isCreditSale) {
@@ -311,6 +331,52 @@ export async function processSale(
   revalidatePath("/store-sales");
   revalidatePath("/store-inventory");
   revalidatePath("/admin-sales"); // Also revalidate admin sales to keep them in sync
+  // If a customer ID was provided, update their total spent
+  if (saleData.customer_id) {
+    try {
+      // Attempt to update customer's total spent
+      // First, try to fetch the customer
+      const { data: customer, error: customerError } = await supabase
+        .from('customers')
+        .select('total_spent')
+        .eq('id', saleData.customer_id)
+        .single();
+
+      if (customerError) {
+        // This could be because the customers table doesn't exist or the customer doesn't exist
+        console.warn('Customer lookup failed:', customerError);
+      } else if (customer) {
+        const newTotalSpent = (customer.total_spent || 0) + finalAmount;
+
+        // Update the customer's total spent using the dedicated function to avoid trigger conflicts
+        const { error: updateError } = await supabase
+          .rpc('update_customer_total_spent_only', {
+            p_customer_id: saleData.customer_id,
+            p_new_total_spent: newTotalSpent
+          });
+
+        if (updateError) {
+          console.error('Error updating customer total spent:', updateError);
+
+          // Fallback to direct update if RPC fails
+          const { error: fallbackError } = await supabase
+            .from('customers')
+            .update({ total_spent: newTotalSpent })
+            .eq('id', saleData.customer_id);
+
+          if (fallbackError) {
+            console.error('Fallback update also failed:', fallbackError);
+          }
+        }
+      } else {
+        console.warn('Customer not found for ID:', saleData.customer_id);
+      }
+    } catch (error) {
+      console.error('Error in customer update process:', error);
+      // Don't throw an error here as it shouldn't prevent the sale from completing
+    }
+  }
+
   // Return the sale ID; the receipt number will be available from the database trigger
   return { success: true, saleId: sale.id };
 }

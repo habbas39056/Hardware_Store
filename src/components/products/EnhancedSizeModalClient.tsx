@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useState, useTransition, useEffect } from "react";
 import { Product } from "@/types/product-types";
 import {
   Package,
@@ -35,7 +35,14 @@ export default function EnhancedSizeModalClient({
   const [cart, setCart] = useState<CartItem[]>([]);
   const [showCart, setShowCart] = useState(showCartOnly);
   const [discount, setDiscount] = useState(0);
+  const [customerType, setCustomerType] = useState<"new" | "existing">("new");
   const [customerName, setCustomerName] = useState("");
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(
+    null,
+  );
+  const [existingCustomers, setExistingCustomers] = useState<
+    { id: string; name: string }[]
+  >([]);
   const [isCreditSale, setIsCreditSale] = useState(false);
   const [creditCustomerName, setCreditCustomerName] = useState("");
   const [isOnlineSale, setIsOnlineSale] = useState(false);
@@ -52,6 +59,24 @@ export default function EnhancedSizeModalClient({
   const [bankName, setBankName] = useState<string>("");
   const [bankAccountNumber, setBankAccountNumber] = useState<string>("");
   const [bankReferenceNumber, setBankReferenceNumber] = useState<string>("");
+
+  // Load existing customers on component mount
+  useEffect(() => {
+    const fetchCustomers = async () => {
+      try {
+        const response = await fetch(`/api/customers?storeId=${storeId}`);
+        if (response.ok) {
+          const data = await response.json();
+          setExistingCustomers(data);
+        }
+      } catch (error) {
+        console.error("Error fetching customers:", error);
+      }
+    };
+
+    fetchCustomers();
+  }, [storeId]);
+
   // --- Size Modal State ---
   const [showSizeModal, setShowSizeModal] = useState(false);
   const [tempProductToAdd, setTempProductToAdd] = useState<Product | null>(
@@ -162,10 +187,18 @@ export default function EnhancedSizeModalClient({
 
   const handlePayment = () => {
     if (cart.length === 0) return;
-    if (!customerName.trim()) {
+
+    if (customerType === "new" && !customerName.trim()) {
       alert("Please enter a customer name.");
       return;
     }
+
+    if (customerType === "existing" && !selectedCustomerId) {
+      alert("Please select a customer.");
+      return;
+    }
+
+    // Additional validation for the payment method amounts
     if (paymentMethod === "split") {
       const enteredTotal = cashAmount + bankAmount;
       if (enteredTotal !== total) {
@@ -247,6 +280,7 @@ export default function EnhancedSizeModalClient({
           paymentSplitParams,
           advanceSaleParams,
           bankDetailsParams,
+          selectedCustomerId || undefined,
         );
 
         if (result.success) {
@@ -451,20 +485,90 @@ export default function EnhancedSizeModalClient({
 
               <div className="bg-white rounded-lg shadow-sm border p-6">
                 <label className="block text-sm font-medium text-black mb-2">
-                  Customer Name *
+                  Customer Type
                 </label>
-                <div className="flex items-center gap-3">
-                  <div className="bg-gray-100 p-3 rounded">
-                    <User className="text-gray-700" size={20} />
-                  </div>
-                  <input
-                    type="text"
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    placeholder="Required - enter customer name"
-                    className="flex-1 border border-gray-300 rounded px-4 py-3 focus:border-yellow-500 outline-none text-black placeholder:text-gray-500"
-                  />
+                <div className="flex gap-4 mb-4">
+                  <label className="inline-flex items-center cursor-pointer">
+                    <input
+                      type="radio"
+                      name="customerType"
+                      checked={customerType === "new"}
+                      onChange={() => setCustomerType("new")}
+                      className="sr-only peer"
+                    />
+                    <div className="px-4 py-2 rounded-lg border-2 border-gray-200 bg-white font-bold text-black peer-checked:bg-yellow-400 peer-checked:text-black peer-checked:border-yellow-500 transition-colors">
+                      New Customer
+                    </div>
+                  </label>
+                  <label className="inline-flex items-center cursor-pointer">
+                    <input
+                      type="radio"
+                      name="customerType"
+                      checked={customerType === "existing"}
+                      onChange={() => setCustomerType("existing")}
+                      className="sr-only peer"
+                    />
+                    <div className="px-4 py-2 rounded-lg border-2 border-gray-200 bg-white font-bold text-black peer-checked:bg-yellow-400 peer-checked:text-black peer-checked:border-yellow-500 transition-colors">
+                      Existing Customer
+                    </div>
+                  </label>
                 </div>
+
+                {customerType === "new" ? (
+                  <div>
+                    <label className="block text-sm font-medium text-black mb-2">
+                      Customer Name *
+                    </label>
+                    <div className="flex items-center gap-3">
+                      <div className="bg-gray-100 p-3 rounded">
+                        <User className="text-gray-700" size={20} />
+                      </div>
+                      <input
+                        type="text"
+                        value={customerName}
+                        onChange={(e) => setCustomerName(e.target.value)}
+                        placeholder="Required - enter customer name"
+                        className="flex-1 border border-gray-300 rounded px-4 py-3 focus:border-yellow-500 outline-none text-black placeholder:text-gray-500"
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block text-sm font-medium text-black mb-2">
+                      Select Customer *
+                    </label>
+                    <div className="flex items-center gap-3">
+                      <div className="bg-gray-100 p-3 rounded">
+                        <User className="text-gray-700" size={20} />
+                      </div>
+                      <select
+                        value={selectedCustomerId || ""}
+                        onChange={(e) => {
+                          const customerId = e.target.value;
+                          setSelectedCustomerId(customerId);
+                          if (customerId) {
+                            const customer = existingCustomers.find(
+                              (c) => c.id === customerId,
+                            );
+                            if (customer) {
+                              setCustomerName(customer.name);
+                            }
+                          } else {
+                            setCustomerName("");
+                          }
+                        }}
+                        className="flex-1 border border-gray-300 rounded px-4 py-3 focus:border-yellow-500 outline-none text-black bg-white"
+                      >
+                        <option value="">Choose a customer</option>
+                        {existingCustomers.map((customer) => (
+                          <option key={customer.id} value={customer.id}>
+                            {customer.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -570,7 +674,8 @@ export default function EnhancedSizeModalClient({
                 </div>
 
                 {/* Right: Scrollable Order Summary (now matches product/cart list style) */}
-                <div className="lg:col-span-1">
+                {/* Right: Order Summary - Fixed Height and Sticky Footer */}
+                <div className="lg:col-span-1 h-[calc(100vh-140px)] flex flex-col bg-white rounded-lg shadow-sm border overflow-hidden">
                   <div className="bg-white rounded-lg shadow-sm border overflow-hidden">
                     <div className="overflow-y-auto max-h-[calc(100vh-480px)] lg:max-h-[calc(100vh-380px)] scrollbar-thin scrollbar-thumb-gray-400 scrollbar-track-gray-100 pr-2 -mr-2">
                       {/* Store, Credit, Online toggles */}
@@ -679,7 +784,7 @@ export default function EnhancedSizeModalClient({
                                 setCashAmount(total);
                                 setBankAmount(0);
                               }}
-                              className={`py-3 px-4 rounded border font-medium text-black ${
+                              className={`py-2 px-3 rounded border font-medium text-black ${
                                 paymentMethod === "full_cash"
                                   ? "bg-yellow-50 border-yellow-500"
                                   : "border-gray-300 hover:bg-gray-50"
@@ -707,7 +812,7 @@ export default function EnhancedSizeModalClient({
                                 setCashAmount(total / 2);
                                 setBankAmount(total / 2);
                               }}
-                              className={`py-3 px-4 rounded border font-medium text-black col-span-2 ${
+                              className={`py-2 px-3 rounded border font-medium text-black col-span-2 ${
                                 paymentMethod === "split"
                                   ? "bg-yellow-50 border-yellow-500"
                                   : "border-gray-300 hover:bg-gray-50"
@@ -721,7 +826,7 @@ export default function EnhancedSizeModalClient({
                                 setCashAmount(0);
                                 setBankAmount(0);
                               }}
-                              className={`py-3 px-4 rounded border font-medium text-black col-span-2 ${
+                              className={`py-2 px-3 rounded border font-medium text-black col-span-2 ${
                                 paymentMethod === "advance"
                                   ? "bg-yellow-50 border-yellow-500"
                                   : "border-gray-300 hover:bg-gray-50"
@@ -929,17 +1034,17 @@ export default function EnhancedSizeModalClient({
                               </div>
                             </div>
                           )}
-                        </div>
-
-                        <div className="pt-6 pb-2">
                           <button
                             onClick={handlePayment}
                             disabled={
                               isPending ||
                               cart.length === 0 ||
-                              !customerName.trim()
+                              (customerType === "new" &&
+                                !customerName.trim()) ||
+                              (customerType === "existing" &&
+                                !selectedCustomerId)
                             }
-                            className="w-full bg-yellow-400 hover:bg-yellow-500 text-black font-bold py-4 rounded-lg text-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors sticky bottom-0 bg-white z-10"
+                            className="w-full bg-yellow-400 hover:bg-yellow-500 text-black font-bold py-4 rounded-lg text-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors"
                           >
                             {isPending && (
                               <Loader2 className="animate-spin" size={22} />
@@ -948,6 +1053,28 @@ export default function EnhancedSizeModalClient({
                               ? "Processing..."
                               : "Confirm & Place Order"}
                           </button>
+                        </div>
+
+                        <div className="pt-6 pb-2">
+                          {/* <button
+                            onClick={handlePayment}
+                            disabled={
+                              isPending ||
+                              cart.length === 0 ||
+                              (customerType === "new" &&
+                                !customerName.trim()) ||
+                              (customerType === "existing" &&
+                                !selectedCustomerId)
+                            }
+                            className="w-full bg-yellow-400 hover:bg-yellow-500 text-black font-bold py-4 rounded-lg text-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors"
+                          >
+                            {isPending && (
+                              <Loader2 className="animate-spin" size={22} />
+                            )}
+                            {isPending
+                              ? "Processing..."
+                              : "Confirm & Place Order old "}
+                          </button> */}
                         </div>
                       </div>
                     </div>

@@ -130,7 +130,17 @@
       "Bash(grep -r \"CREATE TABLE\" migrations/00*.sql)",
       "Bash(find . -name \"*.sql\" -exec grep -H -n \"CREATE TABLE\" {} ;)",
       "Bash(grep -r \"CREATE TABLE\" migrations/001* migrations/002* migrations/003* migrations/004*)",
-      "Bash(find . -name \"*.sql\" -exec grep -l \"store_id.*UUID.*NOT NULL\" {} ;)"
+      "Bash(find . -name \"*.sql\" -exec grep -l \"store_id.*UUID.*NOT NULL\" {} ;)",
+      "Bash(dir migrations /s)",
+      "Bash(findstr customer)",
+      "Bash(find . -name \"*.sql\" -exec grep -l \"CREATE TABLE.*customers\" {} ;)",
+      "Bash(npm run dev)",
+      "Bash(npm install clsx tailwind-merge)",
+      "Bash(npm install clsx tailwind-merge --save)",
+      "Bash(find . -name \"*.sql\" -exec grep -l \"customer\\\\|total_spent\" {} ;)",
+      "Bash(find . -name \"*.sql\" -exec grep -l \"customers\" {} ;)",
+      "Bash(powershell Remove-Item -Recurse -Force \"app/\\(store\\)/vendors\")",
+      "Bash(del \"app\\\\\\\\\\(store\\)\\\\vendors\\\\*\")"
     ]
   }
 }

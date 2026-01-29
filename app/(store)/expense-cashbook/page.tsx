@@ -293,8 +293,8 @@ const ExpenseCashbookPage = () => {
               </div>
               <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                 <DialogTrigger asChild>
-                  <Button>
-                    <Plus className="h-4 w-4 mr-2" />
+                  <Button className="text-black">
+                    <Plus className="h-4 w-4 mr-2 text-black" />
                     Add Expense
                   </Button>
                 </DialogTrigger>
@@ -344,7 +344,7 @@ const ExpenseCashbookPage = () => {
                           <SelectTrigger>
                             <SelectValue placeholder="Select category" />
                           </SelectTrigger>
-                          <SelectContent>
+                          <SelectContent className="bg-black">
                             <SelectItem value="petty_cash">
                               Petty Cash
                             </SelectItem>
