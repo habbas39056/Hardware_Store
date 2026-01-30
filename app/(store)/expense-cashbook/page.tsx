@@ -112,7 +112,7 @@ const ExpenseCashbookPage = () => {
           payment_method: expense.payment_method,
           date_spent: expense.date_spent,
           description: expense.description,
-          created_by_name: expense.profiles?.full_name ?? "Unknown",
+          created_by_name: expense.profiles?.[0]?.full_name ?? "Unknown",
         }));
         setExpenses(formattedData);
       }
