@@ -95,10 +95,7 @@ const ExpenseCashbookPage = () => {
           date_spent,
           description,
           created_by,
-          profiles:profiles!expense_cashbook_created_by_fkey (
-    full_name
-  )
-
+          profiles (full_name)
         `,
         )
         .eq("store_id", profile.store_id)
@@ -110,12 +107,12 @@ const ExpenseCashbookPage = () => {
         const formattedData = data.map((expense) => ({
           id: expense.id,
           expense_name: expense.expense_name,
-          amount: parseFloat(expense.amount),
+          amount: parseFloat(expense.amount) || 0,
           category: expense.category,
           payment_method: expense.payment_method,
           date_spent: expense.date_spent,
           description: expense.description,
-          created_by_name: expense.profiles?.[0]?.full_name ?? "Unknown",
+          created_by_name: expense.profiles?.full_name ?? "Unknown",
         }));
         setExpenses(formattedData);
       }

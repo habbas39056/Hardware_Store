@@ -167,7 +167,7 @@ export default function WarehouseSaleDetail() {
   };
 
   const handlePrintReceipt = () => {
-    window.print();
+    window.open(`/warehouse-sales/print/${params.id}`, '_blank');
   };
 
   if (loading) {

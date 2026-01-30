@@ -138,8 +138,46 @@ const PaymentOutPage = () => {
 
       if (returnError) throw returnError;
 
-      // Combine both arrays
-      const data = [...(grnPayments || []), ...(returnPayments || [])];
+      // Query for expense_cashbook entries
+      const { data: expensePayments, error: expenseError } = await supabase
+        .from("expense_cashbook")
+        .select(
+          `
+          id,
+          expense_name,
+          amount,
+          payment_method,
+          date_spent,
+          description,
+          created_at
+        `,
+        )
+        .eq("store_id", profile.store_id)
+        .order("date_spent", { ascending: false });
+
+      if (expenseError) throw expenseError;
+
+      // Transform expense entries to match the PaymentOutLog interface
+      const transformedExpenses = expensePayments?.map((expense) => ({
+        id: expense.id,
+        po_id: null,
+        grn_id: null,
+        sales_return_id: null,
+        vendor_name: expense.expense_name, // Use expense name as vendor name
+        total_payable: parseFloat(expense.amount) || 0,
+        amount_paid: parseFloat(expense.amount) || 0,
+        remaining_balance: 0, // Expenses are typically paid immediately
+        cash_amount: expense.payment_method === 'cash' ? parseFloat(expense.amount) || 0 : 0,
+        bank_amount: expense.payment_method !== 'cash' ? parseFloat(expense.amount) || 0 : 0,
+        status: "paid", // Expenses are typically paid immediately
+        payment_ref: `Expense: ${expense.description || ''}`.trim(),
+        expected_payment_date: expense.date_spent,
+        actual_payment_date: expense.date_spent,
+        created_at: expense.created_at,
+      })) || [];
+
+      // Combine all arrays
+      const data = [...(grnPayments || []), ...(returnPayments || []), ...transformedExpenses];
 
       // Sort combined data by created_at in descending order
       data.sort(
@@ -353,19 +391,24 @@ const PaymentOutPage = () => {
                 <tbody className="bg-white divide-y divide-gray-200">
                   {filteredPayments.map((payment, index) => {
                     const isReturn = payment.sales_return_id !== null;
+                    const isExpense = payment.po_id === null && payment.grn_id === null && payment.sales_return_id === null;
                     const paymentType = isReturn
                       ? "Return Refund"
+                      : isExpense
+                      ? "Expense"
                       : "Vendor Payment";
+
+                    const badgeColor = isReturn
+                      ? "bg-red-100 text-red-800"
+                      : isExpense
+                      ? "bg-purple-100 text-purple-800"
+                      : "bg-blue-100 text-blue-800";
 
                     return (
                       <tr key={index}>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                           <span
-                            className={`px-2 py-1 rounded-full text-xs font-medium ${
-                              isReturn
-                                ? "bg-red-100 text-red-800"
-                                : "bg-blue-100 text-blue-800"
-                            }`}
+                            className={`px-2 py-1 rounded-full text-xs font-medium ${badgeColor}`}
                           >
                             {paymentType}
                           </span>
@@ -396,6 +439,10 @@ const PaymentOutPage = () => {
                           {payment.payment_ref ||
                             (payment.sales_return_id
                               ? `Return #${payment.sales_return_id.substring(0, 8)}...`
+                              : payment.po_id
+                              ? `PO #${payment.po_id.substring(0, 8)}...`
+                              : payment.grn_id
+                              ? `GRN #${payment.grn_id.substring(0, 8)}...`
                               : `-`)}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
@@ -431,6 +478,9 @@ const PaymentOutPage = () => {
                                   }
                                 };
                                 fetchAndNavigate();
+                              } else if (isExpense) {
+                                // For expenses, navigate to the expense page
+                                router.push('/expense-cashbook');
                               } else {
                                 router.push(
                                   `/store-receive-purchase/${payment.grn_id}`,

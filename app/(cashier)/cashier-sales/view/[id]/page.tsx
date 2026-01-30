@@ -162,7 +162,7 @@ export default function CashierSaleDetail() {
   };
 
   const handlePrintReceipt = () => {
-    window.print();
+    window.open(`/cashier-sales/print/${saleId}`, '_blank');
   };
 
   if (loading) {
