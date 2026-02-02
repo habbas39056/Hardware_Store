@@ -292,33 +292,9 @@ export default function EditProductForm({
         ? existingImages.shiny_finish_image_url
         : existingImages.textured_finish_image_url;
 
-    // For wood products, we don't show color and treatment options, only the image upload
+    // For wood products, we don't show color and treatment options or image uploads
     if (productType === "wood") {
-      return (
-        <div className="space-y-4 p-4 rounded-xl border-2 border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
-          <h4 className="text-xs font-black uppercase tracking-wider border-b border-black pb-1 flex justify-between items-center">
-            {side === "front" ? "Front Side" : "Back Side"} Image
-            {hasExisting && (
-              <span className="text-[8px] bg-green-100 text-green-700 px-1 rounded">
-                IMAGE SAVED
-              </span>
-            )}
-          </h4>
-          <div className="grid grid-cols-1 gap-3">
-            <div className="pt-2 border-t border-dashed border-black">
-              <label className="block text-[10px] font-black uppercase mb-1">
-                Update {side} Image
-              </label>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => handleFileChange(e, `${side}_image`)}
-                className="w-full text-[10px] font-bold"
-              />
-            </div>
-          </div>
-        </div>
-      );
+      return null; // Don't render anything for wood items
     } else {
       // For other product types (sheet), show the full options
       return (

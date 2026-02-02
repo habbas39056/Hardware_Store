@@ -204,26 +204,9 @@ export default function AddProductForm({
   };
 
   const renderSideSpecs = (side: "front" | "back") => {
-    // For wood products, we don't show color and treatment options, only the image upload
+    // For wood products, we don't show color and treatment options or image uploads
     if (productType === "wood") {
-      return (
-        <div className="space-y-4 p-6 rounded-xl border-2 border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
-          <h4 className="text-md font-black uppercase tracking-wider border-b-2 border-black pb-2">
-            {side === "front" ? "Front Side" : "Back Side"} Image
-          </h4>
-          <div className="grid grid-cols-1 gap-4">
-            <div className="space-y-1 pt-2">
-              <label className="text-xs font-black uppercase">Side Image</label>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => handleFileChange(e, `${side}_image`)}
-                className="w-full text-xs font-bold"
-              />
-            </div>
-          </div>
-        </div>
-      );
+      return null; // Don't render anything for wood items
     } else {
       // For other product types (sheet), show the full options
       const prefix = side === "front" ? "front_" : "back_";

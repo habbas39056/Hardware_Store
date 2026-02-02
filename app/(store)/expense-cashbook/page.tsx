@@ -39,6 +39,7 @@ interface ExpenseCashbook {
   payment_method: string;
   date_spent: string;
   description: string;
+  expense_type: string;
   created_by_name: string;
 }
 
@@ -56,6 +57,7 @@ const ExpenseCashbookPage = () => {
     amount: "",
     category: "",
     paymentMethod: "",
+    expenseType: "",
     dateSpent: new Date().toISOString().split("T")[0],
     description: "",
   });
@@ -134,6 +136,7 @@ const ExpenseCashbookPage = () => {
           amount: parseFloat(expense.amount) || 0,
           category: expense.category,
           payment_method: expense.payment_method,
+          expense_type: expense.expense_type || "other",
           date_spent: expense.date_spent,
           description: expense.description,
           created_by_name: expense.profiles?.[0]?.full_name ?? "Unknown",
@@ -157,6 +160,7 @@ const ExpenseCashbookPage = () => {
       (expense) =>
         expense.expense_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         expense.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        expense.expense_type.toLowerCase().includes(searchTerm.toLowerCase()) ||
         expense.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
         false,
     );
@@ -180,6 +184,7 @@ const ExpenseCashbookPage = () => {
         amount: parseFloat(expenseData.amount),
         category: expenseData.category,
         payment_method: expenseData.paymentMethod,
+        expense_type: expenseData.expenseType || "other",
         date_spent: expenseData.dateSpent,
         description: expenseData.description,
         store_id: storeId,
@@ -195,6 +200,7 @@ const ExpenseCashbookPage = () => {
         amount: "",
         category: "",
         paymentMethod: "",
+        expenseType: "",
         dateSpent: new Date().toISOString().split("T")[0],
         description: "",
       });
@@ -349,7 +355,7 @@ const ExpenseCashbookPage = () => {
                         placeholder="Enter amount..."
                       />
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                       <div>
                         <Label htmlFor="category">Category</Label>
                         <Select
@@ -377,6 +383,27 @@ const ExpenseCashbookPage = () => {
                               Maintenance
                             </SelectItem>
                             <SelectItem value="marketing">Marketing</SelectItem>
+                            <SelectItem value="other">Other</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div>
+                        <Label htmlFor="expenseType">Expense Type</Label>
+                        <Select
+                          value={expenseData.expenseType}
+                          onValueChange={(value) =>
+                            setExpenseData({
+                              ...expenseData,
+                              expenseType: value,
+                            })
+                          }
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select type" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="direct">Direct</SelectItem>
+                            <SelectItem value="indirect">Indirect</SelectItem>
                             <SelectItem value="other">Other</SelectItem>
                           </SelectContent>
                         </Select>
@@ -452,7 +479,8 @@ const ExpenseCashbookPage = () => {
                           !expenseData.expenseName ||
                           !expenseData.amount ||
                           !expenseData.category ||
-                          !expenseData.paymentMethod
+                          !expenseData.paymentMethod ||
+                          !expenseData.expenseType
                         }
                       >
                         Add Expense
@@ -484,6 +512,9 @@ const ExpenseCashbookPage = () => {
                       Category
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Expense Type
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Payment Method
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -511,6 +542,17 @@ const ExpenseCashbookPage = () => {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                         {expense.category}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        <span className={`px-2 py-1 rounded-full text-xs font-semibold ${
+                          expense.expense_type === 'direct'
+                            ? 'bg-green-100 text-green-800'
+                            : expense.expense_type === 'indirect'
+                              ? 'bg-blue-100 text-blue-800'
+                              : 'bg-gray-100 text-gray-800'
+                        }`}>
+                          {expense.expense_type.charAt(0).toUpperCase() + expense.expense_type.slice(1)}
+                        </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                         {expense.payment_method}
