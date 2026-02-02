@@ -120,6 +120,7 @@ const ExpenseCashbookPage = () => {
           payment_method,
           date_spent,
           description,
+          expense_type,
           created_by,
           profiles (full_name)
         `,
