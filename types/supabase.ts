@@ -67,6 +67,10 @@ export interface Customer {
   address?: string;
   total_spent?: number;
   total_credit_due?: number;
+  opening_balance?: number;
+  credit_limit?: number;
+  credit_taken?: number;
+  credit_available?: number;
   created_at: string;
 }
 

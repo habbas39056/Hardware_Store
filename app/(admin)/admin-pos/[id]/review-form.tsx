@@ -118,12 +118,12 @@ export default function POReviewForm({ po }: { po: any }) {
       <div className="bg-white p-4 rounded-xl border-2 border-slate-200 shadow-sm">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className={`h-10 w-10 rounded-lg flex items-center justify-center ${
+            <div className={`h-10 w-10 rounded-lg flex items-center justify-center font-bold text-sm ${
               po.priority === "high"
                 ? "bg-red-100 text-red-800 border border-red-200"
                 : "bg-green-100 text-green-800 border border-green-200"
             }`}>
-              {po.priority === "high" ? "🔥" : "✅"}
+              {po.priority === "high" ? "H" : "L"}
             </div>
             <div>
               <p className="text-xs font-black text-slate-500 uppercase tracking-wider">

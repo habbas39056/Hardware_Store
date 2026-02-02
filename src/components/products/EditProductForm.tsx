@@ -17,9 +17,9 @@ export default function EditProductForm({
   onSuccess,
   onCancel,
 }: EditProductFormProps) {
-  const [productType, setProductType] = useState<"hardware" | "sheet" | "pvc" | "wood" | null>(
-    product.product_type as any
-  );
+  const [productType, setProductType] = useState<
+    "hardware" | "sheet" | "pvc" | "wood" | null
+  >(product.product_type as any);
 
   const [formData, setFormData] = useState({
     name: product.name || "",
@@ -78,7 +78,10 @@ export default function EditProductForm({
             ? JSON.parse(product.specifications)
             : product.specifications;
 
-        if (product.product_type === "sheet" || product.product_type === "wood") {
+        if (
+          product.product_type === "sheet" ||
+          product.product_type === "wood"
+        ) {
           const front = specs.front_side || {};
           const back = specs.back_side || {};
 
@@ -97,19 +100,36 @@ export default function EditProductForm({
             thickness: specs.dimensions?.thickness || "",
             width: specs.dimensions?.width || "", // Additional field for wood
             // For wood products, use the main color field; for others use front_color
-            front_color: product.product_type === "wood" ? specs.color || "" : front.color || specs.color || "",
-            front_treatment: product.product_type === "wood" ? "" :
-              front.treatment || (specs.lamination === "yes" ? "lamination" : ""),
-            front_finish: product.product_type === "wood" ? "" : front.finish || specs.finish_type || "",
-            front_wood_type: product.product_type === "wood" ? "" : front.wood_type || "",
+            front_color:
+              product.product_type === "wood"
+                ? specs.color || ""
+                : front.color || specs.color || "",
+            front_treatment:
+              product.product_type === "wood"
+                ? ""
+                : front.treatment ||
+                  (specs.lamination === "yes" ? "lamination" : ""),
+            front_finish:
+              product.product_type === "wood"
+                ? ""
+                : front.finish || specs.finish_type || "",
+            front_wood_type:
+              product.product_type === "wood" ? "" : front.wood_type || "",
             back_color: product.product_type === "wood" ? "" : back.color || "",
-            back_treatment: product.product_type === "wood" ? "" : back.treatment || "",
-            back_finish: product.product_type === "wood" ? "" : back.finish || "",
-            back_wood_type: product.product_type === "wood" ? "" : back.wood_type || "",
+            back_treatment:
+              product.product_type === "wood" ? "" : back.treatment || "",
+            back_finish:
+              product.product_type === "wood" ? "" : back.finish || "",
+            back_wood_type:
+              product.product_type === "wood" ? "" : back.wood_type || "",
           }));
         }
 
-        if ((product.product_type === "hardware" || product.product_type === "pvc") && specs.units) {
+        if (
+          (product.product_type === "hardware" ||
+            product.product_type === "pvc") &&
+          specs.units
+        ) {
           setFormData((prev) => ({
             ...prev,
             primary_unit: specs.units.primary_unit || "pcs",
@@ -129,7 +149,7 @@ export default function EditProductForm({
   }, [product]);
 
   const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
   ) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
@@ -137,7 +157,7 @@ export default function EditProductForm({
 
   const handleFileChange = (
     e: React.ChangeEvent<HTMLInputElement>,
-    key: string
+    key: string,
   ) => {
     if (e.target.files && e.target.files[0]) {
       setImages((prev) => ({ ...prev, [key]: e.target.files![0] }));
@@ -198,7 +218,7 @@ export default function EditProductForm({
             thickness: formData.thickness,
             size: formData.size,
             length: productType === "wood" ? formData.size : undefined, // Additional size options for wood
-            width: productType === "wood" ? formData.width : undefined,  // Additional size options for wood
+            width: productType === "wood" ? formData.width : undefined, // Additional size options for wood
           },
           grading: formData.grading,
           // Legacy keys for DB Compatibility
@@ -215,37 +235,39 @@ export default function EditProductForm({
             : existingImages.textured_finish_image_url,
 
           // STRUCTURE FOR BOTH WOOD AND SHEET PRODUCTS
-          ...(productType === "wood" ? {
-            // For wood, we keep simplified structure with minimal front/back info, only for image support
-            front_side: {},
-            back_side: {},
-          } : {
-            // For sheets, keep the detailed structure
-            front_side: {
-              color: formData.front_color,
-              treatment: formData.front_treatment,
-              finish:
-                formData.front_treatment === "lamination"
-                  ? formData.front_finish
-                  : null,
-              wood_type:
-                formData.front_treatment === "veneering"
-                  ? formData.front_wood_type
-                  : null,
-            },
-            back_side: {
-              color: formData.back_color,
-              treatment: formData.back_treatment,
-              finish:
-                formData.back_treatment === "lamination"
-                  ? formData.back_finish
-                  : null,
-              wood_type:
-                formData.back_treatment === "veneering"
-                  ? formData.back_wood_type
-                  : null,
-            },
-          }),
+          ...(productType === "wood"
+            ? {
+                // For wood, we keep simplified structure with minimal front/back info, only for image support
+                front_side: {},
+                back_side: {},
+              }
+            : {
+                // For sheets, keep the detailed structure
+                front_side: {
+                  color: formData.front_color,
+                  treatment: formData.front_treatment,
+                  finish:
+                    formData.front_treatment === "lamination"
+                      ? formData.front_finish
+                      : null,
+                  wood_type:
+                    formData.front_treatment === "veneering"
+                      ? formData.front_wood_type
+                      : null,
+                },
+                back_side: {
+                  color: formData.back_color,
+                  treatment: formData.back_treatment,
+                  finish:
+                    formData.back_treatment === "lamination"
+                      ? formData.back_finish
+                      : null,
+                  wood_type:
+                    formData.back_treatment === "veneering"
+                      ? formData.back_wood_type
+                      : null,
+                },
+              }),
         };
       }
       fd.append("specifications", JSON.stringify(specs));
@@ -413,7 +435,11 @@ export default function EditProductForm({
               value={restockPcs}
               onChange={(e) => setRestockPcs(e.target.value)}
               className="w-full border-2 border-black p-4 rounded-xl font-bold text-xl"
-              placeholder={productType === "hardware" || productType === "pvc" ? "+ Add Pieces" : "+ Add Items"}
+              placeholder={
+                productType === "hardware" || productType === "pvc"
+                  ? "+ Add Pieces"
+                  : "+ Add Items"
+              }
             />
           </div>
         </div>

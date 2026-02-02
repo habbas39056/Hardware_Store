@@ -122,7 +122,7 @@ const ExpenseCashbookPage = () => {
           profiles (full_name)
         `,
         )
-        .eq("store_id", profile.store_id)
+        .eq("store_id", effectiveStoreId)
         .order("date_spent", { ascending: false });
 
       if (error) throw error;
@@ -221,7 +221,7 @@ const ExpenseCashbookPage = () => {
       if (error) throw error;
 
       alert("Expense deleted successfully!");
-      fetchExpenses(storeId); // Refresh data
+      fetchExpenses(storeId || undefined); // Refresh data
     } catch (error) {
       console.error("Error deleting expense:", error);
       alert("Error deleting expense: " + (error as Error).message);
@@ -307,7 +307,7 @@ const ExpenseCashbookPage = () => {
                 />
               </div>
               <div className="flex flex-wrap gap-2">
-                <CreditManagementForm storeId={profile.store_id} />
+                <CreditManagementForm storeId={storeId || ""} />
                 <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                   <DialogTrigger asChild>
                     <Button className="text-black">

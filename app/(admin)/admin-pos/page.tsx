@@ -26,6 +26,7 @@ interface PurchaseOrderWithItems extends PurchaseOrder {
   profiles: {
     full_name: string | null;
   } | null;
+  priority?: string;
 }
 
 export default async function AdminPOPage({
@@ -324,8 +325,7 @@ export default async function AdminPOPage({
                               : "bg-green-100 text-green-800 border-green-200"
                           }`}
                         >
-                          {po.priority === "high" ? "" : ""}
-                          {po.priority.toUpperCase()}
+                          {(po.priority || "low").toUpperCase()}
                         </span>
                       </td>
 
