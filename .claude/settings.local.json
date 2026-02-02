@@ -140,7 +140,10 @@
       "Bash(find . -name \"*.sql\" -exec grep -l \"customer\\\\|total_spent\" {} ;)",
       "Bash(find . -name \"*.sql\" -exec grep -l \"customers\" {} ;)",
       "Bash(powershell Remove-Item -Recurse -Force \"app/\\(store\\)/vendors\")",
-      "Bash(del \"app\\\\\\\\\\(store\\)\\\\vendors\\\\*\")"
+      "Bash(del \"app\\\\\\\\\\(store\\)\\\\vendors\\\\*\")",
+      "Bash(dir \"app/\\(store\\)/pos/[id]\" /s)",
+      "Bash(dir appapi /s)",
+      "Bash(dir \"app/api\")"
     ]
   }
 }

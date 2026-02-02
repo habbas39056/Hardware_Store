@@ -542,6 +542,7 @@ export async function getPOsWithImageRefs(): Promise<
         admin_note,
         store_id,
         created_by,
+        priority,
         vendor_id,
         vendor_name,
         vendor_price,

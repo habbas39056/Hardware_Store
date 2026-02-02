@@ -14,6 +14,7 @@ export type CreatePOWithVendorInput = {
   new_vendor_name?: string; // New vendor name (if creating new)
   new_vendor_phone?: string;
   new_vendor_email?: string;
+  priority?: string; // Priority level: 'high' or 'low'
   items: Array<{
     product_id: string;
     requested_quantity: number;
@@ -104,11 +105,11 @@ export async function createPOWithVendor(
   }
 
   try {
-    // Generate PO number
-    const timestamp = Date.now();
-    const poNumber = `PO-${timestamp}`;
+    // Generate PO number using the proper generator function
+    const { generatePONumber } = await import("@/lib/po-number-generator");
+    const poNumber = await generatePONumber();
 
-    // Insert purchase order with vendor information
+    // Insert purchase order with vendor information and priority
     const { data: newPO, error: poError } = await supabase
       .from("purchase_orders")
       .insert({
@@ -118,6 +119,7 @@ export async function createPOWithVendor(
         admin_note: input.notes || null,
         po_number: poNumber,
         vendor_id: vendorId || null, // Associate with vendor if selected
+        priority: input.priority || "low", // Set priority level
       })
       .select("id")
       .single();
@@ -126,12 +128,26 @@ export async function createPOWithVendor(
       throw new Error(`Failed to create purchase order: ${poError.message}`);
     }
 
-    // Insert purchase order items
-    const itemsToInsert = input.items.map((item) => ({
-      po_id: newPO.id,
-      product_id: item.product_id,
-      requested_qty: item.requested_quantity,
-      approved_qty: item.requested_quantity, // Initially set to requested quantity
+    // Insert purchase order items with product names
+    const itemsToInsert = await Promise.all(input.items.map(async (item) => {
+      // Fetch product name for each item
+      const { data: product, error: productError } = await supabase
+        .from("products")
+        .select("name")
+        .eq("id", item.product_id)
+        .single();
+
+      if (productError || !product) {
+        throw new Error(`Failed to fetch product name for product ID: ${item.product_id}`);
+      }
+
+      return {
+        po_id: newPO.id,
+        product_id: item.product_id,
+        product_name: product.name,
+        requested_qty: item.requested_quantity,
+        approved_qty: item.requested_quantity, // Initially set to requested quantity
+      };
     }));
 
     const { error: itemsError } = await supabase

@@ -37,6 +37,7 @@ export default async function POReviewPage({
       `
       *,
       po_number,
+      priority,
       purchase_order_items (
         *,
         products ( name, image_url, sku, current_stock )
@@ -185,6 +186,28 @@ export default async function POReviewPage({
                 </p>
                 <p className="font-bold text-slate-900 font-mono">
                   {po.store_id.substring(0, 8)}...
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-4">
+              <div className={`h-12 w-12 rounded-xl flex items-center justify-center border ${
+                po.priority === "high"
+                  ? "bg-red-100 text-red-800 border-red-200"
+                  : "bg-green-100 text-green-800 border-green-200"
+              }`}>
+                {po.priority === "high" ? "🔥" : "✅"}
+              </div>
+              <div>
+                <p className="text-xs font-black text-slate-400 uppercase tracking-wider">
+                  Priority
+                </p>
+                <p className={`font-bold ${
+                  po.priority === "high"
+                    ? "text-red-600"
+                    : "text-green-600"
+                }`}>
+                  {po.priority.toUpperCase()}
                 </p>
               </div>
             </div>

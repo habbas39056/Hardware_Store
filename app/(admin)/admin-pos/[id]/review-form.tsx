@@ -114,6 +114,41 @@ export default function POReviewForm({ po }: { po: any }) {
 
   return (
     <div className="space-y-8">
+      {/* Priority Indicator */}
+      <div className="bg-white p-4 rounded-xl border-2 border-slate-200 shadow-sm">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className={`h-10 w-10 rounded-lg flex items-center justify-center ${
+              po.priority === "high"
+                ? "bg-red-100 text-red-800 border border-red-200"
+                : "bg-green-100 text-green-800 border border-green-200"
+            }`}>
+              {po.priority === "high" ? "🔥" : "✅"}
+            </div>
+            <div>
+              <p className="text-xs font-black text-slate-500 uppercase tracking-wider">
+                Priority Level
+              </p>
+              <p className={`font-bold text-lg ${
+                po.priority === "high"
+                  ? "text-red-600"
+                  : "text-green-600"
+              }`}>
+                {po.priority.toUpperCase()} PRIORITY
+              </p>
+            </div>
+          </div>
+          <div className="text-right">
+            <p className="text-xs font-black text-slate-500 uppercase tracking-wider">
+              Order Date
+            </p>
+            <p className="font-bold text-slate-900">
+              {new Date(po.created_at).toLocaleDateString()}
+            </p>
+          </div>
+        </div>
+      </div>
+
       {/* Items Table */}
       <div className="overflow-x-auto">
         <table className="w-full">

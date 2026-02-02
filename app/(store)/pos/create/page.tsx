@@ -3,7 +3,10 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { createPO } from "@/app/actions/po-actions";
-import { createPOWithVendor, CreatePOWithVendorInput } from "@/app/actions/create-po-with-vendor";
+import {
+  createPOWithVendor,
+  CreatePOWithVendorInput,
+} from "@/app/actions/create-po-with-vendor";
 import { ServerActionResponse } from "@/types/supabase";
 import {
   Search,
@@ -48,33 +51,15 @@ export default function CreatePOPage() {
   const [selectedProduct, setSelectedProduct] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [notes, setNotes] = useState("");
-  const [vendorId, setVendorId] = useState("");
-  const [vendors, setVendors] = useState<{id: string, name: string}[]>([]);
-  const [showNewVendorForm, setShowNewVendorForm] = useState(false);
-  const [newVendorName, setNewVendorName] = useState("");
-  const [newVendorPhone, setNewVendorPhone] = useState("");
-  const [newVendorEmail, setNewVendorEmail] = useState("");
+  const [priority, setPriority] = useState("low");
 
-  // Fetch vendors and products
+  // Fetch products only
   useEffect(() => {
     const fetchData = async () => {
-      // Fetch vendors
-      try {
-        const vendorResponse = await fetch('/api/vendors');
-        const vendorData = await vendorResponse.json();
-        if (vendorData.success) {
-          setVendors(vendorData.vendors || []);
-        } else {
-          console.error('Failed to fetch vendors:', vendorData.error);
-        }
-      } catch (err) {
-        console.error('Error fetching vendors:', err);
-      }
-
       // Fetch products
       try {
         const productResponse = await fetch(
-          `/api/products?search=${encodeURIComponent(searchQuery)}`
+          `/api/products?search=${encodeURIComponent(searchQuery)}`,
         );
         const productData = await productResponse.json();
         if (productData.success) {
@@ -112,7 +97,7 @@ export default function CreatePOPage() {
     }
 
     const existingItemIndex = poItems.findIndex(
-      (item) => item.productId === selectedProduct
+      (item) => item.productId === selectedProduct,
     );
     if (existingItemIndex >= 0) {
       const updatedItems = [...poItems];
@@ -142,8 +127,8 @@ export default function CreatePOPage() {
     if (newQuantity <= 0) return;
     setPoItems(
       poItems.map((item) =>
-        item.id === id ? { ...item, requestedQuantity: newQuantity } : item
-      )
+        item.id === id ? { ...item, requestedQuantity: newQuantity } : item,
+      ),
     );
   };
 
@@ -163,22 +148,12 @@ export default function CreatePOPage() {
       // Prepare input for the server action
       const input: CreatePOWithVendorInput = {
         notes: notes || undefined,
-        items: poItems.map(item => ({
+        items: poItems.map((item) => ({
           product_id: item.productId,
-          requested_quantity: item.requestedQuantity
-        }))
+          requested_quantity: item.requestedQuantity,
+        })),
+        priority: priority || "low", // Add priority to the input
       };
-
-      // Add vendor information based on selection
-      if (vendorId) {
-        // Use existing vendor
-        input.vendor_id = vendorId;
-      } else if (showNewVendorForm && newVendorName && newVendorName.trim().length > 0) {
-        // Create new vendor
-        input.new_vendor_name = newVendorName.trim();
-        input.new_vendor_phone = newVendorPhone || undefined;
-        input.new_vendor_email = newVendorEmail || undefined;
-      }
 
       const result = await createPOWithVendor(input);
 
@@ -186,11 +161,7 @@ export default function CreatePOPage() {
         setSuccess(result.message || "Purchase order created successfully");
         setPoItems([]);
         setNotes("");
-        setVendorId("");
-        setNewVendorName("");
-        setNewVendorPhone("");
-        setNewVendorEmail("");
-        setShowNewVendorForm(false);
+        setPriority("low"); // Reset priority to default
         setTimeout(() => {
           router.push("/pos");
         }, 2000);
@@ -199,7 +170,7 @@ export default function CreatePOPage() {
       }
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "An unknown error occurred"
+        err instanceof Error ? err.message : "An unknown error occurred",
       );
     } finally {
       setLoading(false);
@@ -301,7 +272,7 @@ export default function CreatePOPage() {
                   <option value="">-- CHOOSE ITEM --</option>
                   {products
                     .filter(
-                      (p) => !poItems.some((item) => item.productId === p.id)
+                      (p) => !poItems.some((item) => item.productId === p.id),
                     )
                     .map((product) => (
                       <option
@@ -382,11 +353,11 @@ export default function CreatePOPage() {
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Optional notes for the admin..."
                 rows={4}
-                className="w-full p-4 border-2 border-gray-200 rounded-xl focus:border-black focus:ring-0 outline-none font-medium resize-none"
+                className="w-full p-4 border-2 border-gray-200 text-black rounded-xl focus:border-black focus:ring-0 outline-none font-medium resize-none"
               />
             </div>
 
-            {/* Vendor Selection */}
+            {/* Priority Selection */}
             <div className="bg-white p-6 rounded-3xl shadow-sm border-2 border-gray-200">
               <div className="flex items-center gap-2 mb-4">
                 <Package
@@ -395,87 +366,32 @@ export default function CreatePOPage() {
                   strokeWidth={2.5}
                 />
                 <h2 className="text-xl font-black text-slate-900 uppercase">
-                  Select Vendor
+                  Priority
                 </h2>
               </div>
 
               <div className="mb-4">
-                <label htmlFor="vendor-select" className="block text-sm font-bold text-slate-700 uppercase tracking-wider mb-2">
-                  Choose Vendor
+                <label
+                  htmlFor="priority-select"
+                  className="block text-sm font-bold text-slate-700 uppercase tracking-wider mb-2"
+                >
+                  Set Priority
                 </label>
                 <select
-                  id="vendor-select"
-                  value={vendorId}
-                  onChange={(e) => setVendorId(e.target.value)}
+                  id="priority-select"
+                  value={priority}
+                  onChange={(e) => setPriority(e.target.value)}
                   className="w-full px-4 py-4 border-2 border-gray-200 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-slate-900 bg-white cursor-pointer"
                 >
-                  <option value="">-- SELECT VENDOR --</option>
-                  {vendors.map((vendor) => (
-                    <option key={vendor.id} value={vendor.id}>
-                      {vendor.name}
-                    </option>
-                  ))}
+                  <option value="low">Low Priority</option>
+                  <option value="high">High Priority</option>
                 </select>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setShowNewVendorForm(!showNewVendorForm)}
-                className="w-full bg-gray-100 hover:bg-gray-200 text-slate-900 font-bold uppercase tracking-wide rounded-xl py-3 transition-all"
-              >
-                {showNewVendorForm ? "Cancel" : "+ Add New Vendor"}
-              </button>
-
-              {showNewVendorForm && (
-                <div className="mt-4 p-4 bg-slate-50 rounded-xl border border-slate-200">
-                  <h3 className="font-bold text-slate-900 uppercase tracking-wider mb-3">New Vendor Details</h3>
-
-                  <div className="space-y-3">
-                    <div>
-                      <label htmlFor="new-vendor-name" className="block text-sm font-bold text-slate-700 uppercase tracking-wider mb-1">
-                        Vendor Name *
-                      </label>
-                      <input
-                        id="new-vendor-name"
-                        type="text"
-                        value={newVendorName}
-                        onChange={(e) => setNewVendorName(e.target.value)}
-                        placeholder="Enter vendor name"
-                        className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-black focus:ring-0 outline-none font-bold uppercase"
-                        required
-                      />
-                    </div>
-
-                    <div>
-                      <label htmlFor="new-vendor-phone" className="block text-sm font-bold text-slate-700 uppercase tracking-wider mb-1">
-                        Phone Number
-                      </label>
-                      <input
-                        id="new-vendor-phone"
-                        type="tel"
-                        value={newVendorPhone}
-                        onChange={(e) => setNewVendorPhone(e.target.value)}
-                        placeholder="Enter phone number"
-                        className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-black focus:ring-0 outline-none font-bold"
-                      />
-                    </div>
-
-                    <div>
-                      <label htmlFor="new-vendor-email" className="block text-sm font-bold text-slate-700 uppercase tracking-wider mb-1">
-                        Email
-                      </label>
-                      <input
-                        id="new-vendor-email"
-                        type="email"
-                        value={newVendorEmail}
-                        onChange={(e) => setNewVendorEmail(e.target.value)}
-                        placeholder="Enter email address"
-                        className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-black focus:ring-0 outline-none font-bold lowercase"
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
+              <div className="text-xs text-slate-500">
+                High priority orders will appear at the top of the admin
+                dashboard
+              </div>
             </div>
           </div>
 
@@ -507,7 +423,7 @@ export default function CreatePOPage() {
                   <div className="space-y-3">
                     {poItems.map((item) => {
                       const product = products.find(
-                        (p) => p.id === item.productId
+                        (p) => p.id === item.productId,
                       );
                       return (
                         <div
@@ -543,7 +459,7 @@ export default function CreatePOPage() {
                               onClick={() =>
                                 handleQuantityChange(
                                   item.id,
-                                  item.requestedQuantity - 1
+                                  item.requestedQuantity - 1,
                                 )
                               }
                               disabled={item.requestedQuantity <= 1}
@@ -559,7 +475,7 @@ export default function CreatePOPage() {
                               onClick={() =>
                                 handleQuantityChange(
                                   item.id,
-                                  item.requestedQuantity + 1
+                                  item.requestedQuantity + 1,
                                 )
                               }
                               className="h-7 w-7 flex items-center justify-center rounded bg-black text-white hover:bg-slate-800 transition-colors"

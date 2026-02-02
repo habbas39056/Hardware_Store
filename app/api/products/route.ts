@@ -47,9 +47,9 @@ export async function GET(request: NextRequest) {
       `)
       .order('name', { ascending: true });
 
-    if (profileData.role === 'store_user') {
-      query = query.eq('store_id', profileData.store_id);
-    }
+    // Filter by store_id for all users (including admins viewing their own store)
+    // Admins who want to see all stores would use a different route or parameter
+    query = query.eq('store_id', profileData.store_id);
 
     // Add search filter if provided
     if (searchQuery) {

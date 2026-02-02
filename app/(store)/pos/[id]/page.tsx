@@ -40,6 +40,7 @@ export default async function StorePOViewPage({
       `
       *,
       po_number,
+      priority,
       purchase_order_items (
         id,
         requested_qty,
@@ -73,7 +74,7 @@ export default async function StorePOViewPage({
             <h1 className="text-3xl font-bold text-gray-900">
               Order {po.po_number || `#${po.id.slice(0, 8)}`}
             </h1>
-            <div className="flex items-center gap-3 mt-2 text-gray-500 text-sm">
+            <div className="flex flex-wrap items-center gap-3 mt-2 text-gray-500 text-sm">
               <span className="flex items-center gap-1">
                 <Calendar className="w-4 h-4" />
                 {new Date(po.created_at).toLocaleDateString()}
@@ -92,6 +93,17 @@ export default async function StorePOViewPage({
                 }`}
               >
                 {po.status.replace("_", " ")}
+              </span>
+              <span>•</span>
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wide
+                ${
+                  po.priority === "high"
+                    ? "bg-red-100 text-red-800"
+                    : "bg-green-100 text-green-800"
+                }`}
+              >
+                {po.priority.toUpperCase()} PRIORITY
               </span>
             </div>
           </div>
