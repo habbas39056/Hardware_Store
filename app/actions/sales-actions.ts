@@ -42,6 +42,12 @@ type AdvanceSaleParams = {
   expectedDeliveryDate?: string;
 };
 
+export type ProcessSaleResult = {
+  success: boolean;
+  saleId?: string;
+  error?: string;
+};
+
 export async function processSale(
   storeId: string,
   cart: CartItem[],
@@ -54,7 +60,7 @@ export async function processSale(
   advanceSaleParams?: AdvanceSaleParams,
   bankDetailsParams?: BankDetailsParams,
   saleCustomerId?: string,
-) {
+): Promise<ProcessSaleResult> {
   const supabase = await createClient();
 
   // Get the current user to determine if they are an admin
@@ -222,18 +228,27 @@ export async function processSale(
     ) {
       attempt++;
       if (attempt >= maxAttempts) {
-        throw new Error(
-          "Failed to create sale after " +
-            maxAttempts +
-            " attempts: " +
-            error.message,
-        );
+        return {
+          success: false,
+          error: "Failed to create sale after " + maxAttempts + " attempts: " + error.message,
+        };
       }
       // Wait a short time before retrying to allow any locks to be released
       await new Promise((resolve) => setTimeout(resolve, 100 * attempt));
     } else {
+      // Check if this is a credit limit exceeded error
+      if (error.message.includes("Credit limit exceeded")) {
+        return {
+          success: false,
+          error: error.message, // Return the original message which is already descriptive
+        };
+      }
+
       // If it's a different error, don't retry
-      throw new Error("Failed to create sale: " + error.message);
+      return {
+        success: false,
+        error: "Failed to create sale: " + error.message,
+      };
     }
   }
 

@@ -29,6 +29,7 @@ import {
   Receipt,
   Trash2,
 } from "lucide-react";
+import { CreditManagementForm } from "./credit-management-form";
 
 interface ExpenseCashbook {
   id: string;
@@ -49,6 +50,7 @@ const ExpenseCashbookPage = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [storeId, setStoreId] = useState<string | null>(null);
   const [expenseData, setExpenseData] = useState({
     expenseName: "",
     amount: "",
@@ -59,29 +61,51 @@ const ExpenseCashbookPage = () => {
   });
 
   useEffect(() => {
-    fetchExpenses();
+    const fetchProfileAndExpenses = async () => {
+      try {
+        const supabase = createClient();
+
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (!user) return;
+
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("store_id")
+          .eq("id", user.id)
+          .single();
+
+        if (profile?.store_id) {
+          setStoreId(profile.store_id);
+        }
+
+        fetchExpenses(profile?.store_id);
+      } catch (error) {
+        console.error("Error fetching profile:", error);
+        setLoading(false);
+      }
+    };
+
+    fetchProfileAndExpenses();
   }, []);
 
   useEffect(() => {
     filterExpenses();
   }, [searchTerm, expenses]);
 
-  const fetchExpenses = async () => {
+  const fetchExpenses = async (storeIdParam?: string) => {
     try {
       const supabase = createClient();
+
+      // Use the passed storeId or get it from state if not provided
+      const effectiveStoreId = storeIdParam || storeId;
+      if (!effectiveStoreId) return;
 
       const {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) return;
-
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("store_id")
-        .eq("id", user.id)
-        .single();
-
-      if (!profile) return;
 
       const { data, error } = await supabase
         .from("expense_cashbook")
@@ -149,13 +173,7 @@ const ExpenseCashbookPage = () => {
       } = await supabase.auth.getUser();
       if (!user) return;
 
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("store_id")
-        .eq("id", user.id)
-        .single();
-
-      if (!profile) return;
+      if (!storeId) return;
 
       const { error } = await supabase.from("expense_cashbook").insert({
         expense_name: expenseData.expenseName,
@@ -164,7 +182,7 @@ const ExpenseCashbookPage = () => {
         payment_method: expenseData.paymentMethod,
         date_spent: expenseData.dateSpent,
         description: expenseData.description,
-        store_id: profile.store_id,
+        store_id: storeId,
         created_by: user.id,
       });
 
@@ -203,7 +221,7 @@ const ExpenseCashbookPage = () => {
       if (error) throw error;
 
       alert("Expense deleted successfully!");
-      fetchExpenses(); // Refresh data
+      fetchExpenses(storeId); // Refresh data
     } catch (error) {
       console.error("Error deleting expense:", error);
       alert("Error deleting expense: " + (error as Error).message);
@@ -288,13 +306,15 @@ const ExpenseCashbookPage = () => {
                   className="pl-8 w-full sm:w-64"
                 />
               </div>
-              <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-                <DialogTrigger asChild>
-                  <Button className="text-black">
-                    <Plus className="h-4 w-4 mr-2 text-black" />
-                    Add Expense
-                  </Button>
-                </DialogTrigger>
+              <div className="flex flex-wrap gap-2">
+                <CreditManagementForm storeId={profile.store_id} />
+                <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button className="text-black">
+                      <Plus className="h-4 w-4 mr-2 text-black" />
+                      Add Expense
+                    </Button>
+                  </DialogTrigger>
                 <DialogContent>
                   <DialogHeader>
                     <DialogTitle>Add New Expense</DialogTitle>
@@ -442,6 +462,7 @@ const ExpenseCashbookPage = () => {
                 </DialogContent>
               </Dialog>
             </div>
+          </div>
           </div>
           <p className="text-sm text-gray-600 mt-2">
             Manual entry for petty cash expenses and other expenditures

@@ -12,6 +12,8 @@ export function CreateCustomerForm({ storeId }: { storeId: string }) {
     email: "",
     phone: "",
     address: "",
+    opening_balance: "",
+    credit_limit: "",
   });
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -34,6 +36,8 @@ export function CreateCustomerForm({ storeId }: { storeId: string }) {
           ...(formData.phone && { phone: formData.phone }), // Only add phone if it's not empty
           ...(formData.email && { email: formData.email }), // Only add email if it's not empty
           ...(formData.address && { address: formData.address }), // Only add address if it's not empty
+          ...(formData.opening_balance && { opening_balance: Number(formData.opening_balance) }), // Only add opening balance if it's not empty
+          ...(formData.credit_limit && { credit_limit: Number(formData.credit_limit) }), // Only add credit limit if it's not empty
         };
 
         await createCustomer(createData);
@@ -107,6 +111,38 @@ export function CreateCustomerForm({ storeId }: { storeId: string }) {
           rows={3}
           className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl focus:border-slate-900 focus:ring-0 outline-none font-bold text-slate-900 bg-white"
           placeholder="Enter customer address"
+        />
+      </div>
+
+      <div>
+        <label htmlFor="opening_balance" className="block text-sm font-bold text-slate-500 uppercase tracking-wider mb-2">
+          Opening Balance (Rs)
+        </label>
+        <input
+          type="number"
+          id="opening_balance"
+          name="opening_balance"
+          value={formData.opening_balance}
+          onChange={handleChange}
+          className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl focus:border-slate-900 focus:ring-0 outline-none font-bold text-slate-900 bg-white"
+          placeholder="0.00"
+          min="0"
+        />
+      </div>
+
+      <div>
+        <label htmlFor="credit_limit" className="block text-sm font-bold text-slate-500 uppercase tracking-wider mb-2">
+          Credit Limit (Rs)
+        </label>
+        <input
+          type="number"
+          id="credit_limit"
+          name="credit_limit"
+          value={formData.credit_limit}
+          onChange={handleChange}
+          className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl focus:border-slate-900 focus:ring-0 outline-none font-bold text-slate-900 bg-white"
+          placeholder="0.00"
+          min="0"
         />
       </div>
 

@@ -10,6 +10,8 @@ export type CreateCustomerInput = {
   phone?: string;
   email?: string;
   address?: string;
+  opening_balance?: number;
+  credit_limit?: number;
 };
 
 export type UpdateCustomerInput = {
@@ -17,6 +19,8 @@ export type UpdateCustomerInput = {
   email?: string;
   phone?: string;
   address?: string;
+  opening_balance?: number;
+  credit_limit?: number;
 };
 
 export async function getCustomers(storeId: string) {
@@ -199,6 +203,8 @@ export async function createCustomer(input: CreateCustomerInput) {
   if (input.phone !== undefined) insertData.phone = input.phone;
   if (input.email !== undefined) insertData.email = input.email;
   if (input.address !== undefined) insertData.address = input.address;
+  if (input.opening_balance !== undefined) insertData.opening_balance = input.opening_balance;
+  if (input.credit_limit !== undefined) insertData.credit_limit = input.credit_limit;
 
   const { data, error } = await supabase
     .from("customers")
@@ -321,6 +327,8 @@ export async function updateCustomer(
   if (input.phone !== undefined) updateData.phone = input.phone;
   if (input.email !== undefined) updateData.email = input.email;
   if (input.address !== undefined) updateData.address = input.address;
+  if (input.opening_balance !== undefined) updateData.opening_balance = input.opening_balance;
+  if (input.credit_limit !== undefined) updateData.credit_limit = input.credit_limit;
 
   try {
     if (Object.keys(updateData).length === 0) {

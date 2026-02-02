@@ -166,6 +166,28 @@ export default async function CustomerDetailPage({
                 <div className="font-bold text-slate-700">Credit Due</div>
                 <div className="font-black text-2xl text-red-600">Rs {customer.total_credit_due?.toFixed(2) || "0.00"}</div>
               </div>
+              <div className="flex justify-between items-center p-4 bg-slate-50 rounded-xl">
+                <div className="font-bold text-slate-700">Opening Balance</div>
+                <div className="font-black text-2xl text-blue-600">Rs {customer.opening_balance?.toFixed(2) || "0.00"}</div>
+              </div>
+              <div className="flex justify-between items-center p-4 bg-slate-50 rounded-xl">
+                <div className="font-bold text-slate-700">Credit Limit</div>
+                <div className="font-black text-2xl text-purple-600">Rs {customer.credit_limit?.toFixed(2) || "0.00"}</div>
+              </div>
+              <div className="flex justify-between items-center p-4 bg-slate-50 rounded-xl">
+                <div className="font-bold text-slate-700">Credit Taken</div>
+                <div className="font-black text-2xl text-orange-600">Rs {customer.credit_taken?.toFixed(2) || "0.00"}</div>
+              </div>
+              <div className={`flex justify-between items-center p-4 bg-slate-50 rounded-xl ${
+                (customer.credit_available || 0) < 0 ? 'bg-red-100' : 'bg-green-50'
+              }`}>
+                <div className="font-bold text-slate-700">Credit Available</div>
+                <div className={`font-black text-2xl ${
+                  (customer.credit_available || 0) < 0 ? 'text-red-600' : 'text-green-600'
+                }`}>
+                  Rs {customer.credit_available?.toFixed(2) || "0.00"}
+                </div>
+              </div>
             </div>
 
             <h2 className="text-xl font-black text-slate-900 uppercase tracking-tight mb-6 flex items-center gap-2">

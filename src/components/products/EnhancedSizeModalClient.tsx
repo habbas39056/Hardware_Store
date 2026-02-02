@@ -295,10 +295,25 @@ export default function EnhancedSizeModalClient({
           setCashAmount(total);
           setBankAmount(0);
           setShowCart(false);
+        } else {
+          // Handle error case where result.success is false
+          if (result.error && result.error.includes("Credit limit exceeded")) {
+            // Show specific credit limit exceeded message
+            alert(`Credit limit exceeded! ${result.error}`);
+          } else {
+            // Show general error message
+            alert(result.error || "Error processing sale. Please try again.");
+          }
         }
       } catch (error) {
         console.error("Error processing sale:", error);
-        alert("Error processing sale. Please try again.");
+        // Handle any unexpected errors
+        const errorMessage = error instanceof Error ? error.message : "An unexpected error occurred";
+        if (errorMessage.includes("Credit limit exceeded")) {
+          alert(`Credit limit exceeded! ${errorMessage}`);
+        } else {
+          alert("Error processing sale. Please try again.");
+        }
       }
     });
   };
