@@ -56,6 +56,13 @@ export default function WarehouseLayout({
               isActive={pathname === "/warehouse-dashboard"}
             />
 
+            <SidebarLink
+              href="/warehouse-inventory"
+              icon={Package}
+              label="Inventory"
+              isActive={pathname === "/warehouse-inventory"}
+            />
+
             <HighlightedNavLink
               href="/warehouse-sales"
               icon={PackageCheck}

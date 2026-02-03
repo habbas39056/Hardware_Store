@@ -134,6 +134,8 @@ export interface GRNItem {
   ordered_qty: number;
   received_qty: number;
   is_extra: boolean;
+  is_split: boolean;
+  split_locations: any; // JSONB field containing warehouse splits
   notes?: string;
   created_at: string;
   updated_at: string;
@@ -297,6 +299,16 @@ export interface VendorPayment {
   payment_type?: string;
   description?: string;
   payment_date: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WarehouseInventoryItem {
+  warehouse_id: string;
+  product_id: string;
+  qty: number;
+  extra_qty: number;
+  item_type?: string;
   created_at: string;
   updated_at: string;
 }
