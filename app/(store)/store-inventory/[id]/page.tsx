@@ -169,7 +169,8 @@ export default function ViewProductPage({
               )}
             </div>
           </div>
-        ) : (product.product_type === "wooden_sheet" || product.product_type === "wood") &&
+        ) : (product.product_type === "wooden_sheet" ||
+            product.product_type === "wood") &&
           specifications &&
           (specifications.shiny_finish_image_url ||
             specifications.textured_finish_image_url ||
@@ -181,9 +182,13 @@ export default function ViewProductPage({
               <h3 className="font-bold text-lg text-black mb-4 uppercase tracking-wider">
                 Front Image
               </h3>
-              {(specifications.shiny_finish_image_url || specifications.front_image_url) ? (
+              {specifications.shiny_finish_image_url ||
+              specifications.front_image_url ? (
                 <img
-                  src={specifications.shiny_finish_image_url || specifications.front_image_url}
+                  src={
+                    specifications.shiny_finish_image_url ||
+                    specifications.front_image_url
+                  }
                   alt={`${product.name} - Front`}
                   className="w-64 h-64 object-contain rounded-xl border-2 border-gray-200"
                   onError={(e) => {
@@ -205,9 +210,13 @@ export default function ViewProductPage({
               <h3 className="font-bold text-lg text-black mb-4 uppercase tracking-wider">
                 Back Image
               </h3>
-              {(specifications.textured_finish_image_url || specifications.back_image_url) ? (
+              {specifications.textured_finish_image_url ||
+              specifications.back_image_url ? (
                 <img
-                  src={specifications.textured_finish_image_url || specifications.back_image_url}
+                  src={
+                    specifications.textured_finish_image_url ||
+                    specifications.back_image_url
+                  }
                   alt={`${product.name} - Back`}
                   className="w-64 h-64 object-contain rounded-xl border-2 border-gray-200"
                   onError={(e) => {
@@ -327,13 +336,13 @@ export default function ViewProductPage({
                 <span className="font-bold text-gray-600 uppercase tracking-wider text-sm flex items-center">
                   <DollarSign size={16} className="mr-2" /> Selling Price:
                 </span>
-                <span className="font-bold text-black text-green-600">
+                <span className="font-bold text-black ">
                   Rs {product.selling_price?.toFixed(2) || "0.00"}
                 </span>
               </div>
 
               <div className="flex justify-between border-b border-gray-100 pb-2">
-                <span className="font-bold text-gray-600 uppercase tracking-wider text-sm flex items-center">
+                <span className="font-bold text-black uppercase tracking-wider text-sm flex items-center">
                   <Package size={16} className="mr-2" /> Current Stock:
                 </span>
                 <span className="font-bold text-black">
