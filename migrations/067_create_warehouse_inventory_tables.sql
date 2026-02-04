@@ -113,9 +113,21 @@ DECLARE
     item_type TEXT;
 BEGIN
     -- Exit early if not a split item or no split locations
-    IF NEW.is_split = false OR NEW.split_locations IS NULL OR jsonb_array_length(NEW.split_locations) = 0 THEN
+    IF NEW.is_split = false OR NEW.split_locations IS NULL THEN
         RETURN NEW;
     END IF;
+
+    -- Additional check for valid array format
+    BEGIN
+        -- Check if split_locations is a valid array and has elements
+        IF jsonb_typeof(NEW.split_locations) != 'array' OR jsonb_array_length(NEW.split_locations) = 0 THEN
+            RETURN NEW;
+        END IF;
+    EXCEPTION
+        WHEN OTHERS THEN
+            -- If there's any error parsing the JSON, exit gracefully
+            RETURN NEW;
+    END;
 
     -- Get the store_id from the grn record
     SELECT g.store_id INTO store_id
@@ -133,76 +145,80 @@ BEGIN
     END IF;
 
     -- Process each split location for warehouse inventory only
-    FOR split_location IN SELECT * FROM jsonb_to_recordset(NEW.split_locations) AS x(warehouse_id UUID, qty INTEGER)
-    LOOP
-        -- Get the actual store_id associated with this warehouse user
-        DECLARE
-            actual_warehouse_store_id UUID;
-        BEGIN
-            -- Get the store_id for the warehouse user (the warehouse_id in split_locations refers to a user ID in profiles)
-            SELECT store_id INTO actual_warehouse_store_id
-            FROM profiles
-            WHERE id = split_location.warehouse_id AND role = 'warehouse';
+    -- Only process items that have a valid product_id for warehouse inventory
+    -- Items without a product_id (pure extra items) should only be handled by the existing store inventory system
+    IF NEW.product_id IS NOT NULL THEN
+        FOR split_location IN SELECT * FROM jsonb_to_recordset(NEW.split_locations) AS x(warehouse_id UUID, qty INTEGER)
+        LOOP
+            -- Get the actual store_id associated with this warehouse user
+            DECLARE
+                actual_warehouse_store_id UUID;
+            BEGIN
+                -- Get the store_id for the warehouse user (the warehouse_id in split_locations refers to a user ID in profiles)
+                SELECT store_id INTO actual_warehouse_store_id
+                FROM profiles
+                WHERE id = split_location.warehouse_id AND role = 'warehouse';
 
-            -- If we found a valid warehouse user with a store assignment, update warehouse inventory
-            IF actual_warehouse_store_id IS NOT NULL THEN
-                -- Get item_type from store product configuration (using product info from the original product if available)
-                BEGIN
-                    SELECT COALESCE(p.product_type::TEXT, 'standard') INTO item_type
-                    FROM products p
-                    WHERE p.id = NEW.product_id
-                    LIMIT 1;
+                -- If we found a valid warehouse user with a store assignment, update warehouse inventory
+                IF actual_warehouse_store_id IS NOT NULL THEN
+                    -- Get item_type from store product configuration (using product info from the original product if available)
+                    BEGIN
+                        SELECT COALESCE(p.product_type::TEXT, 'standard') INTO item_type
+                        FROM products p
+                        WHERE p.id = NEW.product_id
+                        LIMIT 1;
 
-                    IF NOT FOUND THEN
-                        item_type := 'standard'; -- Default item type if not found
-                    END IF;
-                EXCEPTION
-                    WHEN OTHERS THEN
-                        item_type := 'standard'; -- Fallback to default
-                END;
+                        IF NOT FOUND THEN
+                            item_type := 'standard'; -- Default item type if not found
+                        END IF;
+                    EXCEPTION
+                        WHEN OTHERS THEN
+                            item_type := 'standard'; -- Fallback to default
+                    END;
 
-                -- Upsert warehouse inventory record using the actual warehouse store_id
-                INSERT INTO warehouse_inventory (warehouse_id, product_id, qty, extra_qty, item_type, created_at, updated_at)
-                VALUES (
-                    actual_warehouse_store_id, -- Use the store_id associated with the warehouse user
-                    NEW.product_id,
-                    CASE WHEN NEW.is_extra THEN 0 ELSE split_location.qty END,
-                    CASE WHEN NEW.is_extra THEN split_location.qty ELSE 0 END,
-                    item_type,
-                    NOW(),
-                    NOW()
-                )
-                ON CONFLICT (warehouse_id, product_id)
-                DO UPDATE SET
-                    qty = warehouse_inventory.qty + CASE WHEN NEW.is_extra THEN 0 ELSE split_location.qty END,
-                    extra_qty = warehouse_inventory.extra_qty + CASE WHEN NEW.is_extra THEN split_location.qty ELSE 0 END,
-                    item_type = EXCLUDED.item_type,
-                    updated_at = NOW();
+                    -- Upsert warehouse inventory record using the actual warehouse store_id
+                    INSERT INTO warehouse_inventory (warehouse_id, product_id, qty, extra_qty, item_type, created_at, updated_at)
+                    VALUES (
+                        actual_warehouse_store_id, -- Use the store_id associated with the warehouse user
+                        NEW.product_id,
+                        CASE WHEN NEW.is_extra THEN 0 ELSE split_location.qty END,
+                        CASE WHEN NEW.is_extra THEN split_location.qty ELSE 0 END,
+                        item_type,
+                        NOW(),
+                        NOW()
+                    )
+                    ON CONFLICT (warehouse_id, product_id)
+                    DO UPDATE SET
+                        qty = warehouse_inventory.qty + CASE WHEN NEW.is_extra THEN 0 ELSE split_location.qty END,
+                        extra_qty = warehouse_inventory.extra_qty + CASE WHEN NEW.is_extra THEN split_location.qty ELSE 0 END,
+                        item_type = COALESCE(EXCLUDED.item_type, warehouse_inventory.item_type),
+                        updated_at = NOW();
 
-                -- Insert log entry
-                INSERT INTO warehouse_inventory_logs (
-                    warehouse_id,
-                    store_id,
-                    grn_id,
-                    grn_item_id,
-                    product_id,
-                    qty_added,
-                    is_extra,
-                    created_at
-                )
-                VALUES (
-                    actual_warehouse_store_id, -- Use the store_id associated with the warehouse user
-                    store_id,
-                    NEW.grn_id,
-                    NEW.id,
-                    NEW.product_id,
-                    split_location.qty,
-                    NEW.is_extra,
-                    NOW()
-                );
-            END IF;
-        END;
-    END LOOP;
+                    -- Insert log entry
+                    INSERT INTO warehouse_inventory_logs (
+                        warehouse_id,
+                        store_id,
+                        grn_id,
+                        grn_item_id,
+                        product_id,
+                        qty_added,
+                        is_extra,
+                        created_at
+                    )
+                    VALUES (
+                        actual_warehouse_store_id, -- Use the store_id associated with the warehouse user
+                        store_id,
+                        NEW.grn_id,
+                        NEW.id,
+                        NEW.product_id,
+                        split_location.qty,
+                        NEW.is_extra,
+                        NOW()
+                    );
+                END IF;
+            END;
+        END LOOP;
+    END IF;
 
     RETURN NEW;
 END;

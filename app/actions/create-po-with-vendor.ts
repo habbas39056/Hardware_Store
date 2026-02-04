@@ -106,8 +106,8 @@ export async function createPOWithVendor(
 
   try {
     // Generate PO number using the proper generator function
-    const { generatePONumber } = await import("@/lib/po-number-generator");
-    const poNumber = await generatePONumber();
+    // const { generatePONumber } = await import("@/lib/po-number-generator");
+    // const poNumber = await generatePONumber();
 
     // Insert purchase order with vendor information and priority
     const { data: newPO, error: poError } = await supabase
@@ -117,7 +117,7 @@ export async function createPOWithVendor(
         created_by: user.id,
         status: "pending",
         admin_note: input.notes || null,
-        po_number: poNumber,
+        // po_number: poNumber,
         vendor_id: vendorId || null, // Associate with vendor if selected
         priority: input.priority || "low", // Set priority level
       })
@@ -129,26 +129,30 @@ export async function createPOWithVendor(
     }
 
     // Insert purchase order items with product names
-    const itemsToInsert = await Promise.all(input.items.map(async (item) => {
-      // Fetch product name for each item
-      const { data: product, error: productError } = await supabase
-        .from("products")
-        .select("name")
-        .eq("id", item.product_id)
-        .single();
+    const itemsToInsert = await Promise.all(
+      input.items.map(async (item) => {
+        // Fetch product name for each item
+        const { data: product, error: productError } = await supabase
+          .from("products")
+          .select("name")
+          .eq("id", item.product_id)
+          .single();
 
-      if (productError || !product) {
-        throw new Error(`Failed to fetch product name for product ID: ${item.product_id}`);
-      }
+        if (productError || !product) {
+          throw new Error(
+            `Failed to fetch product name for product ID: ${item.product_id}`,
+          );
+        }
 
-      return {
-        po_id: newPO.id,
-        product_id: item.product_id,
-        product_name: product.name,
-        requested_qty: item.requested_quantity,
-        approved_qty: item.requested_quantity, // Initially set to requested quantity
-      };
-    }));
+        return {
+          po_id: newPO.id,
+          product_id: item.product_id,
+          product_name: product.name,
+          requested_qty: item.requested_quantity,
+          approved_qty: item.requested_quantity, // Initially set to requested quantity
+        };
+      }),
+    );
 
     const { error: itemsError } = await supabase
       .from("purchase_order_items")
