@@ -45,6 +45,7 @@ export default function EnhancedSizeModalClient({
   >([]);
   const [isCreditSale, setIsCreditSale] = useState(false);
   const [creditCustomerName, setCreditCustomerName] = useState("");
+  const [autoCreditToggle, setAutoCreditToggle] = useState(false);
   const [isOnlineSale, setIsOnlineSale] = useState(false);
   const [onlineSaleImage, setOnlineSaleImage] = useState<File | null>(null);
   const [selectedStoreId, setSelectedStoreId] = useState(storeId);
@@ -198,23 +199,40 @@ export default function EnhancedSizeModalClient({
       return;
     }
 
-    // Additional validation for the payment method amounts
+    // Auto-detect if this should be a credit sale based on payment amounts
+    let calculatedIsCreditSale = isCreditSale;
+    let calculatedCreditAmountPaid = 0;
+
     if (paymentMethod === "split") {
       const enteredTotal = cashAmount + bankAmount;
-      if (enteredTotal !== total) {
-        alert(
-          `Payment split total (${enteredTotal}) must equal final total (${total})`,
-        );
+      // Allow manual entry for split payments - no strict validation
+      if (enteredTotal < total) {
+        calculatedIsCreditSale = true;
+        calculatedCreditAmountPaid = enteredTotal;
+      } else if (enteredTotal === total) {
+        calculatedIsCreditSale = false;
+      } else {
+        alert(`Payment split total (${enteredTotal}) cannot exceed final total (${total})`);
         return;
       }
     } else if (paymentMethod === "full_cash") {
-      if (cashAmount !== total) {
-        alert(`Cash amount (${cashAmount}) must equal final total (${total})`);
+      if (cashAmount < total) {
+        calculatedIsCreditSale = true;
+        calculatedCreditAmountPaid = cashAmount;
+      } else if (cashAmount === total) {
+        calculatedIsCreditSale = false;
+      } else {
+        alert(`Cash amount (${cashAmount}) cannot exceed final total (${total})`);
         return;
       }
     } else if (paymentMethod === "full_bank") {
-      if (bankAmount !== total) {
-        alert(`Bank amount (${bankAmount}) must equal final total (${total})`);
+      if (bankAmount < total) {
+        calculatedIsCreditSale = true;
+        calculatedCreditAmountPaid = bankAmount;
+      } else if (bankAmount === total) {
+        calculatedIsCreditSale = false;
+      } else {
+        alert(`Bank amount (${bankAmount}) cannot exceed final total (${total})`);
         return;
       }
     } else if (paymentMethod === "advance") {
@@ -225,8 +243,40 @@ export default function EnhancedSizeModalClient({
       }
     }
 
+    // Update credit sale state if auto-detected
+    if (calculatedIsCreditSale !== isCreditSale) {
+      setIsCreditSale(calculatedIsCreditSale);
+    }
+
     startTransition(async () => {
       try {
+        // Recalculate these inside the async function to ensure we have the latest values
+        let finalCalculatedIsCreditSale = isCreditSale;
+        let finalCalculatedCreditAmountPaid = 0;
+
+        if (paymentMethod === "split") {
+          const enteredTotal = cashAmount + bankAmount;
+          if (enteredTotal < total) {
+            finalCalculatedIsCreditSale = true;
+            finalCalculatedCreditAmountPaid = enteredTotal;
+          } else if (enteredTotal === total) {
+            finalCalculatedIsCreditSale = false;
+          }
+        } else if (paymentMethod === "full_cash") {
+          if (cashAmount < total) {
+            finalCalculatedIsCreditSale = true;
+            finalCalculatedCreditAmountPaid = cashAmount;
+          } else if (cashAmount === total) {
+            finalCalculatedIsCreditSale = false;
+          }
+        } else if (paymentMethod === "full_bank") {
+          if (bankAmount < total) {
+            finalCalculatedIsCreditSale = true;
+            finalCalculatedCreditAmountPaid = bankAmount;
+          } else if (bankAmount === total) {
+            finalCalculatedIsCreditSale = false;
+          }
+        }
         const cartData = cart.map((item) => ({
           product_id: item.product.id,
           qty: item.qty,
@@ -235,10 +285,11 @@ export default function EnhancedSizeModalClient({
           size: (item.product as any).size || null,
         }));
 
-        const creditParams = isCreditSale
+        const creditParams = finalCalculatedIsCreditSale
           ? {
               isCreditSale: true,
-              creditCustomerName: creditCustomerName || "Credit Customer",
+              creditCustomerName: creditCustomerName || customerName || "Credit Customer",
+              creditAmountPaid: finalCalculatedCreditAmountPaid,
             }
           : undefined;
 
@@ -726,17 +777,6 @@ export default function EnhancedSizeModalClient({
                             className="h-5 w-5 rounded"
                           />
                         </div>
-                        {isCreditSale && (
-                          <input
-                            type="text"
-                            value={creditCustomerName}
-                            onChange={(e) =>
-                              setCreditCustomerName(e.target.value)
-                            }
-                            placeholder="Credit customer name"
-                            className="w-full border border-gray-300 rounded px-4 py-3 text-black"
-                          />
-                        )}
                         <div className="flex items-center justify-between py-2">
                           <span className="font-medium text-black">
                             Online Sale
@@ -798,6 +838,8 @@ export default function EnhancedSizeModalClient({
                                 setPaymentMethod("full_cash");
                                 setCashAmount(total);
                                 setBankAmount(0);
+                                // Auto-toggle credit if needed based on payment amount vs total
+                                setIsCreditSale(false); // Start with non-credit, will be auto-toggled in handlePayment if needed
                               }}
                               className={`py-2 px-3 rounded border font-medium text-black ${
                                 paymentMethod === "full_cash"
@@ -812,6 +854,8 @@ export default function EnhancedSizeModalClient({
                                 setPaymentMethod("full_bank");
                                 setCashAmount(0);
                                 setBankAmount(total);
+                                // Auto-toggle credit if needed based on payment amount vs total
+                                setIsCreditSale(false); // Start with non-credit, will be auto-toggled in handlePayment if needed
                               }}
                               className={`py-3 px-4 rounded border font-medium text-black ${
                                 paymentMethod === "full_bank"
@@ -826,6 +870,8 @@ export default function EnhancedSizeModalClient({
                                 setPaymentMethod("split");
                                 setCashAmount(total / 2);
                                 setBankAmount(total / 2);
+                                // Auto-toggle credit if needed based on payment amount vs total
+                                setIsCreditSale(false); // Start with non-credit, will be auto-toggled in handlePayment if needed
                               }}
                               className={`py-2 px-3 rounded border font-medium text-black col-span-2 ${
                                 paymentMethod === "split"
@@ -863,7 +909,7 @@ export default function EnhancedSizeModalClient({
                                   onChange={(e) => {
                                     const v = Number(e.target.value) || 0;
                                     setCashAmount(v);
-                                    setBankAmount(total - v);
+                                    // Don't automatically adjust bank amount - let user control both manually
                                   }}
                                   className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
                                 />
@@ -878,7 +924,7 @@ export default function EnhancedSizeModalClient({
                                   onChange={(e) => {
                                     const v = Number(e.target.value) || 0;
                                     setBankAmount(v);
-                                    setCashAmount(total - v);
+                                    // Don't automatically adjust cash amount - let user control both manually
                                   }}
                                   className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
                                 />

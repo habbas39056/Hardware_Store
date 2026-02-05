@@ -112,7 +112,7 @@ export default function SizeModalClient({
         const creditParams = isCreditSale
           ? {
               isCreditSale: true,
-              creditCustomerName: creditCustomerName || "Credit Customer",
+              creditCustomerName: creditCustomerName || customerName || "Credit Customer",
             }
           : undefined;
 
@@ -459,21 +459,6 @@ export default function SizeModalClient({
                     </label>
                   </div>
 
-                  {/* Credit Customer Name - Only show when credit sale is enabled */}
-                  {isCreditSale && (
-                    <div className="pt-2 border-t border-gray-200">
-                      <label className="block text-black font-extrabold uppercase text-sm tracking-wider mb-2">
-                        Customer Name
-                      </label>
-                      <input
-                        type="text"
-                        value={creditCustomerName}
-                        onChange={(e) => setCreditCustomerName(e.target.value)}
-                        placeholder="Enter customer name"
-                        className="w-full px-3 py-2 border-2 border-gray-300 rounded-lg font-bold uppercase"
-                      />
-                    </div>
-                  )}
 
                   {/* Online Sale Toggle */}
                   <div className="flex justify-between items-center pt-2 border-t border-gray-200">

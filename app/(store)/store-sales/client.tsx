@@ -197,7 +197,7 @@ export default function SalesTerminal({
         const creditParams = isCreditSale
           ? {
               isCreditSale: true,
-              creditCustomerName: creditCustomerName || "Credit Customer",
+              creditCustomerName: creditCustomerName || customerName || "Credit Customer",
             }
           : undefined;
 
@@ -207,12 +207,17 @@ export default function SalesTerminal({
           onlineSaleImage: onlineSaleImage,
         };
 
+        // Determine the customer name to use for the sale
+        const saleCustomerName = selectedCustomerId && selectedCustomerId !== ""
+          ? existingCustomers.find(c => c.id === selectedCustomerId)?.name || creditCustomerName || "Walk-in Customer"
+          : creditCustomerName || "Walk-in Customer";
+
         await processSale(
           selectedStoreId,
           cartData,
           subtotal,
           discount,
-          creditCustomerName || "Walk-in Customer", // customerName parameter
+          saleCustomerName, // customerName parameter
           creditParams,
           onlineParams,
           undefined, // paymentSplitParams

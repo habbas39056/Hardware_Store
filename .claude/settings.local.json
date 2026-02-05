@@ -143,7 +143,13 @@
       "Bash(del \"app\\\\\\\\\\(store\\)\\\\vendors\\\\*\")",
       "Bash(dir \"app/\\(store\\)/pos/[id]\" /s)",
       "Bash(dir appapi /s)",
-      "Bash(dir \"app/api\")"
+      "Bash(dir \"app/api\")",
+      "Bash(ls:*)",
+      "Bash(find:*)",
+      "Bash(findstr:*)",
+      "Bash(node:*)",
+      "Bash(del:*)",
+      "Bash(powershell Remove-Item:*)"
     ]
   }
 }

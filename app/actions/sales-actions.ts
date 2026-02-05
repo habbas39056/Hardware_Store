@@ -126,7 +126,7 @@ export async function processSale(
   if (creditParams?.isCreditSale) {
     saleData.is_credit_sale = true;
     saleData.credit_customer_name =
-      creditParams.creditCustomerName || "Credit Customer";
+      creditParams.creditCustomerName || customerName || "Credit Customer";
     saleData.credit_paid = false; // Initially unpaid
     saleData.credit_amount_paid = creditParams.creditAmountPaid || 0;
   }
