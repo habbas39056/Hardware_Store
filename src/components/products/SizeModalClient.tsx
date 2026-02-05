@@ -112,7 +112,7 @@ export default function SizeModalClient({
         const creditParams = isCreditSale
           ? {
               isCreditSale: true,
-              creditCustomerName: creditCustomerName || customerName || "Credit Customer",
+              creditCustomerName: creditCustomerName || "Credit Customer",
             }
           : undefined;
 

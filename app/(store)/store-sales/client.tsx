@@ -193,11 +193,16 @@ export default function SalesTerminal({
           thickness: item.thickness,
         }));
 
+        // Determine the customer name to use for the sale
+        const saleCustomerName = selectedCustomerId && selectedCustomerId !== ""
+          ? existingCustomers.find(c => c.id === selectedCustomerId)?.name || creditCustomerName || "Walk-in Customer"
+          : creditCustomerName || "Walk-in Customer";
+
         // Prepare credit sale parameters
         const creditParams = isCreditSale
           ? {
               isCreditSale: true,
-              creditCustomerName: creditCustomerName || customerName || "Credit Customer",
+              creditCustomerName: creditCustomerName || saleCustomerName || "Credit Customer",
             }
           : undefined;
 
@@ -206,11 +211,6 @@ export default function SalesTerminal({
           isOnlineSale: isOnlineSale,
           onlineSaleImage: onlineSaleImage,
         };
-
-        // Determine the customer name to use for the sale
-        const saleCustomerName = selectedCustomerId && selectedCustomerId !== ""
-          ? existingCustomers.find(c => c.id === selectedCustomerId)?.name || creditCustomerName || "Walk-in Customer"
-          : creditCustomerName || "Walk-in Customer";
 
         await processSale(
           selectedStoreId,
