@@ -74,8 +74,15 @@ export default function WarehouseInventory() {
         setUserProfile(profile);
 
         // Fetch inventory data
+        // Find this line in your useEffect (around line 77):
         const inventoryResult = await getWarehouseInventory(
-          profile.warehouse_id || undefined,
+          profile.warehouse_id || profile.id || undefined, // Fallback to profile.id
+        );
+
+        // Do the same for logs:
+        const logsResult = await getWarehouseInventoryLogs(
+          profile.warehouse_id || profile.id || undefined,
+          10,
         );
         console.log("Warehouse inventory result:", inventoryResult); // Debug logging
         if (inventoryResult.success && inventoryResult.inventory) {
@@ -87,11 +94,6 @@ export default function WarehouseInventory() {
           console.error("Error fetching inventory:", inventoryResult.error);
         }
 
-        // Fetch recent logs
-        const logsResult = await getWarehouseInventoryLogs(
-          profile.warehouse_id || undefined,
-          10,
-        );
         console.log("Warehouse logs result:", logsResult); // Debug logging
         if (logsResult.success && logsResult.logs) {
           setLogs(logsResult.logs);
