@@ -39,7 +39,14 @@ export default async function POReviewPage({
       po_number,
       priority,
       purchase_order_items (
-        *,
+        id,
+        po_id,
+        product_id,
+        product_name,
+        requested_qty,
+        approved_qty,
+        received_qty,
+        vendor_price,
         products ( name, image_url, sku, current_stock )
       ),
       profiles:created_by ( full_name )

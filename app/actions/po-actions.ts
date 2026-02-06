@@ -612,7 +612,7 @@ export async function getPOsWithImageRefs(): Promise<
 
 export async function updatePOReview(
   poId: string,
-  items: { id: string; approved_qty: number }[],
+  items: { id: string; approved_qty: number; vendor_price?: number | null }[],
   status: "pending" | "admin_reviewed" | "rejected",
   adminNote: string,
   vendorId?: string,
@@ -662,15 +662,22 @@ export async function updatePOReview(
       return { success: false, error: "You can only review POs from your own store" };
     }
 
-    // 4. Update Each Item's Quantity
+    // 4. Update Each Item's Quantity and Vendor Price
     for (const item of items) {
+      const itemUpdates: any = { approved_qty: item.approved_qty };
+      
+      // Only update vendor_price if it's provided in the item
+      if ('vendor_price' in item) {
+        itemUpdates.vendor_price = item.vendor_price;
+      }
+      
       const { error: itemError } = await supabase
         .from("purchase_order_items")
-        .update({ approved_qty: item.approved_qty })
+        .update(itemUpdates)
         .eq("id", item.id);
 
       if (itemError) {
-        throw new Error(`Failed to update item ${item.id}`);
+        throw new Error(`Failed to update item ${item.id}: ${itemError.message}`);
       }
     }
 

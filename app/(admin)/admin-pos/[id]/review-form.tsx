@@ -56,6 +56,7 @@ export default function POReviewForm({ po }: { po: any }) {
       image_url: item.products?.image_url,
       requested_qty: item.requested_qty,
       approved_qty: item.approved_qty ?? item.requested_qty, // Default to requested if null
+      vendor_price: item.vendor_price ?? '', // Added vendor price for individual items
     })),
   );
 
@@ -63,6 +64,14 @@ export default function POReviewForm({ po }: { po: any }) {
     setItems((prev: any) =>
       prev.map((item: any) =>
         item.id === id ? { ...item, approved_qty: newQty } : item,
+      ),
+    );
+  };
+
+  const handleVendorPriceChange = (id: string, newPrice: string) => {
+    setItems((prev: any) =>
+      prev.map((item: any) =>
+        item.id === id ? { ...item, vendor_price: newPrice } : item,
       ),
     );
   };
@@ -84,7 +93,19 @@ export default function POReviewForm({ po }: { po: any }) {
     const itemsToUpdate = items.map((item: any) => ({
       id: item.id,
       approved_qty: item.approved_qty,
+      vendor_price: item.vendor_price ? parseFloat(item.vendor_price) : null,
     }));
+
+    // Calculate total vendor price as sum of individual item prices
+    let totalVendorPrice = 0;
+    items.forEach((item: any) => {
+      if (item.vendor_price) {
+        const price = parseFloat(item.vendor_price);
+        if (!isNaN(price)) {
+          totalVendorPrice += price * (item.approved_qty || 0);
+        }
+      }
+    });
 
     try {
       const result = await updatePOReview(
@@ -94,7 +115,7 @@ export default function POReviewForm({ po }: { po: any }) {
         note,
         vendorId || undefined, // Pass vendor ID if selected
         vendorName || undefined, // Pass vendor name for historical reference
-        vendorPrice ? parseFloat(vendorPrice) : null,
+        totalVendorPrice || null, // Use calculated total vendor price
         paymentTime || undefined,
       );
 
@@ -165,6 +186,9 @@ export default function POReviewForm({ po }: { po: any }) {
               </th>
               <th className="px-6 py-4 text-center text-xs font-black text-slate-400 uppercase tracking-widest">
                 Approved Qty
+              </th>
+              <th className="px-6 py-4 text-center text-xs font-black text-slate-400 uppercase tracking-widest">
+                Vendor Price
               </th>
               <th className="px-6 py-4 text-center text-xs font-black text-slate-400 uppercase tracking-widest">
                 Actions
@@ -273,6 +297,26 @@ export default function POReviewForm({ po }: { po: any }) {
                         Modified
                       </div>
                     )}
+                  </td>
+
+                  {/* Vendor Price Input */}
+                  <td className="px-6 py-4">
+                    <div className="flex justify-center">
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        className="w-24 px-3 py-2 text-center font-black rounded-lg border-2 border-slate-200 focus:border-blue-500 text-slate-900 outline-none transition-all"
+                        placeholder="Price"
+                        value={item.vendor_price}
+                        onChange={(e) =>
+                          handleVendorPriceChange(
+                            item.id,
+                            e.target.value,
+                          )
+                        }
+                      />
+                    </div>
                   </td>
 
                   {/* Quick Actions */}

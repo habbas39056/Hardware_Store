@@ -102,6 +102,7 @@ export interface PurchaseOrderItem {
   requested_qty: number;
   approved_qty?: number;
   received_qty: number;
+  vendor_price?: number;
 }
 
 export interface GRN {
