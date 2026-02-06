@@ -52,7 +52,7 @@ export default function Receipt({
         printWindow.document.write(`
           <html>
             <head>
-              <title>Receipt - ${receiptNumber}</title>
+              <title>Receipt - {receiptNumber}</title>
               <style>
                 body { font-family: Arial, sans-serif; margin: 0; padding: 20px; }
                 .receipt { max-width: 4in; margin: 0 auto; padding: 20px; border: 1px solid #ccc; }
@@ -110,10 +110,10 @@ export default function Receipt({
                 <div key={item.id} className="flex justify-between text-sm">
                   <span className="flex-1">{item.product.name}</span>
                   <span className="w-16 text-right">
-                    {item.quantity} x Rs{item.unit_price.toFixed(2)}
+                    {item.quantity} x Rs {item.unit_price.toFixed(2)}
                   </span>
                   <span className="w-16 text-right">
-                    Rs{item.total_price.toFixed(2)}
+                    Rs {item.total_price.toFixed(2)}
                   </span>
                 </div>
               ))}
@@ -123,17 +123,17 @@ export default function Receipt({
           <div className="space-y-1 mb-4">
             <div className="flex justify-between">
               <span>Subtotal:</span>
-              <span>Rs{totalAmount.toFixed(2)}</span>
+              <span>Rs {totalAmount.toFixed(2)}</span>
             </div>
             {discount > 0 && (
               <div className="flex justify-between text-red-600">
                 <span>Discount:</span>
-                <span>-Rs{discount.toFixed(2)}</span>
+                <span>-Rs {discount.toFixed(2)}</span>
               </div>
             )}
             <div className="flex justify-between font-bold text-lg border-t border-gray-300 pt-2">
               <span>Final Amount:</span>
-              <span>Rs{finalAmount.toFixed(2)}</span>
+              <span>Rs {finalAmount.toFixed(2)}</span>
             </div>
             <div className="flex justify-between">
               <span>Payment Type:</span>

@@ -107,6 +107,12 @@ export default function AdminLayout({
               label="Store Inventory"
               isActive={pathname === "/admin-inventory"}
             />
+            <SidebarLink
+              href="/admin-warehouse-inventory"
+              icon={Box}
+              label="Warehouse Inventory"
+              isActive={pathname === "/admin-warehouse-inventory"}
+            />
 
             <SidebarLink
               href="/admin-store"

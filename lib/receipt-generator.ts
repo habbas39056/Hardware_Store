@@ -1,7 +1,12 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { PurchaseOrder, PurchaseOrderItem, GRN, GRNItem } from "@/types/supabase";
+import {
+  PurchaseOrder,
+  PurchaseOrderItem,
+  GRN,
+  GRNItem,
+} from "@/types/supabase";
 
 // For PDF generation, we'll use a library like puppeteer or html-pdf
 // Since we don't have a specific PDF library installed, I'll create a function that
@@ -31,7 +36,7 @@ export async function generatePOReceiptHTML(poId: string): Promise<string> {
         products ( name, sku, cost_price )
       ),
       profiles:created_by ( full_name )
-    `
+    `,
     )
     .eq("id", poId)
     .single();
@@ -44,7 +49,7 @@ export async function generatePOReceiptHTML(poId: string): Promise<string> {
   let totalAmount = 0;
   po.purchase_order_items.forEach((item: any) => {
     const price = item.products?.cost_price || 0;
-    totalAmount += (price * (item.approved_qty || item.requested_qty));
+    totalAmount += price * (item.approved_qty || item.requested_qty);
   });
 
   return `
@@ -81,7 +86,7 @@ export async function generatePOReceiptHTML(poId: string): Promise<string> {
     <div>
       <div class="info-item"><span class="info-label">PO Number:</span> ${po.po_number || po.id}</div>
       <div class="info-item"><span class="info-label">Created At:</span> ${new Date(po.created_at).toLocaleDateString()}</div>
-      <div class="info-item"><span class="info-label">Status:</span> ${po.status.replace('_', ' ').toUpperCase()}</div>
+      <div class="info-item"><span class="info-label">Status:</span> ${po.status.replace("_", " ").toUpperCase()}</div>
     </div>
     <div>
       <div class="info-item"><span class="info-label">Created By:</span> ${po.profiles?.full_name || "N/A"}</div>
@@ -101,16 +106,20 @@ export async function generatePOReceiptHTML(poId: string): Promise<string> {
       </tr>
     </thead>
     <tbody>
-      ${po.purchase_order_items.map((item: any) => `
+      ${po.purchase_order_items
+        .map(
+          (item: any) => `
         <tr>
           <td>${item.products?.name || item.product_name}</td>
           <td>${item.products?.sku || "N/A"}</td>
           <td>${item.requested_qty}</td>
           <td>${item.approved_qty || item.requested_qty}</td>
-          <td>$${(item.products?.cost_price || 0).toFixed(2)}</td>
-          <td>$${((item.products?.cost_price || 0) * (item.approved_qty || item.requested_qty)).toFixed(2)}</td>
+          <td>${(item.products?.cost_price || 0).toFixed(2)}</td>
+          <td>${((item.products?.cost_price || 0) * (item.approved_qty || item.requested_qty)).toFixed(2)}</td>
         </tr>
-      `).join('')}
+      `,
+        )
+        .join("")}
     </tbody>
   </table>
 
@@ -118,11 +127,15 @@ export async function generatePOReceiptHTML(poId: string): Promise<string> {
     <div style="font-size: 18px; font-weight: bold;">TOTAL AMOUNT: $${totalAmount.toFixed(2)}</div>
   </div>
 
-  ${po.admin_note ? `
+  ${
+    po.admin_note
+      ? `
   <div style="margin-top: 20px; padding: 10px; background-color: #f0f8ff; border: 1px solid #b0c4de;">
     <strong>Admin Note:</strong> ${po.admin_note}
   </div>
-  ` : ''}
+  `
+      : ""
+  }
 
   <div class="signature-section">
     <div class="signature-box">
@@ -155,13 +168,15 @@ export async function generateGRNReceiptHTML(grnId: string): Promise<string> {
         products ( name, sku )
       ),
       purchase_orders ( id, po_number )
-    `
+    `,
     )
     .eq("id", grnId)
     .single();
 
   if (error || !grn) {
-    throw new Error(`Failed to fetch GRN: ${error?.message || "GRN not found"}`);
+    throw new Error(
+      `Failed to fetch GRN: ${error?.message || "GRN not found"}`,
+    );
   }
 
   // Calculate totals
@@ -205,7 +220,7 @@ export async function generateGRNReceiptHTML(grnId: string): Promise<string> {
       <div class="info-item"><span class="info-label">GRN Number:</span> ${grn.rp_number}</div>
       <div class="info-item"><span class="info-label">PO Number:</span> ${grn.purchase_orders?.po_number || grn.purchase_orders?.id || "N/A"}</div>
       <div class="info-item"><span class="info-label">Received Date:</span> ${new Date(grn.received_date).toLocaleDateString()}</div>
-      <div class="info-item"><span class="info-label">Status:</span> ${grn.status.replace('_', ' ').toUpperCase()}</div>
+      <div class="info-item"><span class="info-label">Status:</span> ${grn.status.replace("_", " ").toUpperCase()}</div>
     </div>
     <div>
       <div class="info-item"><span class="info-label">Driver Name:</span> ${grn.driver_name || "N/A"}</div>
@@ -225,24 +240,36 @@ export async function generateGRNReceiptHTML(grnId: string): Promise<string> {
       </tr>
     </thead>
     <tbody>
-      ${grn.grn_items.map((item: any) => `
+      ${grn.grn_items
+        .map(
+          (item: any) => `
         <tr>
           <td>${item.product_name}</td>
           <td>${item.products?.sku || "N/A"}</td>
           <td>${item.ordered_qty}</td>
           <td>${item.received_qty}</td>
           <td>
-            ${item.is_split && item.split_locations ? `
+            ${
+              item.is_split && item.split_locations
+                ? `
                <div>
                  <div><strong>Split Warehouses:</strong></div>
-                 ${item.split_locations.map((loc: any) => `
+                 ${item.split_locations
+                   .map(
+                     (loc: any) => `
                    <div>${loc.warehouse_name || loc.location}: ${loc.qty}</div>
-                 `).join('')}
+                 `,
+                   )
+                   .join("")}
                </div>
-             ` : 'Not split'}
+             `
+                : "Not split"
+            }
           </td>
         </tr>
-      `).join('')}
+      `,
+        )
+        .join("")}
     </tbody>
   </table>
 
@@ -250,11 +277,15 @@ export async function generateGRNReceiptHTML(grnId: string): Promise<string> {
     <div>Total Items Received: ${totalReceived}</div>
   </div>
 
-  ${grn.notes ? `
+  ${
+    grn.notes
+      ? `
   <div style="margin-top: 20px; padding: 10px; background-color: #f0f8ff; border: 1px solid #b0c4de;">
     <strong>Notes:</strong> ${grn.notes}
   </div>
-  ` : ''}
+  `
+      : ""
+  }
 
   <div class="signature-section">
     <div class="signature-box">

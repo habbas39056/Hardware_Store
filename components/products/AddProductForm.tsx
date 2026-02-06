@@ -169,7 +169,7 @@ export default function AddProductForm({ onSuccess, onCancel }: AddProductFormPr
 
             <div className="space-y-2">
               <label className="block text-sm font-extrabold text-black mb-2 uppercase tracking-wider">
-                Cost Price ($)
+                Cost Price (Rs)
               </label>
               <input
                 name="cost_price"
