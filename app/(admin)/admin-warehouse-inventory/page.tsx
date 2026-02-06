@@ -19,7 +19,7 @@ export default async function AdminWarehouseInventoryPage({
     column: string,
     currentOrderBy: string,
     currentOrderDirection: string,
-    currentWarehouseId?: string,
+    currentWarehouseId?: string | null,
   ) {
     let newDirection = "asc";
     if (currentOrderBy === column) {
@@ -212,8 +212,47 @@ export default async function AdminWarehouseInventoryPage({
   if (isProductField) {
     const productField = orderBy.split('.')[1]; // e.g., 'name' from 'products.name'
     inventory.sort((a, b) => {
-      const aValue = a.products?.[productField] || '';
-      const bValue = b.products?.[productField] || '';
+      let aValue = '';
+      let bValue = '';
+      
+      // Safely access the product field based on the field name
+      if (a.products) {
+        switch(productField) {
+          case 'name':
+            aValue = a.products.name || '';
+            break;
+          case 'selling_price':
+            aValue = a.products.selling_price ?? 0;
+            break;
+          case 'cost_price':
+            aValue = a.products.cost_price ?? 0;
+            break;
+          case 'current_stock':
+            aValue = a.products.current_stock ?? 0;
+            break;
+          default:
+            aValue = '';
+        }
+      }
+      
+      if (b.products) {
+        switch(productField) {
+          case 'name':
+            bValue = b.products.name || '';
+            break;
+          case 'selling_price':
+            bValue = b.products.selling_price ?? 0;
+            break;
+          case 'cost_price':
+            bValue = b.products.cost_price ?? 0;
+            break;
+          case 'current_stock':
+            bValue = b.products.current_stock ?? 0;
+            break;
+          default:
+            bValue = '';
+        }
+      }
       
       // Handle different data types appropriately
       let comparison = 0;
@@ -383,7 +422,7 @@ export default async function AdminWarehouseInventoryPage({
         {/* Search and Filters */}
         <div className="bg-white p-6 rounded-2xl shadow-sm border-2 border-gray-200 mb-8">
           <form action="/admin-warehouse-inventory" method="get">
-            <input type="hidden" name="warehouseId" value={targetWarehouseId} />
+            {targetWarehouseId && <input type="hidden" name="warehouseId" value={targetWarehouseId} />}
             <input
               type="hidden"
               name="order"

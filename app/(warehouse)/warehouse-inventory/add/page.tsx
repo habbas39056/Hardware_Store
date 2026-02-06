@@ -506,9 +506,9 @@ export default function AddWarehouseInventory() {
               })()}
               <button
                 onClick={handleAddToWarehouse}
-                disabled={userProfile?.warehouse_capacity && userProfile.warehouse_capacity > 0 && 
+                disabled={!!(userProfile?.warehouse_capacity && userProfile.warehouse_capacity > 0 && 
                          (currentInventoryTotal + selectedProducts.reduce((sum, item) => 
-                           sum + (item.regular_qty || 0) + (item.extra_qty || 0), 0)) / userProfile.warehouse_capacity > 1}
+                           sum + (item.regular_qty || 0) + (item.extra_qty || 0), 0)) / userProfile.warehouse_capacity > 1)}
                 className={`w-full py-4 rounded-xl font-black text-lg transition-colors flex items-center justify-center gap-2 ${
                   userProfile?.warehouse_capacity && userProfile.warehouse_capacity > 0 && 
                   (currentInventoryTotal + selectedProducts.reduce((sum, item) => 

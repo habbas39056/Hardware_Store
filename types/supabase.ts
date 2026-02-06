@@ -14,6 +14,7 @@ export interface Profile {
   store_id: string;
   full_name: string;
   warehouse_id?: string; // For warehouse users to link to a specific warehouse/store
+  warehouse_capacity?: number; // Storage capacity in units for warehouse users
 }
 
 export interface Product {
