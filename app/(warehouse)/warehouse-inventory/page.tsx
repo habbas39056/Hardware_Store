@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   Package,
   PackageCheck,
@@ -9,6 +10,7 @@ import {
   Search,
   Filter,
   Download,
+  PackagePlus,
 } from "lucide-react";
 import { Profile, WarehouseInventoryItem } from "@/types/supabase";
 import {
@@ -55,7 +57,7 @@ export default function WarehouseInventory() {
         // Get user profile
         const { data: profile, error: profileError } = await supabase
           .from("profiles")
-          .select("id, email, role, warehouse_id,store_id, full_name")
+          .select("id, email, role, warehouse_id, store_id, full_name, warehouse_capacity")
           .eq("id", user.id)
           .single();
 
@@ -74,19 +76,31 @@ export default function WarehouseInventory() {
         setUserProfile(profile);
 
         // Fetch inventory data
-        // Find this line in your useEffect (around line 77):
+        // For warehouse users, use the warehouse_id (which refers to store_id they're associated with)
+        // For admin users, they might access a specific warehouse or all warehouses
         const inventoryResult = await getWarehouseInventory(
           profile.warehouse_id || profile.id || undefined, // Fallback to profile.id
         );
 
-        // Do the same for logs:
+        // Also calculate total inventory for capacity calculation
+        if (inventoryResult.success && inventoryResult.inventory) {
+          const totalInventory = inventoryResult.inventory.reduce((sum, item) => 
+            sum + (item.qty || 0) + (item.extra_qty || 0), 0);
+          
+          // Calculate capacity usage percentage if capacity is defined
+          if (profile.warehouse_capacity && profile.warehouse_capacity > 0) {
+            const capacityPercentage = (totalInventory / profile.warehouse_capacity) * 100;
+            console.log(`Capacity usage: ${totalInventory}/${profile.warehouse_capacity} (${capacityPercentage.toFixed(2)}%)`);
+          }
+        }
+
+        // Fetch logs
         const logsResult = await getWarehouseInventoryLogs(
           profile.warehouse_id || profile.id || undefined,
           10,
         );
-        console.log("Warehouse inventory result:", inventoryResult); // Debug logging
+        
         if (inventoryResult.success && inventoryResult.inventory) {
-          console.log("Fetched inventory items:", inventoryResult.inventory); // Debug logging
           setInventory(
             inventoryResult.inventory as WarehouseInventoryItemWithProduct[],
           );
@@ -94,7 +108,6 @@ export default function WarehouseInventory() {
           console.error("Error fetching inventory:", inventoryResult.error);
         }
 
-        console.log("Warehouse logs result:", logsResult); // Debug logging
         if (logsResult.success && logsResult.logs) {
           setLogs(logsResult.logs);
         } else if (!logsResult.success) {
@@ -166,6 +179,13 @@ export default function WarehouseInventory() {
     (sum, item) => sum + (item.extra_qty || 0),
     0,
   );
+  const totalInventory = totalQty + totalExtraQty;
+  
+  // Calculate capacity usage if capacity is defined
+  let capacityPercentage = 0;
+  if (userProfile?.warehouse_capacity && userProfile.warehouse_capacity > 0) {
+    capacityPercentage = (totalInventory / userProfile.warehouse_capacity) * 100;
+  }
 
   return (
     <div className="p-8 max-w-[1600px] mx-auto min-h-screen bg-gray-50">
@@ -190,7 +210,7 @@ export default function WarehouseInventory() {
       </div>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-10">
         <div className="bg-white p-6 rounded-3xl border-2 border-blue-100 shadow-sm flex flex-col justify-between h-40 group hover:border-blue-300 transition-colors">
           <div className="flex justify-between items-start">
             <div className="p-3 bg-blue-100 text-blue-700 rounded-xl">
@@ -236,6 +256,33 @@ export default function WarehouseInventory() {
             </p>
           </div>
         </div>
+
+        {userProfile?.warehouse_capacity && userProfile.warehouse_capacity > 0 && (
+          <div className="bg-white p-6 rounded-3xl border-2 border-purple-100 shadow-sm flex flex-col justify-between h-40 group hover:border-purple-300 transition-colors">
+            <div className="flex justify-between items-start">
+              <div className="p-3 bg-purple-100 text-purple-700 rounded-xl">
+                <Package size={24} strokeWidth={3} />
+              </div>
+            </div>
+            <div>
+              <div className="text-3xl font-black text-slate-900">
+                {totalInventory}/{userProfile.warehouse_capacity}
+              </div>
+              <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
+                <div 
+                  className={`h-2 rounded-full ${
+                    capacityPercentage > 90 ? 'bg-red-500' : 
+                    capacityPercentage > 75 ? 'bg-yellow-500' : 'bg-green-500'
+                  }`} 
+                  style={{ width: `${Math.min(capacityPercentage, 100)}%` }}
+                ></div>
+              </div>
+              <p className="text-slate-400 font-bold text-xs uppercase tracking-widest mt-1">
+                Capacity Used ({capacityPercentage.toFixed(1)}%)
+              </p>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Search and Filters */}
@@ -253,6 +300,10 @@ export default function WarehouseInventory() {
             onChange={(e) => setSearchTerm(e.target.value)}
           />
         </div>
+        <Link href="/warehouse-inventory/add" className="flex items-center justify-center gap-2 bg-blue-600 text-white px-4 py-3 rounded-xl hover:bg-blue-700 transition-colors">
+          <PackagePlus size={20} />
+          <span>Add Inventory</span>
+        </Link>
         <button className="flex items-center gap-2 bg-white border border-gray-200 px-4 py-3 rounded-xl hover:bg-gray-50 transition-colors">
           <Filter size={20} />
           <span>Filter</span>

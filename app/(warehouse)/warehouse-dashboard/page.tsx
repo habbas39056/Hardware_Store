@@ -469,7 +469,7 @@ export default function WarehouseDashboard() {
       </div>
 
       {/* Quick Links */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <Link
           href="/warehouse-sales"
           className="bg-white p-8 rounded-3xl shadow-sm border-2 border-slate-100 hover:border-blue-500 hover:shadow-md transition-all group"
@@ -497,6 +497,36 @@ export default function WarehouseDashboard() {
           </h3>
           <p className="text-slate-500 font-medium text-sm">
             View all sales records and approval history.
+          </p>
+        </Link>
+
+        <Link
+          href="/warehouse-inventory"
+          className="bg-white p-8 rounded-3xl shadow-sm border-2 border-slate-100 hover:border-purple-500 hover:shadow-md transition-all group"
+        >
+          <div className="h-12 w-12 bg-purple-50 text-purple-600 rounded-2xl flex items-center justify-center mb-4 group-hover:bg-purple-600 group-hover:text-white transition-colors">
+            <Package size={24} strokeWidth={3} />
+          </div>
+          <h3 className="font-black text-xl text-slate-900 uppercase mb-2">
+            Inventory
+          </h3>
+          <p className="text-slate-500 font-medium text-sm">
+            View and manage warehouse inventory.
+          </p>
+        </Link>
+
+        <Link
+          href="/warehouse-inventory/add"
+          className="bg-white p-8 rounded-3xl shadow-sm border-2 border-slate-100 hover:border-orange-500 hover:shadow-md transition-all group"
+        >
+          <div className="h-12 w-12 bg-orange-50 text-orange-600 rounded-2xl flex items-center justify-center mb-4 group-hover:bg-orange-600 group-hover:text-white transition-colors">
+            <Package size={24} strokeWidth={3} />
+          </div>
+          <h3 className="font-black text-xl text-slate-900 uppercase mb-2">
+            Add Inventory
+          </h3>
+          <p className="text-slate-500 font-medium text-sm">
+            Add new products to warehouse inventory.
           </p>
         </Link>
       </div>
