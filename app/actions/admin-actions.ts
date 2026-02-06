@@ -21,6 +21,8 @@ export async function createNewUser(formData: FormData) {
   const password = formData.get("password") as string;
   const role = formData.get("role") as string;
   const storeId = formData.get("storeId") as string;
+  const warehouseCapacityStr = formData.get("warehouseCapacity") as string;
+  const warehouseCapacity = warehouseCapacityStr ? parseInt(warehouseCapacityStr) : null;
 
   // 1. Create User in Supabase Auth
   const { data: authData, error: authError } =
@@ -40,13 +42,20 @@ export async function createNewUser(formData: FormData) {
   }
 
   // 2. Update the Profile in the 'public.profiles' table
-  // The trigger usually creates the profile, but we need to set the store_id and role immediately
+  // The trigger usually creates the profile, but we need to set the store_id, role, and capacity immediately
+  const profileUpdates: any = {
+    role: role,
+    store_id: storeId === "null" ? null : storeId,
+  };
+
+  // Only add warehouse_capacity if it's a warehouse user and capacity is provided
+  if (role === "warehouse" && warehouseCapacity !== null && !isNaN(warehouseCapacity)) {
+    profileUpdates.warehouse_capacity = warehouseCapacity;
+  }
+
   const { error: profileError } = await supabaseAdmin
     .from("profiles")
-    .update({
-      role: role,
-      store_id: storeId === "null" ? null : storeId,
-    })
+    .update(profileUpdates)
     .eq("id", authData.user.id);
 
   if (profileError) {

@@ -132,11 +132,11 @@ export default function CreatePOPage() {
     );
   };
 
+  // Inside your handleSubmit function
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
-    setSuccess(null);
 
     if (poItems.length === 0) {
       setError("Please add at least one item to the purchase order");
@@ -145,33 +145,35 @@ export default function CreatePOPage() {
     }
 
     try {
-      // Prepare input for the server action
       const input: CreatePOWithVendorInput = {
         notes: notes || undefined,
         items: poItems.map((item) => ({
           product_id: item.productId,
           requested_quantity: item.requestedQuantity,
         })),
-        priority: priority || "low", // Add priority to the input
+        priority: priority || "low",
       };
 
       const result = await createPOWithVendor(input);
 
       if (result.success) {
-        setSuccess(result.message || "Purchase order created successfully");
+        setSuccess("Order placed successfully!");
+
+        // IMPORTANT: Clear local state immediately to prevent duplicate submissions
         setPoItems([]);
         setNotes("");
-        setPriority("low"); // Reset priority to default
+        setPriority("low");
+
+        // Small delay so user sees the success message before redirecting
         setTimeout(() => {
           router.push("/pos");
-        }, 2000);
+          router.refresh(); // Refresh to show the new PO number from the DB
+        }, 1500);
       } else {
-        setError(result.error || "Failed to create purchase order");
+        setError(result.error || "Failed to create order");
       }
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "An unknown error occurred",
-      );
+      setError("An unexpected error occurred");
     } finally {
       setLoading(false);
     }

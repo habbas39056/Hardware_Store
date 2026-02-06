@@ -151,6 +151,22 @@ export default function AddUserForm({ stores }: { stores: any[] }) {
           </p>
         </div>
 
+        <div className="md:col-span-2">
+          <label className="block text-sm font-extrabold text-black mb-1 uppercase">
+            Warehouse Capacity (units) - For Warehouse Users Only
+          </label>
+          <input
+            name="warehouseCapacity"
+            type="number"
+            min="0"
+            placeholder="Enter capacity in units (e.g., 1000)"
+            className="w-full border-2 border-gray-300 p-3 rounded-lg focus:border-black focus:ring-0 font-bold text-gray-900 placeholder:font-normal"
+          />
+          <p className="text-xs text-gray-500 mt-1">
+            Specify the storage capacity for warehouse users (leave empty for non-warehouse users)
+          </p>
+        </div>
+
         <div className="md:col-span-2 mt-2">
           <button
             type="submit"

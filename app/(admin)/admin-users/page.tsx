@@ -40,20 +40,23 @@ export default async function UserManagementPage() {
 
       <div className="bg-white rounded-xl overflow-hidden border-2 border-gray-200 shadow-xl">
         {/* --- TABLE HEADER (Updated Grid) --- */}
-        <div className="hidden md:grid grid-cols-12 bg-gray-100 p-6 border-b-2 border-gray-200">
+        <div className="hidden md:grid grid-cols-14 bg-gray-100 p-6 border-b-2 border-gray-200">
           <div className="col-span-3 font-black text-black uppercase tracking-widest text-sm">
             User Identity
           </div>
           <div className="col-span-3 font-black text-black uppercase tracking-widest text-sm">
             Display Name
           </div>
-          <div className="col-span-2 font-black text-black uppercase tracking-widest text-sm">
+          <div className="col-span-1 font-black text-black uppercase tracking-widest text-sm">
             Role
           </div>
           <div className="col-span-2 font-black text-black uppercase tracking-widest text-sm">
             Assigned Store
           </div>
-          <div className="col-span-2 font-black text-black uppercase tracking-widest text-sm text-center">
+          <div className="col-span-4 font-black text-black uppercase tracking-widest text-sm text-center">
+            Warehouse Capacity
+          </div>
+          <div className="col-span-1 font-black text-black uppercase tracking-widest text-sm text-center">
             Save
           </div>
         </div>
@@ -64,7 +67,7 @@ export default async function UserManagementPage() {
             <form
               key={user.id}
               action={updateUserStore}
-              className="grid grid-cols-1 md:grid-cols-12 p-6 items-center hover:bg-blue-50 transition-colors gap-4 md:gap-0"
+              className="grid grid-cols-1 md:grid-cols-14 p-6 items-center hover:bg-blue-50 transition-colors gap-4 md:gap-0"
             >
               <input type="hidden" name="userId" value={user.id} />
 
@@ -93,7 +96,7 @@ export default async function UserManagementPage() {
               </div>
 
               {/* Column 3: Role */}
-              <div className="col-span-2 pr-4">
+              <div className="col-span-1 pr-4">
                 <select
                   name="role"
                   defaultValue={user.role || "store_user"}
@@ -143,8 +146,31 @@ export default async function UserManagementPage() {
                 )}
               </div>
 
-              {/* Column 5: Button */}
-              <div className="col-span-2 flex justify-center">
+              {/* Column 5: Capacity for Warehouse Users */}
+              <div className="col-span-4 pr-4">
+                {user.role === 'warehouse' ? (
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
+                      Capacity (units)
+                    </label>
+                    <input
+                      type="number"
+                      name="warehouseCapacity"
+                      defaultValue={user.warehouse_capacity || ""}
+                      min="0"
+                      placeholder="Capacity"
+                      className="border-2 border-gray-300 rounded-lg p-2 w-full font-bold text-sm text-gray-900 focus:ring-0 focus:border-black outline-none"
+                    />
+                  </div>
+                ) : (
+                  <div className="text-center text-gray-400 text-sm italic">
+                    N/A
+                  </div>
+                )}
+              </div>
+
+              {/* Column 6: Button */}
+              <div className="col-span-1 flex justify-center">
                 <button className="bg-black hover:bg-gray-800 text-white px-6 py-3 rounded-lg font-bold shadow-md transition-all active:scale-95 w-full md:w-auto uppercase tracking-wide text-sm">
                   Save Changes
                 </button>
