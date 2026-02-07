@@ -203,6 +203,7 @@ const PaymentOutPage = () => {
         id: expense.id,
         po_id: null,
         grn_id: null,
+        grn_return_id: null, // Added missing property
         sales_return_id: null,
         vendor_name: expense.expense_name, // Use expense name as vendor name
         total_payable: parseFloat(expense.amount) || 0,
