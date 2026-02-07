@@ -13,6 +13,7 @@ interface PaymentOutLog {
   id: string;
   po_id: string | null;
   grn_id: string | null;
+  grn_return_id: string | null; // Added for GRN returns
   sales_return_id: string | null; // Added for sales returns
   vendor_name: string; // Will also be used for customer name in returns
   total_payable: number;
@@ -82,6 +83,14 @@ const PaymentOutPage = () => {
 
       if (returnIdError) throw returnIdError;
 
+      // Get GRN return IDs for the store first
+      const { data: grnReturnIds, error: grnReturnIdError } = await supabase
+        .from("purchase_returns")
+        .select("id")
+        .in("grn_id", grnIds?.map((g) => g.id) || []);
+
+      if (grnReturnIdError) throw grnReturnIdError;
+
       // Query for payment_out_log entries related to GRNs
       const { data: grnPayments, error: grnError } = await supabase
         .from("payment_out_log")
@@ -90,6 +99,7 @@ const PaymentOutPage = () => {
           id,
           po_id,
           grn_id,
+          grn_return_id,
           sales_return_id,
           vendor_name,
           total_payable,
@@ -105,10 +115,40 @@ const PaymentOutPage = () => {
         `,
         )
         .not("grn_id", "is", null)
+        .is("grn_return_id", null) // Exclude GRN returns (they have their own column)
         .in("grn_id", grnIds?.map((g) => g.id) || [])
         .order("created_at", { ascending: false });
 
       if (grnError) throw grnError;
+
+      // Query for payment_out_log entries related to GRN returns
+      const { data: grnReturnPayments, error: grnReturnError } = await supabase
+        .from("payment_out_log")
+        .select(
+          `
+          id,
+          po_id,
+          grn_id,
+          grn_return_id,
+          sales_return_id,
+          vendor_name,
+          total_payable,
+          amount_paid,
+          remaining_balance,
+          cash_amount,
+          bank_amount,
+          status,
+          payment_ref,
+          expected_payment_date,
+          actual_payment_date,
+          created_at
+        `,
+        )
+        .not("grn_return_id", "is", null)
+        .in("grn_return_id", grnReturnIds?.map((r) => r.id) || [])
+        .order("created_at", { ascending: false });
+
+      if (grnReturnError) throw grnReturnError;
 
       // Query for payment_out_log entries related to sales returns
       const { data: returnPayments, error: returnError } = await supabase
@@ -118,6 +158,7 @@ const PaymentOutPage = () => {
           id,
           po_id,
           grn_id,
+          grn_return_id,
           sales_return_id,
           vendor_name,
           total_payable,
@@ -177,7 +218,7 @@ const PaymentOutPage = () => {
       })) || [];
 
       // Combine all arrays
-      const data = [...(grnPayments || []), ...(returnPayments || []), ...transformedExpenses];
+      const data = [...(grnPayments || []), ...(grnReturnPayments || []), ...(returnPayments || []), ...transformedExpenses];
 
       // Sort combined data by created_at in descending order
       data.sort(
@@ -391,18 +432,26 @@ const PaymentOutPage = () => {
                 <tbody className="bg-white divide-y divide-gray-200">
                   {filteredPayments.map((payment, index) => {
                     const isReturn = payment.sales_return_id !== null;
-                    const isExpense = payment.po_id === null && payment.grn_id === null && payment.sales_return_id === null;
-                    const paymentType = isReturn
-                      ? "Return Refund"
-                      : isExpense
-                      ? "Expense"
-                      : "Vendor Payment";
+                    const isGRNReturn = payment.grn_return_id !== null;
+                    const isExpense = payment.po_id === null && payment.grn_id === null && payment.sales_return_id === null && payment.grn_return_id === null;
+                    let paymentType = "Vendor Payment";
+                    
+                    if (isReturn) {
+                      paymentType = "Return Refund";
+                    } else if (isGRNReturn) {
+                      paymentType = "GRN Return Refund";
+                    } else if (isExpense) {
+                      paymentType = "Expense";
+                    }
 
-                    const badgeColor = isReturn
-                      ? "bg-red-100 text-red-800"
-                      : isExpense
-                      ? "bg-purple-100 text-purple-800"
-                      : "bg-blue-100 text-blue-800";
+                    let badgeColor = "bg-blue-100 text-blue-800";
+                    if (isReturn) {
+                      badgeColor = "bg-red-100 text-red-800";
+                    } else if (isGRNReturn) {
+                      badgeColor = "bg-orange-100 text-orange-800";
+                    } else if (isExpense) {
+                      badgeColor = "bg-purple-100 text-purple-800";
+                    }
 
                     return (
                       <tr key={index}>
@@ -414,7 +463,7 @@ const PaymentOutPage = () => {
                           </span>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          {payment.vendor_name}
+                          {payment.grn_return_id ? "GRN Return" : payment.vendor_name}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                           Rs{payment.total_payable.toLocaleString("en-IN")}
@@ -437,7 +486,9 @@ const PaymentOutPage = () => {
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                           {payment.payment_ref ||
-                            (payment.sales_return_id
+                            (payment.grn_return_id
+                              ? `GRN Return #${payment.grn_return_id.substring(0, 8)}...`
+                              : payment.sales_return_id
                               ? `Return #${payment.sales_return_id.substring(0, 8)}...`
                               : payment.po_id
                               ? `PO #${payment.po_id.substring(0, 8)}...`
@@ -453,8 +504,33 @@ const PaymentOutPage = () => {
                             variant="outline"
                             size="sm"
                             onClick={() => {
-                              if (isReturn) {
-                                // For returns, we need to get the sale ID from the sales_returns table
+                              if (isGRNReturn) {
+                                // For GRN returns, we need to get the GRN ID from the purchase_returns table
+                                const fetchAndNavigate = async () => {
+                                  try {
+                                    const supabase = createClient();
+                                    const { data, error } = await supabase
+                                      .from("purchase_returns")
+                                      .select("grn_id")
+                                      .eq("id", payment.grn_return_id)
+                                      .single();
+
+                                    if (error) throw error;
+                                    if (data?.grn_id) {
+                                      router.push(
+                                        `/store-receive-purchase/${data.grn_id}`,
+                                      );
+                                    }
+                                  } catch (err) {
+                                    console.error(
+                                      "Error navigating to GRN:",
+                                      err,
+                                    );
+                                  }
+                                };
+                                fetchAndNavigate();
+                              } else if (isReturn) {
+                                // For sales returns, we need to get the sale ID from the sales_returns table
                                 const fetchAndNavigate = async () => {
                                   try {
                                     const supabase = createClient();

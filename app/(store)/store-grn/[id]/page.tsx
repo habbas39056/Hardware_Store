@@ -16,6 +16,7 @@ import {
   FileText,
   Image as ImageIcon,
   Download,
+  RotateCcw,
 } from "lucide-react";
 import Link from "next/link";
 import DownloadReceiptButton from "@/components/DownloadReceiptButton";
@@ -350,6 +351,187 @@ export default function StoreGRNDetailPage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Return Details Section */}
+      <Card className="mt-6">
+        <CardHeader className="border-b">
+          <div className="flex items-center gap-2">
+            <RotateCcw className="h-5 w-5" />
+            <CardTitle className="text-2xl text-black">Return Details</CardTitle>
+          </div>
+        </CardHeader>
+        <CardContent className="pt-6">
+          <ReturnDetailsSection grnId={id} />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+// Component to display return details
+function ReturnDetailsSection({ grnId }: { grnId: string }) {
+  const [returns, setReturns] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchReturns = async () => {
+      try {
+        setLoading(true);
+        
+        // Import the supabase client
+        const { createClient } = await import("@/lib/supabase/client");
+        const supabase = createClient();
+        
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        
+        if (!user) {
+          setError("Not authenticated");
+          return;
+        }
+
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("store_id")
+          .eq("id", user.id)
+          .single();
+
+        if (!profile) {
+          setError("Profile not found");
+          return;
+        }
+
+        // First get the GRN to verify it belongs to the user's store
+        const { data: grnData, error: grnError } = await supabase
+          .from("grns")
+          .select("store_id")
+          .eq("id", grnId)
+          .single();
+
+        if (grnError) {
+          setError("Error fetching GRN data: " + grnError.message);
+          return;
+        }
+
+        if (!grnData || grnData.store_id !== profile.store_id) {
+          setError("Access denied or GRN not found");
+          return;
+        }
+
+        // Fetch returns for this GRN
+        const { data, error: returnError } = await supabase
+          .from("purchase_returns")
+          .select(`
+            id, total_return_amount, return_reason, return_notes, status, created_at, updated_at,
+            purchase_return_items (
+              id, product_name, quantity_returned, unit_cost, item_return_amount
+            )
+          `)
+          .eq("grn_id", grnId)
+          .order("created_at", { ascending: false });
+
+        if (returnError) {
+          setError("Error fetching returns: " + returnError.message);
+          return;
+        }
+
+        setReturns(data || []);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to load returns");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    if (grnId) {
+      fetchReturns();
+    }
+  }, [grnId]);
+
+  if (loading) {
+    return (
+      <div className="py-4 text-center">
+        <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-gray-900 mx-auto"></div>
+        <p className="text-black mt-2">Loading return details...</p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="py-4 text-center">
+        <p className="text-red-600 text-black">Error loading return details: {error}</p>
+      </div>
+    );
+  }
+
+  if (returns.length === 0) {
+    return (
+      <div className="py-4 text-center">
+        <p className="text-black">No returns recorded for this GRN.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {returns.map((returnRecord) => (
+        <div key={returnRecord.id} className="border rounded-lg p-4 bg-gray-50">
+          <div className="flex justify-between items-start mb-3">
+            <div>
+              <h4 className="font-medium text-black">Return #{returnRecord.id.substring(0, 8)}</h4>
+              <p className="text-sm text-black">
+                Reason: {returnRecord.return_reason} | Date:{" "}
+                {new Date(returnRecord.created_at).toLocaleDateString()}
+              </p>
+            </div>
+            <Badge variant="outline" className="text-black">
+              {returnRecord.status}
+            </Badge>
+          </div>
+          
+          {returnRecord.return_notes && (
+            <div className="mb-3 p-2 bg-white rounded text-sm text-black">
+              <span className="font-medium">Notes:</span> {returnRecord.return_notes}
+            </div>
+          )}
+          
+          <div className="text-sm text-black">
+            <span className="font-medium">Total Return Amount:</span> Rs {returnRecord.total_return_amount}
+          </div>
+          
+          {/* Returned Items */}
+          {returnRecord.purchase_return_items && returnRecord.purchase_return_items.length > 0 && (
+            <div className="mt-3">
+              <h5 className="font-medium text-black mb-2">Returned Items:</h5>
+              <div className="border rounded overflow-hidden">
+                <table className="min-w-full divide-y divide-gray-200">
+                  <thead className="bg-gray-100">
+                    <tr>
+                      <th className="px-3 py-2 text-left text-xs font-medium text-black uppercase">Product</th>
+                      <th className="px-3 py-2 text-left text-xs font-medium text-black uppercase">Qty</th>
+                      <th className="px-3 py-2 text-left text-xs font-medium text-black uppercase">Unit Cost</th>
+                      <th className="px-3 py-2 text-left text-xs font-medium text-black uppercase">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-200">
+                    {returnRecord.purchase_return_items.map((item: any) => (
+                      <tr key={item.id}>
+                        <td className="px-3 py-2 text-sm text-black">{item.product_name}</td>
+                        <td className="px-3 py-2 text-sm text-black">{item.quantity_returned}</td>
+                        <td className="px-3 py-2 text-sm text-black">Rs {item.unit_cost}</td>
+                        <td className="px-3 py-2 text-sm text-black">Rs {item.item_return_amount}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      ))}
     </div>
   );
 }

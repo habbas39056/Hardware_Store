@@ -197,12 +197,12 @@ export default function StoreLayout({
                 label="Expense Cashbook"
                 isActive={pathname === "/expense-cashbook"}
               />
-              {/* <SidebarLink
-                href="/purchase-return"
+              <SidebarLink
+                href="/grn-return"
                 icon={ClipboardList}
-                label="Purchase Return"
-                isActive={pathname === "/purchase-return"}
-              /> */}
+                label="GRN Return"
+                isActive={pathname === "/grn-return"}
+              />
             </NavGroup>
           </nav>
 
