@@ -93,6 +93,18 @@ export default function AdminLayout({
               label="Sales"
               isActive={pathname === "/admin-sales"}
             />
+            <SidebarLink
+              href="/admin/forwarding-rules"
+              icon={FileText}
+              label="Forwarding Rules"
+              isActive={pathname === "/admin/forwarding-rules"}
+            />
+            <SidebarLink
+              href="/admin/review-sales"
+              icon={FileText}
+              label="Review Sales"
+              isActive={pathname === "/admin/review-sales"}
+            />
 
             <div className="pt-6 pb-2">
               <div className="border-t border-slate-800 mb-4 mx-2"></div>

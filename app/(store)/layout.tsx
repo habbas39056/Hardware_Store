@@ -167,6 +167,8 @@ export default function StoreLayout({
                 // "/purchase-return",
                 "/pos",
                 "/store-receive-purchase",
+                "/store/end-day-sales",
+                "/store/received-sales",
               ]}
             >
               {/* MOVED MY ORDERS HERE */}
@@ -202,6 +204,18 @@ export default function StoreLayout({
                 icon={ClipboardList}
                 label="GRN Return"
                 isActive={pathname === "/grn-return"}
+              />
+              <SidebarLink
+                href="/store/end-day-sales"
+                icon={FilePlus}
+                label="End Day Sales"
+                isActive={pathname === "/store/end-day-sales"}
+              />
+              <SidebarLink
+                href="/store/received-sales"
+                icon={Archive}
+                label="Received Sales"
+                isActive={pathname === "/store/received-sales"}
               />
             </NavGroup>
           </nav>
