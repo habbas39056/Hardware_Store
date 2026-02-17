@@ -400,7 +400,7 @@ export default function AdminReceivePurchaseForm({
                 <Button
                     onClick={() => setStep(1)}
                     disabled={selectedItemIds.size === 0}
-                    className="gap-2 text-white"
+                    className="gap-2 text-black"
                 >
                     Next: Enter Details <ArrowRight className="h-4 w-4" />
                 </Button>
@@ -485,9 +485,9 @@ export default function AdminReceivePurchaseForm({
                     type="button"
                     variant="outline"
                     onClick={() => setStep(0)}
-                    className="gap-2"
+                    className="gap-2 text-white"
                 >
-                    <ArrowLeft className="h-4 w-4" /> Back to Selection
+                    <ArrowLeft className="h-4 w-4 text-white" /> Back to Selection
                 </Button>
             </div>
 
@@ -711,7 +711,7 @@ export default function AdminReceivePurchaseForm({
             <div>
                 <div className="flex justify-between items-center mb-3">
                     <h3 className="text-lg font-medium">Extra Items (Not in PO)</h3>
-                    <Button type="button" variant="outline" onClick={addExtraItem} size="sm" className="text-black border-gray-300">+ Add Extra Item</Button>
+                    <Button type="button" variant="outline" onClick={addExtraItem} size="sm" className="text-white border-gray-300">+ Add Extra Item</Button>
                 </div>
                 {extraItems.map((item, idx) => (
                     <div key={item.id} className="grid grid-cols-1 md:grid-cols-5 gap-3 p-3 border rounded mb-2">
@@ -730,7 +730,7 @@ export default function AdminReceivePurchaseForm({
                 <div className="text-lg font-bold">
                     Total Vendor Price: {new Intl.NumberFormat('en-PK', { style: 'currency', currency: 'PKR' }).format(calculateTotalVendorPrice())}
                 </div>
-                <Button type="submit" disabled={submitting} className="w-full md:w-auto text-white">
+                <Button type="submit" disabled={submitting} className="w-full md:w-auto text-black">
                     {submitting ? "Creating Admin GRN..." : "Confirm & Create Admin GRN"}
                 </Button>
             </div>

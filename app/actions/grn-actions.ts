@@ -158,26 +158,46 @@ export async function createGRN(
       return { success: false, error: "Failed to create GRN: " + grnError?.message };
     }
 
-    // Handle Images
+    // Handle Images - INLINED for Auth Context
     const imageUpdates: any = {};
     const driverImage = formData.get("driver_image_file") as File;
     const vehicleImage = formData.get("vehicle_image_file") as File;
 
     if (driverImage && driverImage.size > 0) {
-      const uploadResult = await uploadGRNImage(driverImage, newGRN.id, "driver");
-      if (uploadResult.success && uploadResult.publicUrl) {
-        imageUpdates.driver_image_url = uploadResult.publicUrl;
+      const fileExt = driverImage.name.split(".").pop()?.toLowerCase() || "jpg";
+      const fileName = `${Date.now()}_driver_${Math.random().toString(36).substring(2, 8)}.${fileExt}`;
+      const filePath = `grn/${newGRN.id}/driver/${fileName}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("grn-receipt-images")
+        .upload(filePath, driverImage, { cacheControl: "3600", upsert: false });
+
+      if (uploadError) {
+        console.error("Driver image upload failed for Store GRN:", uploadError);
       } else {
-        console.error("Driver image upload failed for Store GRN:", uploadResult.error);
+        const { data: { publicUrl } } = supabase.storage
+          .from("grn-receipt-images")
+          .getPublicUrl(filePath);
+        imageUpdates.driver_image_url = publicUrl;
       }
     }
 
     if (vehicleImage && vehicleImage.size > 0) {
-      const uploadResult = await uploadGRNImage(vehicleImage, newGRN.id, "vehicle");
-      if (uploadResult.success && uploadResult.publicUrl) {
-        imageUpdates.vehicle_image_url = uploadResult.publicUrl;
+      const fileExt = vehicleImage.name.split(".").pop()?.toLowerCase() || "jpg";
+      const fileName = `${Date.now()}_vehicle_${Math.random().toString(36).substring(2, 8)}.${fileExt}`;
+      const filePath = `grn/${newGRN.id}/vehicle/${fileName}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("grn-receipt-images")
+        .upload(filePath, vehicleImage, { cacheControl: "3600", upsert: false });
+
+      if (uploadError) {
+        console.error("Vehicle image upload failed for Store GRN:", uploadError);
       } else {
-        console.error("Vehicle image upload failed for Store GRN:", uploadResult.error);
+        const { data: { publicUrl } } = supabase.storage
+          .from("grn-receipt-images")
+          .getPublicUrl(filePath);
+        imageUpdates.vehicle_image_url = publicUrl;
       }
     }
 
@@ -1007,32 +1027,52 @@ export async function createAdminGRN(formData: FormData): Promise<ServerActionRe
 
     if (grnError || !newGRN) return { success: false, error: "Failed to create GRN: " + grnError?.message };
 
-    // Handle Images
+    // Handle Images - INLINED for Auth Context
     const imageUpdates: any = {};
     const driverImage = formData.get("driver_image_file") as File;
     const vehicleImage = formData.get("vehicle_image_file") as File;
 
     if (driverImage && driverImage.size > 0) {
-      // Use the utility function which targets the correct bucket 'grn-receipt-images'
-      const uploadResult = await uploadGRNImage(driverImage, newGRN.id, "driver");
-      if (uploadResult.success && uploadResult.publicUrl) {
-        imageUpdates.driver_image_url = uploadResult.publicUrl;
+      const fileExt = driverImage.name.split(".").pop()?.toLowerCase() || "jpg";
+      const fileName = `${Date.now()}_driver_${Math.random().toString(36).substring(2, 8)}.${fileExt}`;
+      const filePath = `grn/${newGRN.id}/driver/${fileName}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("grn-receipt-images")
+        .upload(filePath, driverImage, { cacheControl: "3600", upsert: false });
+
+      if (uploadError) {
+        console.error("Driver image upload failed:", uploadError);
       } else {
-        console.error("Driver image upload failed:", uploadResult.error);
+        const { data: { publicUrl } } = supabase.storage
+          .from("grn-receipt-images")
+          .getPublicUrl(filePath);
+        imageUpdates.driver_image_url = publicUrl;
       }
     }
 
     if (vehicleImage && vehicleImage.size > 0) {
-      const uploadResult = await uploadGRNImage(vehicleImage, newGRN.id, "vehicle");
-      if (uploadResult.success && uploadResult.publicUrl) {
-        imageUpdates.vehicle_image_url = uploadResult.publicUrl;
+      const fileExt = vehicleImage.name.split(".").pop()?.toLowerCase() || "jpg";
+      const fileName = `${Date.now()}_vehicle_${Math.random().toString(36).substring(2, 8)}.${fileExt}`;
+      const filePath = `grn/${newGRN.id}/vehicle/${fileName}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("grn-receipt-images")
+        .upload(filePath, vehicleImage, { cacheControl: "3600", upsert: false });
+
+      if (uploadError) {
+        console.error("Vehicle image upload failed:", uploadError);
       } else {
-        console.error("Vehicle image upload failed:", uploadResult.error);
+        const { data: { publicUrl } } = supabase.storage
+          .from("grn-receipt-images")
+          .getPublicUrl(filePath);
+        imageUpdates.vehicle_image_url = publicUrl;
       }
     }
 
     if (Object.keys(imageUpdates).length > 0) {
-      await supabase.from("grns").update(imageUpdates).eq("id", newGRN.id);
+      const { error: updateError } = await supabase.from("grns").update(imageUpdates).eq("id", newGRN.id);
+      if (updateError) console.error("Failed to update GRN with image URLs:", updateError);
     }
 
     // Insert Items
