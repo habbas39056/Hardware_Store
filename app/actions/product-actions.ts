@@ -127,6 +127,8 @@ export async function createProduct(
     const current_stock = formData.get("current_stock") as string;
     const product_type = formData.get("product_type") as string;
     const company = formData.get("company") as string;
+    const company_code = formData.get("company_code") as string;
+    const code = formData.get("code") as string;
     const category = formData.get("category") as string;
     const warehouse = formData.get("warehouse") as string;
     const specifications = formData.get("specifications") as string;
@@ -193,6 +195,8 @@ export async function createProduct(
       current_stock: parseInt(current_stock),
       product_type,
       company,
+      company_code,
+      code,
       category,
       warehouse,
       image_url: mainImageUrl,
@@ -255,6 +259,8 @@ export async function updateProduct(
       cost_price: costPrice ? parseFloat(costPrice) : null,
       selling_price: sellingPrice ? parseFloat(sellingPrice) : null,
       current_stock: parseInt(currentStock),
+      company_code: formData.get("company_code") as string,
+      code: formData.get("code") as string,
     };
 
     if (mainImage && mainImage.size > 0) {

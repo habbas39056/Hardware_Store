@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import { Product } from "@/types/supabase";
 import ProductCard from "@/src/components/products/ProductCard";
 import { deleteProduct } from "@/app/actions/product-actions";
-import { Trash2 } from "lucide-react";
+import { Trash2, Search } from "lucide-react";
 
 interface InventoryListProps {
   initialProducts?: Product[];
@@ -15,16 +15,29 @@ export default function InventoryList({
   initialProducts = [],
   onProductUpdate,
 }: InventoryListProps) {
+  const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState<"all" | "hardware" | "sheet" | "pvc" | "wood">(
     "all"
   );
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [loading, setLoading] = useState(false);
 
-  // Filter products based on active tab
+  // Filter products based on active tab and search query
   const filteredProducts = products.filter((product) => {
-    if (activeTab === "all") return true;
-    return product.product_type === activeTab;
+    // 1. Filter by Tab
+    if (activeTab !== "all" && product.product_type !== activeTab) return false;
+
+    // 2. Filter by Search Query
+    if (searchQuery) {
+      const query = searchQuery.toLowerCase();
+      const nameMatch = product.name.toLowerCase().includes(query);
+      const codeMatch = product.code?.toLowerCase().includes(query);
+      const companyCodeMatch = product.company_code?.toLowerCase().includes(query);
+
+      return nameMatch || codeMatch || companyCodeMatch;
+    }
+
+    return true;
   });
 
   const hardwareCount = products.filter(
@@ -98,15 +111,29 @@ export default function InventoryList({
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id as any)}
-            className={`px-6 py-3 rounded-xl font-black text-xs uppercase tracking-widest transition-all ${
-              activeTab === tab.id
-                ? "bg-black text-white"
-                : "text-black hover:bg-gray-100"
-            }`}
+            className={`px-6 py-3 rounded-xl font-black text-xs uppercase tracking-widest transition-all ${activeTab === tab.id
+              ? "bg-black text-white"
+              : "text-black hover:bg-gray-100"
+              }`}
           >
             {tab.label} ({tab.count})
           </button>
         ))}
+      </div>
+
+      {/* Search Bar */}
+      <div className="relative">
+        <Search
+          className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+          size={20}
+        />
+        <input
+          type="text"
+          placeholder="SEARCH BY NAME, CODE, OR COMPANY CODE..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="w-full pl-12 pr-4 py-4 border-2 border-gray-200 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-lg uppercase tracking-wide placeholder:text-gray-400 text-black"
+        />
       </div>
 
       {loading ? (

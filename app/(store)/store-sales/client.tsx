@@ -19,6 +19,8 @@ type Product = {
   current_stock: number;
   store_id: string;
   product_type?: string;
+  code?: string;
+  company_code?: string;
   specifications?: any;
 };
 
@@ -82,9 +84,14 @@ export default function SalesTerminal({
   );
   const [sizeInput, setSizeInput] = useState("");
 
-  const filteredProducts = products.filter((p) =>
-    p.name.toLowerCase().includes(search.toLowerCase()),
-  );
+  const filteredProducts = products.filter((p) => {
+    const query = search.toLowerCase();
+    return (
+      p.name.toLowerCase().includes(query) ||
+      (p.code && p.code.toLowerCase().includes(query)) ||
+      (p.company_code && p.company_code.toLowerCase().includes(query))
+    );
+  });
 
   const addToCart = (product: Product) => {
     // For sheet and wood products, show size modal before adding to cart
@@ -121,7 +128,7 @@ export default function SalesTerminal({
         if (existing) {
           return prev.map((item) =>
             item.product.id === tempProductToAdd!.id &&
-            item.size === sizeInput.trim()
+              item.size === sizeInput.trim()
               ? { ...item, qty: item.qty + 1 }
               : item,
           );
@@ -201,9 +208,9 @@ export default function SalesTerminal({
         // Prepare credit sale parameters
         const creditParams = isCreditSale
           ? {
-              isCreditSale: true,
-              creditCustomerName: creditCustomerName || saleCustomerName || "Credit Customer",
-            }
+            isCreditSale: true,
+            creditCustomerName: creditCustomerName || saleCustomerName || "Credit Customer",
+          }
           : undefined;
 
         // Prepare online sale parameters
@@ -267,10 +274,9 @@ export default function SalesTerminal({
                   onClick={() => addToCart(product)}
                   disabled={outOfStock}
                   className={`relative p-5 rounded-2xl border-2 text-left transition-all duration-200 group flex flex-col justify-between h-40
-                    ${
-                      outOfStock
-                        ? "bg-gray-100 border-gray-200 opacity-60 cursor-not-allowed"
-                        : "bg-white border-gray-200 hover:border-black hover:shadow-xl active:scale-95"
+                    ${outOfStock
+                      ? "bg-gray-100 border-gray-200 opacity-60 cursor-not-allowed"
+                      : "bg-white border-gray-200 hover:border-black hover:shadow-xl active:scale-95"
                     }`}
                 >
                   <div>
@@ -279,11 +285,10 @@ export default function SalesTerminal({
                     </h3>
                     <div
                       className={`mt-2 inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-black uppercase
-                      ${
-                        outOfStock
+                      ${outOfStock
                           ? "bg-red-100 text-red-700"
                           : "bg-gray-100 text-gray-600"
-                      }`}
+                        }`}
                     >
                       <Package size={12} strokeWidth={3} />
                       {outOfStock
@@ -403,7 +408,7 @@ export default function SalesTerminal({
                               setCart((prev) =>
                                 prev.map((cartItem) =>
                                   cartItem.product.id === product.id &&
-                                  (!item.size || cartItem.size === item.size) // For sheet/wood items, match by size too
+                                    (!item.size || cartItem.size === item.size) // For sheet/wood items, match by size too
                                     ? { ...cartItem, qty: newQty }
                                     : cartItem,
                                 ),
@@ -416,24 +421,24 @@ export default function SalesTerminal({
                         />
                         {(product.product_type === "sheet" ||
                           product.product_type === "wood") && (
-                          <input
-                            type="text"
-                            value={item.size || ""}
-                            onChange={(e) => {
-                              setCart((prev) =>
-                                prev.map((cartItem) =>
-                                  cartItem.product.id === item.product.id &&
-                                  cartItem.qty === item.qty &&
-                                  cartItem.size === item.size
-                                    ? { ...cartItem, size: e.target.value }
-                                    : cartItem,
-                                ),
-                              );
-                            }}
-                            placeholder="Size (e.g., 8ft x 4ft)"
-                            className="flex-1 px-2 py-1 border-2 border-gray-300 rounded font-bold text-sm"
-                          />
-                        )}
+                            <input
+                              type="text"
+                              value={item.size || ""}
+                              onChange={(e) => {
+                                setCart((prev) =>
+                                  prev.map((cartItem) =>
+                                    cartItem.product.id === item.product.id &&
+                                      cartItem.qty === item.qty &&
+                                      cartItem.size === item.size
+                                      ? { ...cartItem, size: e.target.value }
+                                      : cartItem,
+                                  ),
+                                );
+                              }}
+                              placeholder="Size (e.g., 8ft x 4ft)"
+                              className="flex-1 px-2 py-1 border-2 border-gray-300 rounded font-bold text-sm"
+                            />
+                          )}
                         <button
                           onClick={() =>
                             removeFromCart(item.product.id, item.size)
@@ -631,10 +636,9 @@ export default function SalesTerminal({
             onClick={handlePayment}
             disabled={cart.length === 0 || isPending}
             className={`w-full py-5 rounded-xl font-black text-xl uppercase tracking-wider flex justify-center items-center gap-3 transition-all transform active:scale-[0.98] shadow-lg
-              ${
-                cart.length > 0
-                  ? "bg-green-600 hover:bg-green-700 text-white"
-                  : "bg-gray-200 text-gray-400 cursor-not-allowed"
+              ${cart.length > 0
+                ? "bg-green-600 hover:bg-green-700 text-white"
+                : "bg-gray-200 text-gray-400 cursor-not-allowed"
               }`}
           >
             {isPending ? (
@@ -665,9 +669,8 @@ export default function SalesTerminal({
                 <button
                   key={s}
                   onClick={() => setSizeInput(s)}
-                  className={`border-2 border-black py-3 rounded-xl font-black ${
-                    sizeInput === s ? "bg-black text-white" : ""
-                  }`}
+                  className={`border-2 border-black py-3 rounded-xl font-black ${sizeInput === s ? "bg-black text-white" : ""
+                    }`}
                 >
                   {s}
                 </button>

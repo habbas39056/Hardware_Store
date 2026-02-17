@@ -40,6 +40,8 @@ export async function GET(request: NextRequest) {
         back_image_url,
         product_type,
         company,
+        company_code,
+        code,
         category,
         warehouse,
         specifications,
@@ -53,7 +55,7 @@ export async function GET(request: NextRequest) {
 
     // Add search filter if provided
     if (searchQuery) {
-      query = query.ilike('name', `%${searchQuery}%`);
+      query = query.or(`name.ilike.%${searchQuery}%,code.ilike.%${searchQuery}%,company_code.ilike.%${searchQuery}%`);
     }
 
     // Add product type filter if provided

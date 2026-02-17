@@ -96,6 +96,8 @@ export const baseProductSchema = z.object({
   image_url: z.string().url().optional().or(z.literal('')),
   product_type: z.enum(['hardware', 'sheet', 'wooden_sheet', 'pvc', 'wood']).describe('Product type is required'),
   company: z.string().optional(),
+  company_code: z.string().optional(),
+  code: z.string().optional(),
   category: z.string().optional(),
   warehouse: z.string().optional(),
   specifications: z.object({}).optional(), // Will be validated based on product type
@@ -120,10 +122,10 @@ export const createProductSchema = baseProductSchema.extend({
       // Check if using new format
       if (specs.units.carton_1_pieces !== undefined) {
         totalPieces = (specs.units.carton_1_pieces || 0) +
-                     (specs.units.carton_2_pieces || 0) +
-                     (specs.units.carton_3_pieces || 0) +
-                     (specs.units.carton_4_pieces || 0) +
-                     (specs.units.carton_5_pieces || 0);
+          (specs.units.carton_2_pieces || 0) +
+          (specs.units.carton_3_pieces || 0) +
+          (specs.units.carton_4_pieces || 0) +
+          (specs.units.carton_5_pieces || 0);
       }
       // Fallback to old format
       else if (specs.units.cartons !== undefined && specs.units.pieces_per_carton !== undefined) {
@@ -132,10 +134,10 @@ export const createProductSchema = baseProductSchema.extend({
       // If neither format is complete, calculate based on available data
       else {
         totalPieces = (specs.units.carton_1_pieces || 0) +
-                     (specs.units.carton_2_pieces || 0) +
-                     (specs.units.carton_3_pieces || 0) +
-                     (specs.units.carton_4_pieces || 0) +
-                     (specs.units.carton_5_pieces || 0);
+          (specs.units.carton_2_pieces || 0) +
+          (specs.units.carton_3_pieces || 0) +
+          (specs.units.carton_4_pieces || 0) +
+          (specs.units.carton_5_pieces || 0);
       }
 
       // Compare calculated total with current_stock
@@ -181,10 +183,10 @@ export const updateProductSchema = baseProductSchema.partial().extend({
       // Check if using new format
       if (specs.units.carton_1_pieces !== undefined) {
         totalPieces = (specs.units.carton_1_pieces || 0) +
-                     (specs.units.carton_2_pieces || 0) +
-                     (specs.units.carton_3_pieces || 0) +
-                     (specs.units.carton_4_pieces || 0) +
-                     (specs.units.carton_5_pieces || 0);
+          (specs.units.carton_2_pieces || 0) +
+          (specs.units.carton_3_pieces || 0) +
+          (specs.units.carton_4_pieces || 0) +
+          (specs.units.carton_5_pieces || 0);
       }
       // Fallback to old format
       else if (specs.units.cartons !== undefined && specs.units.pieces_per_carton !== undefined) {
@@ -193,10 +195,10 @@ export const updateProductSchema = baseProductSchema.partial().extend({
       // If neither format is complete, calculate based on available data
       else {
         totalPieces = (specs.units.carton_1_pieces || 0) +
-                     (specs.units.carton_2_pieces || 0) +
-                     (specs.units.carton_3_pieces || 0) +
-                     (specs.units.carton_4_pieces || 0) +
-                     (specs.units.carton_5_pieces || 0);
+          (specs.units.carton_2_pieces || 0) +
+          (specs.units.carton_3_pieces || 0) +
+          (specs.units.carton_4_pieces || 0) +
+          (specs.units.carton_5_pieces || 0);
       }
 
       // Compare calculated total with current_stock

@@ -132,7 +132,7 @@ export default async function AdminWarehouseInventoryPage({
     console.error("Error fetching warehouses:", warehousesError);
     // Continue without warehouses list, but show error in console
   }
-  
+
   // If no warehouses found, we can still show all inventory
   if (!warehousesError && (!warehouses || warehouses.length === 0)) {
     console.log("No warehouses found with role 'warehouse'");
@@ -140,11 +140,15 @@ export default async function AdminWarehouseInventoryPage({
 
   // ... existing code ...
 
+  const query = (params && "query" in params) ? (Array.isArray(params.query) ? params.query[0] : params.query) : "";
+
+  // ... existing code ...
+
   // 4. Fetch warehouse inventory data - First get the inventory records
   let inventoryQuery = supabase
     .from("warehouse_inventory")
     .select("warehouse_id, product_id, qty, extra_qty, item_type, created_at, updated_at");
-  
+
   // Handle ordering - if ordering by product fields, we'll sort after combining data
   // If ordering by warehouse_inventory fields, we can sort directly
   const isProductField = orderBy.startsWith('products.');
@@ -173,16 +177,20 @@ export default async function AdminWarehouseInventoryPage({
   }
 
   // Debug: Log the inventory data to see what we're getting
-  console.log("Inventory data:", inventoryData);
-  console.log("Target warehouse ID:", targetWarehouseId);
-  console.log("Number of inventory items:", inventoryData?.length || 0);
+  console.log("Inventory data count:", inventoryData?.length || 0);
 
   // Now fetch product details separately for each inventory item
   let productIds = inventoryData?.map(item => item.product_id) || [];
+
+  // If we have a search query, we want to filter products by name, code, or company_code
   let productsQuery = supabase
     .from("products")
-    .select("id, name, selling_price, cost_price, current_stock")
+    .select("id, name, selling_price, cost_price, current_stock, code, company_code")
     .in("id", productIds);
+
+  if (query) {
+    productsQuery = productsQuery.or(`name.ilike.%${query}%,code.ilike.%${query}%,company_code.ilike.%${query}%`);
+  }
 
   const { data: productsData, error: productsError } = await productsQuery;
 
@@ -199,14 +207,14 @@ export default async function AdminWarehouseInventoryPage({
     );
   }
 
-  // Combine inventory data with product data
+  // Combine inventory data with product data AND filter out any items where product wasn't found (e.g. filtered out by search)
   let inventory = inventoryData?.map(inventoryItem => {
     const product = productsData?.find(p => p.id === inventoryItem.product_id);
     return {
       ...inventoryItem,
       products: product || null
     };
-  }) || [];
+  }).filter(item => item.products !== null) || [];
 
   // If ordering by product fields, sort the combined data
   if (isProductField) {
@@ -214,10 +222,10 @@ export default async function AdminWarehouseInventoryPage({
     inventory.sort((a, b) => {
       let aValue = '';
       let bValue = '';
-      
+
       // Safely access the product field based on the field name
       if (a.products) {
-        switch(productField) {
+        switch (productField) {
           case 'name':
             aValue = a.products.name || '';
             break;
@@ -234,9 +242,9 @@ export default async function AdminWarehouseInventoryPage({
             aValue = '';
         }
       }
-      
+
       if (b.products) {
-        switch(productField) {
+        switch (productField) {
           case 'name':
             bValue = b.products.name || '';
             break;
@@ -253,7 +261,7 @@ export default async function AdminWarehouseInventoryPage({
             bValue = '';
         }
       }
-      
+
       // Handle different data types appropriately
       let comparison = 0;
       if (typeof aValue === 'number' && typeof bValue === 'number') {
@@ -261,7 +269,7 @@ export default async function AdminWarehouseInventoryPage({
       } else {
         comparison = String(aValue).localeCompare(String(bValue));
       }
-      
+
       return orderDirection === 'asc' ? comparison : -comparison;
     });
   }

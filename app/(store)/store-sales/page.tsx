@@ -60,6 +60,8 @@ export default async function StoreSalesPage() {
       image_url,
       product_type,
       company,
+      company_code,
+      code,
       category,
       warehouse,
       specifications,

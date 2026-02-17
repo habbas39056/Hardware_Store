@@ -11,6 +11,8 @@ export interface Product {
   product_type: string; // "hardware", "sheet", "wood", "pvc", etc.
   company?: string;
   category?: string;
+  company_code?: string;
+  code?: string;
   warehouse?: string;
   specifications?: any;
   created_at: string;

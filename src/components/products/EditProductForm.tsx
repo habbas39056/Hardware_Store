@@ -28,6 +28,8 @@ export default function EditProductForm({
     selling_price: product.selling_price?.toString() || "",
     current_stock: product.current_stock?.toString() || "0",
     company: product.company || "",
+    company_code: product.company_code || "",
+    code: product.code || "",
     category: product.category || "",
     warehouse: product.warehouse || "",
     // Hardware Specs
@@ -108,7 +110,7 @@ export default function EditProductForm({
               product.product_type === "wood"
                 ? ""
                 : front.treatment ||
-                  (specs.lamination === "yes" ? "lamination" : ""),
+                (specs.lamination === "yes" ? "lamination" : ""),
             front_finish:
               product.product_type === "wood"
                 ? ""
@@ -188,6 +190,8 @@ export default function EditProductForm({
       fd.append("current_stock", finalStock.toString());
       fd.append("product_type", productType || "");
       fd.append("company", formData.company);
+      fd.append("company_code", formData.company_code);
+      fd.append("code", formData.code);
       fd.append("category", formData.category);
       fd.append("warehouse", formData.warehouse);
 
@@ -237,37 +241,37 @@ export default function EditProductForm({
           // STRUCTURE FOR BOTH WOOD AND SHEET PRODUCTS
           ...(productType === "wood"
             ? {
-                // For wood, we keep simplified structure with minimal front/back info, only for image support
-                front_side: {},
-                back_side: {},
-              }
+              // For wood, we keep simplified structure with minimal front/back info, only for image support
+              front_side: {},
+              back_side: {},
+            }
             : {
-                // For sheets, keep the detailed structure
-                front_side: {
-                  color: formData.front_color,
-                  treatment: formData.front_treatment,
-                  finish:
-                    formData.front_treatment === "lamination"
-                      ? formData.front_finish
-                      : null,
-                  wood_type:
-                    formData.front_treatment === "veneering"
-                      ? formData.front_wood_type
-                      : null,
-                },
-                back_side: {
-                  color: formData.back_color,
-                  treatment: formData.back_treatment,
-                  finish:
-                    formData.back_treatment === "lamination"
-                      ? formData.back_finish
-                      : null,
-                  wood_type:
-                    formData.back_treatment === "veneering"
-                      ? formData.back_wood_type
-                      : null,
-                },
-              }),
+              // For sheets, keep the detailed structure
+              front_side: {
+                color: formData.front_color,
+                treatment: formData.front_treatment,
+                finish:
+                  formData.front_treatment === "lamination"
+                    ? formData.front_finish
+                    : null,
+                wood_type:
+                  formData.front_treatment === "veneering"
+                    ? formData.front_wood_type
+                    : null,
+              },
+              back_side: {
+                color: formData.back_color,
+                treatment: formData.back_treatment,
+                finish:
+                  formData.back_treatment === "lamination"
+                    ? formData.back_finish
+                    : null,
+                wood_type:
+                  formData.back_treatment === "veneering"
+                    ? formData.back_wood_type
+                    : null,
+              },
+            }),
         };
       }
       fd.append("specifications", JSON.stringify(specs));
@@ -487,6 +491,8 @@ export default function EditProductForm({
         {[
           { field: "name", label: "Product Name" },
           { field: "sku", label: "SKU" },
+          { field: "code", label: "Product Code" },
+          { field: "company_code", label: "Company Code" },
           { field: "cost_price", label: "Cost Price ($)" },
           { field: "selling_price", label: "Selling Price (Rs)" },
         ].map(({ field, label }) => (

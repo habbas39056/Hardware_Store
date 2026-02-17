@@ -24,6 +24,8 @@ export default function AddProductForm({
     selling_price: "",
     stock: "",
     company: "",
+    company_code: "",
+    code: "",
     category: "",
     warehouse: "",
     // Hardware Specs
@@ -109,6 +111,8 @@ export default function AddProductForm({
       fd.append("current_stock", formData.stock);
       fd.append("product_type", productType);
       fd.append("company", formData.company);
+      fd.append("company_code", formData.company_code);
+      fd.append("code", formData.code);
       fd.append("category", formData.category);
       fd.append("warehouse", formData.warehouse);
 
@@ -327,6 +331,8 @@ export default function AddProductForm({
               },
               { field: "stock", label: "Stock", required: true },
               { field: "company", label: "Company", required: false },
+              { field: "company_code", label: "Company Code", required: false },
+              { field: "code", label: "Code", required: false },
               { field: "category", label: "Category", required: false },
               { field: "warehouse", label: "Warehouse", required: false },
             ].map(({ field, label, required }) => (
@@ -344,11 +350,10 @@ export default function AddProductForm({
                   value={(formData as any)[field]}
                   onChange={handleChange}
                   readOnly={field === "stock" && productType === "hardware"}
-                  className={`w-full border-2 border-black p-4 rounded-xl font-bold text-lg ${
-                    field === "stock" && productType === "hardware"
-                      ? "bg-gray-200"
-                      : "bg-white"
-                  }`}
+                  className={`w-full border-2 border-black p-4 rounded-xl font-bold text-lg ${field === "stock" && productType === "hardware"
+                    ? "bg-gray-200"
+                    : "bg-white"
+                    }`}
                   required={required}
                 />
               </div>

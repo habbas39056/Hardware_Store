@@ -1,6 +1,23 @@
 "use client";
 import { useState, useTransition, useEffect } from "react";
-import { Product } from "@/types/product-types";
+export interface Product {
+  id: string;
+  name: string;
+  selling_price: number;
+  current_stock: number;
+  store_id: string;
+  product_type?: string;
+  code?: string;
+  company_code?: string;
+  specifications?: any;
+  image_url?: string;
+  cost_price?: number;
+  sku?: string;
+  company?: string;
+  category?: string;
+  warehouse?: string;
+  created_at?: string;
+}
 import {
   Package,
   Plus,
@@ -85,9 +102,14 @@ export default function EnhancedSizeModalClient({
   );
   const [sizeInput, setSizeInput] = useState("");
   const [isForcedAdvance, setIsForcedAdvance] = useState(false);
-  const filteredProducts = products.filter((p) =>
-    p.name.toLowerCase().includes(search.toLowerCase()),
-  );
+  const filteredProducts = products.filter((p) => {
+    const query = search.toLowerCase();
+    return (
+      p.name.toLowerCase().includes(query) ||
+      (p.code && p.code.toLowerCase().includes(query)) ||
+      (p.company_code && p.company_code.toLowerCase().includes(query))
+    );
+  });
 
   const subtotal = cart.reduce((sum, item) => {
     const itemTotal = item.product.selling_price * item.qty;
@@ -287,10 +309,10 @@ export default function EnhancedSizeModalClient({
 
         const creditParams = finalCalculatedIsCreditSale
           ? {
-              isCreditSale: true,
-              creditCustomerName: creditCustomerName || customerName || "Credit Customer",
-              creditAmountPaid: finalCalculatedCreditAmountPaid,
-            }
+            isCreditSale: true,
+            creditCustomerName: creditCustomerName || customerName || "Credit Customer",
+            creditAmountPaid: finalCalculatedCreditAmountPaid,
+          }
           : undefined;
 
         const onlineParams = { isOnlineSale, onlineSaleImage };
@@ -305,19 +327,19 @@ export default function EnhancedSizeModalClient({
         const advanceSaleParams =
           paymentMethod === "advance" && expectedDeliveryDate
             ? {
-                expectedDeliveryDate,
-              }
+              expectedDeliveryDate,
+            }
             : undefined;
 
         // Add bank details params for bank payments
         const bankDetailsParams =
           (paymentMethod === "full_bank" || paymentMethod === "split") &&
-          bankName
+            bankName
             ? {
-                bankName,
-                bankAccountNumber: bankAccountNumber || undefined,
-                bankReferenceNumber: bankReferenceNumber || undefined,
-              }
+              bankName,
+              bankAccountNumber: bankAccountNumber || undefined,
+              bankReferenceNumber: bankReferenceNumber || undefined,
+            }
             : undefined;
 
         const result = await processSale(
@@ -433,11 +455,10 @@ export default function EnhancedSizeModalClient({
                     return (
                       <div
                         key={product.id}
-                        className={`bg-white rounded-lg shadow-sm border overflow-hidden flex flex-col h-full ${
-                          outOfStock
-                            ? "opacity-60"
-                            : "hover:shadow-md transition-shadow"
-                        }`}
+                        className={`bg-white rounded-lg shadow-sm border overflow-hidden flex flex-col h-full ${outOfStock
+                          ? "opacity-60"
+                          : "hover:shadow-md transition-shadow"
+                          }`}
                       >
                         <div className="p-4 flex-1">
                           <h3 className="font-medium text-black line-clamp-2 min-h-[2.8rem]">
@@ -494,11 +515,10 @@ export default function EnhancedSizeModalClient({
                   <button
                     key={s}
                     onClick={() => setSizeInput(s)}
-                    className={`border-2 border-black py-3 rounded-lg font-bold transition-all ${
-                      sizeInput === s
-                        ? "bg-yellow-400 border-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]"
-                        : "bg-white hover:bg-gray-50"
-                    }`}
+                    className={`border-2 border-black py-3 rounded-lg font-bold transition-all ${sizeInput === s
+                      ? "bg-yellow-400 border-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]"
+                      : "bg-white hover:bg-gray-50"
+                      }`}
                   >
                     {s}
                   </button>
@@ -729,7 +749,7 @@ export default function EnhancedSizeModalClient({
                               {Math.max(
                                 0,
                                 item.product.selling_price * item.qty -
-                                  (item.discountAmount || 0),
+                                (item.discountAmount || 0),
                               ).toFixed(2)}
                             </div>
                           </div>
@@ -841,11 +861,10 @@ export default function EnhancedSizeModalClient({
                                 // Auto-toggle credit if needed based on payment amount vs total
                                 setIsCreditSale(false); // Start with non-credit, will be auto-toggled in handlePayment if needed
                               }}
-                              className={`py-2 px-3 rounded border font-medium text-black ${
-                                paymentMethod === "full_cash"
-                                  ? "bg-yellow-50 border-yellow-500"
-                                  : "border-gray-300 hover:bg-gray-50"
-                              }`}
+                              className={`py-2 px-3 rounded border font-medium text-black ${paymentMethod === "full_cash"
+                                ? "bg-yellow-50 border-yellow-500"
+                                : "border-gray-300 hover:bg-gray-50"
+                                }`}
                             >
                               Cash
                             </button>
@@ -857,11 +876,10 @@ export default function EnhancedSizeModalClient({
                                 // Auto-toggle credit if needed based on payment amount vs total
                                 setIsCreditSale(false); // Start with non-credit, will be auto-toggled in handlePayment if needed
                               }}
-                              className={`py-3 px-4 rounded border font-medium text-black ${
-                                paymentMethod === "full_bank"
-                                  ? "bg-yellow-50 border-yellow-500"
-                                  : "border-gray-300 hover:bg-gray-50"
-                              }`}
+                              className={`py-3 px-4 rounded border font-medium text-black ${paymentMethod === "full_bank"
+                                ? "bg-yellow-50 border-yellow-500"
+                                : "border-gray-300 hover:bg-gray-50"
+                                }`}
                             >
                               Bank
                             </button>
@@ -873,11 +891,10 @@ export default function EnhancedSizeModalClient({
                                 // Auto-toggle credit if needed based on payment amount vs total
                                 setIsCreditSale(false); // Start with non-credit, will be auto-toggled in handlePayment if needed
                               }}
-                              className={`py-2 px-3 rounded border font-medium text-black col-span-2 ${
-                                paymentMethod === "split"
-                                  ? "bg-yellow-50 border-yellow-500"
-                                  : "border-gray-300 hover:bg-gray-50"
-                              }`}
+                              className={`py-2 px-3 rounded border font-medium text-black col-span-2 ${paymentMethod === "split"
+                                ? "bg-yellow-50 border-yellow-500"
+                                : "border-gray-300 hover:bg-gray-50"
+                                }`}
                             >
                               Split Payment
                             </button>
@@ -887,11 +904,10 @@ export default function EnhancedSizeModalClient({
                                 setCashAmount(0);
                                 setBankAmount(0);
                               }}
-                              className={`py-2 px-3 rounded border font-medium text-black col-span-2 ${
-                                paymentMethod === "advance"
-                                  ? "bg-yellow-50 border-yellow-500"
-                                  : "border-gray-300 hover:bg-gray-50"
-                              }`}
+                              className={`py-2 px-3 rounded border font-medium text-black col-span-2 ${paymentMethod === "advance"
+                                ? "bg-yellow-50 border-yellow-500"
+                                : "border-gray-300 hover:bg-gray-50"
+                                }`}
                             >
                               Advance
                             </button>
@@ -974,82 +990,82 @@ export default function EnhancedSizeModalClient({
 
                           {(paymentMethod === "full_cash" ||
                             paymentMethod === "full_bank") && (
-                            <div className="space-y-4 pt-2">
-                              <div>
-                                <label className="block text-sm text-black mb-1">
-                                  {paymentMethod === "full_cash"
-                                    ? "Cash"
-                                    : "Bank"}{" "}
-                                  Amount
-                                </label>
-                                <input
-                                  type="number"
-                                  value={
-                                    paymentMethod === "full_cash"
-                                      ? cashAmount
-                                      : bankAmount
-                                  }
-                                  onChange={(e) =>
-                                    paymentMethod === "full_cash"
-                                      ? setCashAmount(Number(e.target.value))
-                                      : setBankAmount(Number(e.target.value))
-                                  }
-                                  className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
-                                />
+                              <div className="space-y-4 pt-2">
+                                <div>
+                                  <label className="block text-sm text-black mb-1">
+                                    {paymentMethod === "full_cash"
+                                      ? "Cash"
+                                      : "Bank"}{" "}
+                                    Amount
+                                  </label>
+                                  <input
+                                    type="number"
+                                    value={
+                                      paymentMethod === "full_cash"
+                                        ? cashAmount
+                                        : bankAmount
+                                    }
+                                    onChange={(e) =>
+                                      paymentMethod === "full_cash"
+                                        ? setCashAmount(Number(e.target.value))
+                                        : setBankAmount(Number(e.target.value))
+                                    }
+                                    className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
+                                  />
+                                </div>
+
+                                {paymentMethod === "full_bank" && (
+                                  <div>
+                                    <label className="block text-sm text-black mb-1">
+                                      Bank Name
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={bankName}
+                                      onChange={(e) =>
+                                        setBankName(e.target.value)
+                                      }
+                                      className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
+                                      placeholder="Enter bank name"
+                                    />
+                                  </div>
+                                )}
+
+                                {paymentMethod === "full_bank" && (
+                                  <div>
+                                    <label className="block text-sm text-black mb-1">
+                                      Account Number (Optional)
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={bankAccountNumber}
+                                      onChange={(e) =>
+                                        setBankAccountNumber(e.target.value)
+                                      }
+                                      className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
+                                      placeholder="Enter account number"
+                                    />
+                                  </div>
+                                )}
+
+                                {paymentMethod === "full_bank" && (
+                                  <div>
+                                    <label className="block text-sm text-black mb-1">
+                                      Reference Number (Optional)
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={bankReferenceNumber}
+                                      onChange={(e) =>
+                                        setBankReferenceNumber(e.target.value)
+                                      }
+                                      className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
+                                      placeholder="Enter reference number"
+                                    />
+                                  </div>
+                                )}
                               </div>
-
-                              {paymentMethod === "full_bank" && (
-                                <div>
-                                  <label className="block text-sm text-black mb-1">
-                                    Bank Name
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={bankName}
-                                    onChange={(e) =>
-                                      setBankName(e.target.value)
-                                    }
-                                    className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
-                                    placeholder="Enter bank name"
-                                  />
-                                </div>
-                              )}
-
-                              {paymentMethod === "full_bank" && (
-                                <div>
-                                  <label className="block text-sm text-black mb-1">
-                                    Account Number (Optional)
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={bankAccountNumber}
-                                    onChange={(e) =>
-                                      setBankAccountNumber(e.target.value)
-                                    }
-                                    className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
-                                    placeholder="Enter account number"
-                                  />
-                                </div>
-                              )}
-
-                              {paymentMethod === "full_bank" && (
-                                <div>
-                                  <label className="block text-sm text-black mb-1">
-                                    Reference Number (Optional)
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={bankReferenceNumber}
-                                    onChange={(e) =>
-                                      setBankReferenceNumber(e.target.value)
-                                    }
-                                    className="w-full border border-gray-300 rounded px-4 py-2 focus:border-yellow-500 text-black"
-                                    placeholder="Enter reference number"
-                                  />
-                                </div>
-                              )}
-                            </div>
-                          )}
+                            )}
 
                           {paymentMethod === "advance" && (
                             <div className="space-y-4 pt-2">

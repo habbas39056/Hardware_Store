@@ -29,6 +29,8 @@ export interface Product {
   product_type?: "hardware" | "sheet" | "wooden_sheet" | "pvc" | "wood";
   company?: string;
   category?: string;
+  company_code?: string;
+  code?: string;
   warehouse?: string;
   specifications?: {
     // For hardware items
@@ -81,12 +83,12 @@ export interface PurchaseOrder {
   store_id: string;
   created_by?: string;
   status:
-    | "pending"
-    | "admin_reviewed"
-    | "store_accepted"
-    | "shipped"
-    | "partial_received"
-    | "completed";
+  | "pending"
+  | "admin_reviewed"
+  | "store_accepted"
+  | "shipped"
+  | "partial_received"
+  | "completed";
   admin_note?: string;
   vendor_name?: string;
   vendor_price?: number;

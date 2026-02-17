@@ -65,9 +65,9 @@ export default function AddWarehouseInventory() {
             .eq('warehouse_id', actualWarehouseId);
 
           if (!inventoryError && currentInventory) {
-            const currentTotal = currentInventory.reduce((sum, item) => 
+            const currentTotal = currentInventory.reduce((sum, item) =>
               sum + (item.qty || 0) + (item.extra_qty || 0), 0);
-            
+
             const capacityPercentage = (currentTotal / profile.warehouse_capacity) * 100;
             console.log(`Current capacity usage: ${currentTotal}/${profile.warehouse_capacity} (${capacityPercentage.toFixed(2)}%)`);
             setCurrentInventoryTotal(currentTotal);
@@ -82,7 +82,10 @@ export default function AddWarehouseInventory() {
             name,
             sku,
             product_type,
+            product_type,
             company,
+            company_code,
+            code,
             category,
             cost_price,
             selling_price,
@@ -122,6 +125,8 @@ export default function AddWarehouseInventory() {
         product.name.toLowerCase().includes(term) ||
         product.sku?.toLowerCase().includes(term) ||
         product.company?.toLowerCase().includes(term) ||
+        product.company_code?.toLowerCase().includes(term) ||
+        product.code?.toLowerCase().includes(term) ||
         product.category?.toLowerCase().includes(term) ||
         product.stores?.name?.toLowerCase().includes(term)
     );
@@ -132,14 +137,14 @@ export default function AddWarehouseInventory() {
   const addToSelected = (product: any) => {
     // Check if product is already selected
     const exists = selectedProducts.some(item => item.id === product.id);
-    
+
     if (!exists) {
       const newItem = {
         ...product,
         regular_qty: 0,
         extra_qty: 0,
       };
-      
+
       setSelectedProducts([...selectedProducts, newItem]);
     }
   };
@@ -163,7 +168,7 @@ export default function AddWarehouseInventory() {
 
   const handleAddToWarehouse = async () => {
     if (!userProfile) return;
-    
+
     try {
       // Prepare items for the action
       const itemsToAdd = selectedProducts
@@ -186,7 +191,7 @@ export default function AddWarehouseInventory() {
       const warehouseId = userProfile.warehouse_id || userProfile.id;
 
       // Call the server action
-      const result = await import('@/app/actions/warehouse-inventory-actions').then(mod => 
+      const result = await import('@/app/actions/warehouse-inventory-actions').then(mod =>
         mod.addWarehouseInventory(itemsToAdd, warehouseId)
       );
 
@@ -273,16 +278,16 @@ export default function AddWarehouseInventory() {
         <div className="mb-8 bg-white rounded-3xl border-2 border-purple-100 p-6 shadow-sm">
           {(() => {
             // Calculate total selected items
-            const selectedTotal = selectedProducts.reduce((sum, item) => 
+            const selectedTotal = selectedProducts.reduce((sum, item) =>
               sum + (item.regular_qty || 0) + (item.extra_qty || 0), 0);
-            
+
             const projectedTotal = currentInventoryTotal + selectedTotal;
             const capacityPercentage = (projectedTotal / userProfile.warehouse_capacity) * 100;
-            
+
             let barColor = 'bg-green-500';
             if (capacityPercentage > 90) barColor = 'bg-red-500';
             else if (capacityPercentage > 75) barColor = 'bg-yellow-500';
-            
+
             return (
               <div>
                 <div className="flex justify-between items-center mb-2">
@@ -292,8 +297,8 @@ export default function AddWarehouseInventory() {
                   </span>
                 </div>
                 <div className="w-full bg-gray-200 rounded-full h-4">
-                  <div 
-                    className={`h-4 rounded-full ${barColor}`} 
+                  <div
+                    className={`h-4 rounded-full ${barColor}`}
                     style={{ width: `${Math.min(capacityPercentage, 100)}%` }}
                   ></div>
                 </div>
@@ -363,12 +368,16 @@ export default function AddWarehouseInventory() {
                     <div className="flex-1">
                       <h3 className="font-bold text-slate-900">{product.name}</h3>
                       <div className="text-sm text-slate-500 mt-1">
-                        <span className="font-medium">SKU:</span> {product.sku} • 
+                        <span className="font-medium">SKU:</span> {product.sku} •
+                        <span className="font-medium ml-1">Code:</span> {product.code} •
                         <span className="font-medium ml-1">Store:</span> {product.stores?.name}
                       </div>
                       <div className="text-sm text-slate-500">
-                        <span className="font-medium">Type:</span> {product.product_type} • 
+                        <span className="font-medium">Type:</span> {product.product_type} •
                         <span className="font-medium ml-1">Company:</span> {product.company}
+                        {product.company_code && (
+                          <> • <span className="font-medium ml-1">Co. Code:</span> {product.company_code}</>
+                        )}
                       </div>
                     </div>
                     <button
@@ -488,12 +497,12 @@ export default function AddWarehouseInventory() {
           {selectedProducts.length > 0 && (
             <div className="mt-6 pt-6 border-t border-gray-200">
               {userProfile?.warehouse_capacity && userProfile.warehouse_capacity > 0 && (() => {
-                const selectedTotal = selectedProducts.reduce((sum, item) => 
+                const selectedTotal = selectedProducts.reduce((sum, item) =>
                   sum + (item.regular_qty || 0) + (item.extra_qty || 0), 0);
-                
+
                 const projectedTotal = currentInventoryTotal + selectedTotal;
                 const capacityPercentage = (projectedTotal / userProfile.warehouse_capacity) * 100;
-                
+
                 if (capacityPercentage > 100) {
                   return (
                     <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-lg text-center">
@@ -501,21 +510,20 @@ export default function AddWarehouseInventory() {
                     </div>
                   );
                 }
-                
+
                 return null;
               })()}
               <button
                 onClick={handleAddToWarehouse}
-                disabled={!!(userProfile?.warehouse_capacity && userProfile.warehouse_capacity > 0 && 
-                         (currentInventoryTotal + selectedProducts.reduce((sum, item) => 
-                           sum + (item.regular_qty || 0) + (item.extra_qty || 0), 0)) / userProfile.warehouse_capacity > 1)}
-                className={`w-full py-4 rounded-xl font-black text-lg transition-colors flex items-center justify-center gap-2 ${
-                  userProfile?.warehouse_capacity && userProfile.warehouse_capacity > 0 && 
-                  (currentInventoryTotal + selectedProducts.reduce((sum, item) => 
+                disabled={!!(userProfile?.warehouse_capacity && userProfile.warehouse_capacity > 0 &&
+                  (currentInventoryTotal + selectedProducts.reduce((sum, item) =>
+                    sum + (item.regular_qty || 0) + (item.extra_qty || 0), 0)) / userProfile.warehouse_capacity > 1)}
+                className={`w-full py-4 rounded-xl font-black text-lg transition-colors flex items-center justify-center gap-2 ${userProfile?.warehouse_capacity && userProfile.warehouse_capacity > 0 &&
+                  (currentInventoryTotal + selectedProducts.reduce((sum, item) =>
                     sum + (item.regular_qty || 0) + (item.extra_qty || 0), 0)) / userProfile.warehouse_capacity > 1
-                    ? 'bg-gray-400 text-gray-200 cursor-not-allowed' 
-                    : 'bg-green-600 text-white hover:bg-green-700'
-                }`}
+                  ? 'bg-gray-400 text-gray-200 cursor-not-allowed'
+                  : 'bg-green-600 text-white hover:bg-green-700'
+                  }`}
               >
                 <PackageCheck size={20} />
                 Add Selected Products to Warehouse

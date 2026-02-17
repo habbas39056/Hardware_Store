@@ -70,7 +70,7 @@ const GRNReturnPage = () => {
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    
+
     if (!user) return;
 
     const { data: profile } = await supabase
@@ -129,7 +129,7 @@ const GRNReturnPage = () => {
 
       // Get unique PO item IDs to fetch costs
       const poItemIds = [...new Set(grnItemsData?.flatMap(item => item.po_item_id).filter(id => id) || [])];
-      
+
       // Fetch purchase order items to get unit costs
       let poItemCosts: Record<string, number> = {};
       if (poItemIds.length > 0) {
@@ -137,7 +137,7 @@ const GRNReturnPage = () => {
           .from("purchase_order_items")
           .select("id, unit_cost, unit_price")
           .in("id", poItemIds);
-          
+
         if (!poItemsError && poItems) {
           poItemCosts = poItems.reduce((acc, item) => {
             // Use unit_cost if available, otherwise use unit_price
@@ -185,7 +185,7 @@ const GRNReturnPage = () => {
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    
+
     if (!user) return;
 
     const { data: profile } = await supabase
@@ -434,7 +434,7 @@ const GRNReturnPage = () => {
       total_payable: totalRefund,
       amount_paid: totalRefund,
       remaining_balance: 0,
-      cash_amount: totalRefund, 
+      cash_amount: totalRefund,
       bank_amount: 0,
       status: "paid",
       payment_ref: `Return Refund for GRN #${returnData.rpNumber}`,
@@ -447,14 +447,14 @@ const GRNReturnPage = () => {
       const grnItem = selectedGRN?.grn_items.find(
         (gi) => gi.id === item.grnItemId,
       );
-      
+
       if (grnItem?.is_split && grnItem?.split_locations) {
         // For split items, calculate proportional returns and log for each warehouse
         const returnRatio = item.quantityReturned / grnItem.received_qty;
-        
+
         for (const splitLocation of grnItem.split_locations) {
           const itemsFromThisLocation = Math.round(splitLocation.qty * returnRatio);
-          
+
           if (itemsFromThisLocation > 0) {
             await supabase.from("warehouse_inventory_logs").insert({
               warehouse_id: splitLocation.warehouse_id,  // Use warehouse_id instead of location
@@ -642,10 +642,10 @@ const GRNReturnPage = () => {
                     setReturnData({ ...returnData, returnReason: v })
                   }
                 >
-                  <SelectTrigger className="border border-black-300 rounded text-white h-10 font-normal text-sm">
+                  <SelectTrigger className="border border-black-300 rounded bg-zinc-900 text-white h-10 font-normal text-sm">
                     <SelectValue placeholder="Select Reason" />
                   </SelectTrigger>
-                  <SelectContent className="border border-gray-300 font-normal">
+                  <SelectContent className="border border-gray-300 bg-zinc-900 text-white font-normal">
                     <SelectItem value="defective">Defective Item</SelectItem>
                     <SelectItem value="excess_delivery">Excess Delivery</SelectItem>
                     <SelectItem value="wrong_product">Wrong Product</SelectItem>
