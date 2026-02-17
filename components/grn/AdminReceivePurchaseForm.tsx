@@ -13,7 +13,8 @@ import {
 import { createAdminGRN, getApprovedItemsForAdminGRN, getVendors } from "@/app/actions/grn-actions";
 import { toast } from "sonner";
 import { validateGRNImageFile } from "@/lib/utils/grn-storage";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { processImageForUpload } from "@/lib/utils/image-compression";
+import { ArrowLeft, ArrowRight, X } from "lucide-react";
 
 interface AvailableItem {
     id: string;
@@ -91,6 +92,7 @@ export default function AdminReceivePurchaseForm({
     const [vehicleImageFile, setVehicleImageFile] = useState<File | null>(null);
     const [uploading, setUploading] = useState(false);
     const [submitting, setSubmitting] = useState(false);
+    const [isProcessingImage, setIsProcessingImage] = useState(false);
 
     const fileInputDriverRef = useRef<HTMLInputElement>(null);
     const fileInputVehicleRef = useRef<HTMLInputElement>(null);
@@ -177,50 +179,44 @@ export default function AdminReceivePurchaseForm({
         type: "driver" | "vehicle",
     ) => {
         if (e.target.files && e.target.files[0]) {
-            let file = e.target.files[0];
+            const originalFile = e.target.files[0];
 
-            // HEIC Conversion
-            if (file.type === "image/heic" || file.type === "image/heif" || file.name.toLowerCase().endsWith(".heic")) {
-                try {
-                    const heic2any = (await import("heic2any")).default;
-                    const convertedBlob = await heic2any({
-                        blob: file,
-                        toType: "image/jpeg",
-                        quality: 0.8
-                    });
+            // Validate initial type/existence mostly
+            if (!originalFile) return;
 
-                    // Handle if result is array (rare single file input) or blob
-                    const blob = Array.isArray(convertedBlob) ? convertedBlob[0] : convertedBlob;
-                    file = new File([blob], file.name.replace(/\.[^/.]+$/, ".jpg"), { type: "image/jpeg" });
+            setIsProcessingImage(true);
+            toast.info(`Processing ${type} image...`);
 
-                } catch (err) {
-                    console.error("HEIC conversion failed:", err);
-                    toast.error("Failed to process HEIC image. Please try a different format.");
+            try {
+                // Compress & Convert
+                const processedFile = await processImageForUpload(originalFile);
+
+                // Final validation on processed file
+                const validation = validateGRNImageFile(processedFile, 10); // 10MB limit for final file
+
+                if (!validation.isValid) {
+                    toast.error(validation.error || "Invalid image file");
                     return;
                 }
-            }
 
-            const validation = validateGRNImageFile(file, 10);
+                const previewUrl = URL.createObjectURL(processedFile);
 
-            if (!validation.isValid) {
-                toast.error(validation.error || "Invalid image file");
-                return;
-            }
-            setUploading(true);
-            try {
-                const previewUrl = URL.createObjectURL(file);
                 if (type === "driver") {
                     setDriverImagePreview(previewUrl);
-                    setDriverImageFile(file);
+                    setDriverImageFile(processedFile);
                 } else {
                     setVehicleImagePreview(previewUrl);
-                    setVehicleImageFile(file);
+                    setVehicleImageFile(processedFile);
                 }
                 toast.success(`${type === "driver" ? "Driver" : "Vehicle"} image ready`);
+
             } catch (error) {
-                toast.error(`Error processing ${type} image`);
+                console.error("Image processing error:", error);
+                toast.error("Failed to process image. Try a simpler image.");
             } finally {
-                setUploading(false);
+                setIsProcessingImage(false);
+                // Clear input value to allow re-selecting same file if needed
+                e.target.value = "";
             }
         }
     };
@@ -568,35 +564,96 @@ export default function AdminReceivePurchaseForm({
 
             {/* Images */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Driver Image */}
                 <div className="space-y-2">
                     <label className="block text-sm font-medium mb-1">Driver Image</label>
-                    <div
-                        className="border-2 border-dashed rounded-lg p-4 text-center cursor-pointer hover:border-blue-400"
-                        onClick={() => triggerFileInput("driver")}
-                    >
+                    <div className="relative">
                         {driverImagePreview ? (
-                            <div className="relative h-32">
+                            <div className="border-2 border-dashed border-blue-300 bg-blue-50 rounded-lg p-4 text-center relative h-40">
                                 <img src={driverImagePreview} alt="Driver" className="mx-auto h-full object-contain" />
-                                <button type="button" onClick={(e) => { e.stopPropagation(); removeImage("driver"); }} className="absolute top-0 right-0 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center">×</button>
+                                <button
+                                    type="button"
+                                    onClick={(e) => { e.preventDefault(); removeImage("driver"); }}
+                                    className="absolute top-2 right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600 transition-colors"
+                                >
+                                    <X size={16} />
+                                </button>
                             </div>
-                        ) : <p className="text-gray-500 text-sm">Upload/Capture Driver Image</p>}
-                        <input type="file" ref={fileInputDriverRef} onChange={(e) => handleImageUpload(e, "driver")} accept="image/*" className="hidden" />
-
+                        ) : (
+                            <label
+                                htmlFor="driver-image-upload"
+                                className={`flex flex-col items-center justify-center border-2 border-dashed rounded-lg p-6 h-40 cursor-pointer transition-colors
+                                    ${isProcessingImage ? 'bg-gray-100 border-gray-300' : 'hover:border-blue-400 hover:bg-gray-50 border-gray-300'}`}
+                            >
+                                {isProcessingImage ? (
+                                    <div className="flex flex-col items-center text-gray-400 animate-pulse">
+                                        <div className="h-8 w-8 bg-gray-300 rounded-full mb-2"></div>
+                                        <span className="text-sm">Compressing...</span>
+                                    </div>
+                                ) : (
+                                    <>
+                                        <span className="text-2xl mb-2">📷</span>
+                                        <p className="text-sm font-medium text-gray-700">Tap to Upload Driver Image</p>
+                                        <p className="text-xs text-gray-500 mt-1">Supports JPG, PNG, HEIC</p>
+                                    </>
+                                )}
+                            </label>
+                        )}
+                        <input
+                            id="driver-image-upload"
+                            type="file"
+                            accept="image/*"
+                            // capture="environment" // Optional: Uncomment to force camera, but standard file picker is usually better
+                            className="hidden"
+                            onChange={(e) => handleImageUpload(e, "driver")}
+                            disabled={isProcessingImage}
+                        />
                     </div>
                 </div>
+
+                {/* Vehicle Image */}
                 <div className="space-y-2">
                     <label className="block text-sm font-medium mb-1">Vehicle Image</label>
-                    <div
-                        className="border-2 border-dashed rounded-lg p-4 text-center cursor-pointer hover:border-blue-400"
-                        onClick={() => triggerFileInput("vehicle")}
-                    >
+                    <div className="relative">
                         {vehicleImagePreview ? (
-                            <div className="relative h-32">
+                            <div className="border-2 border-dashed border-blue-300 bg-blue-50 rounded-lg p-4 text-center relative h-40">
                                 <img src={vehicleImagePreview} alt="Vehicle" className="mx-auto h-full object-contain" />
-                                <button type="button" onClick={(e) => { e.stopPropagation(); removeImage("vehicle"); }} className="absolute top-0 right-0 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center">×</button>
+                                <button
+                                    type="button"
+                                    onClick={(e) => { e.preventDefault(); removeImage("vehicle"); }}
+                                    className="absolute top-2 right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600 transition-colors"
+                                >
+                                    <X size={16} />
+                                </button>
                             </div>
-                        ) : <p className="text-gray-500 text-sm">Upload/Capture Vehicle Image</p>}
-                        <input type="file" ref={fileInputVehicleRef} onChange={(e) => handleImageUpload(e, "vehicle")} accept="image/*" className="hidden" />
+                        ) : (
+                            <label
+                                htmlFor="vehicle-image-upload"
+                                className={`flex flex-col items-center justify-center border-2 border-dashed rounded-lg p-6 h-40 cursor-pointer transition-colors
+                                    ${isProcessingImage ? 'bg-gray-100 border-gray-300' : 'hover:border-blue-400 hover:bg-gray-50 border-gray-300'}`}
+                            >
+                                {isProcessingImage ? (
+                                    <div className="flex flex-col items-center text-gray-400 animate-pulse">
+                                        <div className="h-8 w-8 bg-gray-300 rounded-full mb-2"></div>
+                                        <span className="text-sm">Compressing...</span>
+                                    </div>
+                                ) : (
+                                    <>
+                                        <span className="text-2xl mb-2">🚛</span>
+                                        <p className="text-sm font-medium text-gray-700">Tap to Upload Vehicle Image</p>
+                                        <p className="text-xs text-gray-500 mt-1">Supports JPG, PNG, HEIC</p>
+                                    </>
+                                )}
+                            </label>
+                        )}
+                        <input
+                            id="vehicle-image-upload"
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => handleImageUpload(e, "vehicle")}
+                            disabled={isProcessingImage}
+                        />
                     </div>
                 </div>
             </div>
