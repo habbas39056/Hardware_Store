@@ -100,7 +100,7 @@ export default async function StoreReceivePurchasePage() {
                       </span>
                     </div>
                     <div className="flex gap-2 pt-2">
-                      <Button asChild size="sm" className="flex-1 text-white">
+                      <Button asChild size="sm" className="flex-1 text-black">
                         <Link href={`/store-grn/${grn.id}`}>
                           <Eye className="mr-2 h-4 w-4" />
                           View Details

@@ -535,7 +535,7 @@ export default function NewReceivePurchaseForm({
         <Button
           onClick={() => setStep(1)}
           disabled={selectedItemIds.size === 0}
-          className="gap-2 text-white"
+          className="gap-2 text-black"
         >
           Next: Enter Details <ArrowRight className="h-4 w-4" />
         </Button>
@@ -799,7 +799,7 @@ export default function NewReceivePurchaseForm({
                     {formErrors[`qty-${item.id}`] && <div className="text-red-500 text-xs">{formErrors[`qty-${item.id}`]}</div>}
                   </td>
                   <td className="px-4 py-3 text-white">
-                    <Button type="button" variant="outline" size="sm" onClick={() => toggleSplitModal(item.id)} className="text-black border-gray-300">
+                    <Button type="button" variant="outline" size="sm" onClick={() => toggleSplitModal(item.id)} className="text-white border-gray-300">
                       Split
                     </Button>
                     {formErrors[`split-${item.id}`] && <div className="text-red-500 text-xs mt-1">{formErrors[`split-${item.id}`]}</div>}
@@ -814,8 +814,8 @@ export default function NewReceivePurchaseForm({
       {/* Extra Items */}
       <div>
         <div className="flex justify-between items-center mb-3">
-          <h3 className="text-lg font-medium">Extra Items (Not in PO)</h3>
-          <Button type="button" variant="outline" onClick={addExtraItem} size="sm">+ Add Extra Item</Button>
+          <h3 className="text-lg font-medium ">Extra Items (Not in PO)</h3>
+          <Button type="button" variant="outline" className="text-white" onClick={addExtraItem} size="sm">+ Add Extra Item</Button>
         </div>
         {extraItems.map((item, idx) => (
           <div key={item.id} className="grid grid-cols-1 md:grid-cols-4 gap-3 p-3 border rounded mb-2">
@@ -823,15 +823,15 @@ export default function NewReceivePurchaseForm({
             <input type="number" placeholder="Qty" value={item.quantity} onChange={e => updateExtraItem(item.id, "quantity", parseInt(e.target.value) || 0)} className="w-full border rounded px-2 py-1 text-sm" />
             <input type="text" placeholder="Unit" value={item.unit} onChange={e => updateExtraItem(item.id, "unit", e.target.value)} className="w-full border rounded px-2 py-1 text-sm" />
             <div className="flex gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => toggleSplitModal(`extra-${item.id}`)} className="text-black border-gray-300">Split</Button>
-              <Button type="button" variant="destructive" size="sm" onClick={() => removeExtraItem(item.id)} className="text-white">Remove</Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => toggleSplitModal(`extra-${item.id}`)} className="text-white border-gray-300">Split</Button>
+              <Button type="button" variant="destructive" size="sm" onClick={() => removeExtraItem(item.id)} className="text-black">Remove</Button>
             </div>
           </div>
         ))}
       </div>
 
       <div className="flex justify-end pt-4">
-        <Button type="submit" disabled={submitting} className="w-full md:w-auto text-white">
+        <Button type="submit" disabled={submitting} className="w-full md:w-auto text-black">
           {submitting ? "Creating GRN..." : "Confirm & Create GRN"}
         </Button>
       </div>
@@ -876,11 +876,11 @@ export default function NewReceivePurchaseForm({
                   <Button variant="destructive" size="sm" onClick={() => removeSplitLocation(showSplitModal, idx)} className="text-white">-</Button>
                 </div>
               ))}
-              <Button variant="outline" size="sm" className="w-full text-black border-gray-300" onClick={() => addSplitLocation(showSplitModal)}>+ Add Location</Button>
+              <Button variant="outline" size="sm" className="w-full text-white border-gray-300" onClick={() => addSplitLocation(showSplitModal)}>+ Add Location</Button>
             </div>
             <div className="mt-4 flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setShowSplitModal(null)} className="text-black border-gray-300">Cancel</Button>
-              <Button onClick={() => handleSplitSave(showSplitModal)} className="text-white">Save</Button>
+              <Button variant="outline" onClick={() => setShowSplitModal(null)} className="text-white border-gray-300">Cancel</Button>
+              <Button onClick={() => handleSplitSave(showSplitModal)} className="text-black">Save</Button>
             </div>
           </div>
         </div>
