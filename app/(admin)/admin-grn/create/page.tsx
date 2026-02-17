@@ -183,7 +183,7 @@ export default async function AdminCreateGRNPage() {
                                                 Total: {new Intl.NumberFormat('en-PK', { style: 'currency', currency: 'PKR' }).format(grn.total_vendor_price || 0)}
                                             </div>
                                             <DownloadReceiptButton id={grn.id} type="grn">
-                                                <Button variant="outline" size="sm" className="gap-2 text-white">
+                                                <Button variant="outline" size="sm" className="gap-2 text-black">
                                                     <Download className="h-4 w-4" /> Print Receipt
                                                 </Button>
                                             </DownloadReceiptButton>

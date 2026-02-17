@@ -177,7 +177,29 @@ export default function AdminReceivePurchaseForm({
         type: "driver" | "vehicle",
     ) => {
         if (e.target.files && e.target.files[0]) {
-            const file = e.target.files[0];
+            let file = e.target.files[0];
+
+            // HEIC Conversion
+            if (file.type === "image/heic" || file.type === "image/heif" || file.name.toLowerCase().endsWith(".heic")) {
+                try {
+                    const heic2any = (await import("heic2any")).default;
+                    const convertedBlob = await heic2any({
+                        blob: file,
+                        toType: "image/jpeg",
+                        quality: 0.8
+                    });
+
+                    // Handle if result is array (rare single file input) or blob
+                    const blob = Array.isArray(convertedBlob) ? convertedBlob[0] : convertedBlob;
+                    file = new File([blob], file.name.replace(/\.[^/.]+$/, ".jpg"), { type: "image/jpeg" });
+
+                } catch (err) {
+                    console.error("HEIC conversion failed:", err);
+                    toast.error("Failed to process HEIC image. Please try a different format.");
+                    return;
+                }
+            }
+
             const validation = validateGRNImageFile(file, 10);
 
             if (!validation.isValid) {
@@ -194,7 +216,7 @@ export default function AdminReceivePurchaseForm({
                     setVehicleImagePreview(previewUrl);
                     setVehicleImageFile(file);
                 }
-                toast.success(`${type === "driver" ? "Driver" : "Vehicle"} image selected`);
+                toast.success(`${type === "driver" ? "Driver" : "Vehicle"} image ready`);
             } catch (error) {
                 toast.error(`Error processing ${type} image`);
             } finally {
@@ -382,7 +404,7 @@ export default function AdminReceivePurchaseForm({
                 <Button
                     onClick={() => setStep(1)}
                     disabled={selectedItemIds.size === 0}
-                    className="gap-2 text-black"
+                    className="gap-2 text-white"
                 >
                     Next: Enter Details <ArrowRight className="h-4 w-4" />
                 </Button>
@@ -632,7 +654,7 @@ export default function AdminReceivePurchaseForm({
             <div>
                 <div className="flex justify-between items-center mb-3">
                     <h3 className="text-lg font-medium">Extra Items (Not in PO)</h3>
-                    <Button type="button" variant="outline" onClick={addExtraItem} size="sm">+ Add Extra Item</Button>
+                    <Button type="button" variant="outline" onClick={addExtraItem} size="sm" className="text-black border-gray-300">+ Add Extra Item</Button>
                 </div>
                 {extraItems.map((item, idx) => (
                     <div key={item.id} className="grid grid-cols-1 md:grid-cols-5 gap-3 p-3 border rounded mb-2">

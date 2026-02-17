@@ -226,7 +226,29 @@ export default function NewReceivePurchaseForm({
     type: "driver" | "vehicle",
   ) => {
     if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0];
+      let file = e.target.files[0];
+
+      // HEIC Conversion
+      if (file.type === "image/heic" || file.type === "image/heif" || file.name.toLowerCase().endsWith(".heic")) {
+        try {
+          const heic2any = (await import("heic2any")).default;
+          const convertedBlob = await heic2any({
+            blob: file,
+            toType: "image/jpeg",
+            quality: 0.8
+          });
+
+          // Handle if result is array or blob
+          const blob = Array.isArray(convertedBlob) ? convertedBlob[0] : convertedBlob;
+          file = new File([blob], file.name.replace(/\.[^/.]+$/, ".jpg"), { type: "image/jpeg" });
+
+        } catch (err) {
+          console.error("HEIC conversion failed:", err);
+          toast.error("Failed to process HEIC image. Please try a different format.");
+          return;
+        }
+      }
+
       const validation = validateGRNImageFile(file, 10);
 
       if (!validation.isValid) {
@@ -243,7 +265,7 @@ export default function NewReceivePurchaseForm({
           setVehicleImagePreview(previewUrl);
           setVehicleImageFile(file);
         }
-        toast.success(`${type === "driver" ? "Driver" : "Vehicle"} image selected`);
+        toast.success(`${type === "driver" ? "Driver" : "Vehicle"} image ready`);
       } catch (error) {
         toast.error(`Error processing ${type} image`);
       } finally {
@@ -519,7 +541,7 @@ export default function NewReceivePurchaseForm({
         <Button
           onClick={() => setStep(1)}
           disabled={selectedItemIds.size === 0}
-          className="gap-2 text-black"
+          className="gap-2 text-white"
         >
           Next: Enter Details <ArrowRight className="h-4 w-4" />
         </Button>
