@@ -558,7 +558,8 @@ export default function AdminReceivePurchaseForm({
                                 <button type="button" onClick={(e) => { e.stopPropagation(); removeImage("driver"); }} className="absolute top-0 right-0 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center">×</button>
                             </div>
                         ) : <p className="text-gray-500 text-sm">Upload/Capture Driver Image</p>}
-                        <input type="file" ref={fileInputDriverRef} onChange={(e) => handleImageUpload(e, "driver")} accept="image/*" capture="environment" className="hidden" />
+                        <input type="file" ref={fileInputDriverRef} onChange={(e) => handleImageUpload(e, "driver")} accept="image/*" className="hidden" />
+
                     </div>
                 </div>
                 <div className="space-y-2">
@@ -573,7 +574,7 @@ export default function AdminReceivePurchaseForm({
                                 <button type="button" onClick={(e) => { e.stopPropagation(); removeImage("vehicle"); }} className="absolute top-0 right-0 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center">×</button>
                             </div>
                         ) : <p className="text-gray-500 text-sm">Upload/Capture Vehicle Image</p>}
-                        <input type="file" ref={fileInputVehicleRef} onChange={(e) => handleImageUpload(e, "vehicle")} accept="image/*" capture="environment" className="hidden" />
+                        <input type="file" ref={fileInputVehicleRef} onChange={(e) => handleImageUpload(e, "vehicle")} accept="image/*" className="hidden" />
                     </div>
                 </div>
             </div>
