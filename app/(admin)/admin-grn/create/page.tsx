@@ -175,8 +175,8 @@ export default async function AdminCreateGRNPage() {
                                     {/* Footer / Actions */}
                                     <div className="mt-6 flex justify-between items-end border-t pt-4">
                                         <div className="text-sm text-muted-foreground">
-                                            <div className="flex items-center gap-2"><User className="h-3 w-3" /> Driver: {grn.driver_name || "N/A"}</div>
-                                            <div className="flex items-center gap-2"><Truck className="h-3 w-3" /> Vehicle: {grn.vehicle_number || "N/A"}</div>
+                                            <div className="flex items-center gap-2"><User className="h-3 w-3 text-black" /> Driver: {grn.driver_name || "N/A"}</div>
+                                            <div className="flex items-center gap-2"><Truck className="h-3 w-3 text-black" /> Vehicle: {grn.vehicle_number || "N/A"}</div>
                                         </div>
                                         <div className="flex flex-col items-end gap-2">
                                             <div className="text-lg font-bold text-green-700">
