@@ -9,8 +9,8 @@
  */
 export async function processImageForUpload(
     file: File,
-    maxSizeMB: number = 2,
-    maxWidth: number = 1920
+    maxSizeMB: number = 0.05, // target ~50KB
+    maxWidth: number = 800 // Reduced resolution to meet size target
 ): Promise<File> {
     const MAX_SIZE_BYTES = maxSizeMB * 1024 * 1024;
 
@@ -30,7 +30,7 @@ export async function processImageForUpload(
                 const convertedBlob = await heic2any({
                     blob: file,
                     toType: "image/jpeg",
-                    quality: 0.8
+                    quality: 0.6 // Lower starting quality for HEIC
                 });
 
                 const blob = Array.isArray(convertedBlob) ? convertedBlob[0] : convertedBlob;
@@ -79,7 +79,7 @@ export async function processImageForUpload(
                     ctx.drawImage(img, 0, 0, width, height);
 
                     // Iterative compression to hit target size
-                    let quality = 0.9;
+                    let quality = 0.8;
                     const tryCompression = () => {
                         canvas.toBlob(
                             (blob) => {
@@ -88,7 +88,7 @@ export async function processImageForUpload(
                                     return;
                                 }
 
-                                if (blob.size <= MAX_SIZE_BYTES || quality <= 0.5) {
+                                if (blob.size <= MAX_SIZE_BYTES || quality <= 0.1) {
                                     const finalFile = new File(
                                         [blob],
                                         processedFile.name.replace(/\.[^/.]+$/, ".jpg"),
@@ -121,4 +121,3 @@ export async function processImageForUpload(
         return file;
     }
 }
-

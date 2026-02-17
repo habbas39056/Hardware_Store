@@ -240,7 +240,7 @@ export default function NewReceivePurchaseForm({
         const processedFile = await processImageForUpload(originalFile);
 
         // Final validation
-        const validation = validateGRNImageFile(processedFile, 10);
+        const validation = validateGRNImageFile(processedFile, 25);
 
         if (!validation.isValid) {
           toast.error(validation.error || "Invalid image file");

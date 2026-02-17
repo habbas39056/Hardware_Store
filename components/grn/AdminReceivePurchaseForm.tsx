@@ -192,7 +192,7 @@ export default function AdminReceivePurchaseForm({
                 const processedFile = await processImageForUpload(originalFile);
 
                 // Final validation on processed file
-                const validation = validateGRNImageFile(processedFile, 10); // 10MB limit for final file
+                const validation = validateGRNImageFile(processedFile, 25); // 25MB limit for final file
 
                 if (!validation.isValid) {
                     toast.error(validation.error || "Invalid image file");
