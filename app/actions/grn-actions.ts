@@ -11,6 +11,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { sendNotification } from "@/lib/notification-service";
+import { uploadGRNImage } from "@/lib/utils/grn-storage";
 
 export async function createGRN(
   formData: FormData
@@ -157,52 +158,26 @@ export async function createGRN(
       return { success: false, error: "Failed to create GRN: " + grnError?.message };
     }
 
-    // Handle images if uploaded (logic would go here, assuming handled by client or separate upload)
-    // For now we just have URIs if they were returned by client upload, but here we receive files.
-    // In a real Server Action with FormData, we'd upload to storage here.
-    // For this fix, we'll assume image handling is separate or we skip strict image impl to focus on logic.
-    // If images are needed, we would upload them to Supabase Storage and update the GRN.
-
-    // Upload images if present
+    // Handle Images
     const imageUpdates: any = {};
     const driverImage = formData.get("driver_image_file") as File;
     const vehicleImage = formData.get("vehicle_image_file") as File;
 
     if (driverImage && driverImage.size > 0) {
-      const fileName = `driver-${newGRN.id}-${Date.now()}.jpg`;
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from("grn-images")
-        .upload(fileName, driverImage, {
-          upsert: true,
-          contentType: driverImage.type || 'image/jpeg'
-        });
-
-      if (!uploadError && uploadData) {
-        const { data: { publicUrl } } = supabase.storage
-          .from("grn-images")
-          .getPublicUrl(fileName);
-        imageUpdates.driver_image_url = publicUrl;
+      const uploadResult = await uploadGRNImage(driverImage, newGRN.id, "driver");
+      if (uploadResult.success && uploadResult.publicUrl) {
+        imageUpdates.driver_image_url = uploadResult.publicUrl;
       } else {
-        console.error("Driver image upload failed:", uploadError);
+        console.error("Driver image upload failed for Store GRN:", uploadResult.error);
       }
     }
 
     if (vehicleImage && vehicleImage.size > 0) {
-      const fileName = `vehicle-${newGRN.id}-${Date.now()}.jpg`;
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from("grn-images")
-        .upload(fileName, vehicleImage, {
-          upsert: true,
-          contentType: vehicleImage.type || 'image/jpeg'
-        });
-
-      if (!uploadError && uploadData) {
-        const { data: { publicUrl } } = supabase.storage
-          .from("grn-images")
-          .getPublicUrl(fileName);
-        imageUpdates.vehicle_image_url = publicUrl;
+      const uploadResult = await uploadGRNImage(vehicleImage, newGRN.id, "vehicle");
+      if (uploadResult.success && uploadResult.publicUrl) {
+        imageUpdates.vehicle_image_url = uploadResult.publicUrl;
       } else {
-        console.error("Vehicle image upload failed:", uploadError);
+        console.error("Vehicle image upload failed for Store GRN:", uploadResult.error);
       }
     }
 
@@ -429,6 +404,8 @@ async function getPOItems(poId: string) {
 
   return { success: true, purchaseOrderItems: data };
 }
+
+
 
 export async function getApprovedPOItemsForGRN(): Promise<
   ServerActionResponse & { items?: any[] }
@@ -1036,19 +1013,21 @@ export async function createAdminGRN(formData: FormData): Promise<ServerActionRe
     const vehicleImage = formData.get("vehicle_image_file") as File;
 
     if (driverImage && driverImage.size > 0) {
-      const fileName = `driver-${newGRN.id}-${Date.now()}.jpg`;
-      const { data, error } = await supabase.storage.from("grn-images").upload(fileName, driverImage, { upsert: true, contentType: driverImage.type || 'image/jpeg' });
-      if (!error && data) {
-        const { data: { publicUrl } } = supabase.storage.from("grn-images").getPublicUrl(fileName);
-        imageUpdates.driver_image_url = publicUrl;
+      // Use the utility function which targets the correct bucket 'grn-receipt-images'
+      const uploadResult = await uploadGRNImage(driverImage, newGRN.id, "driver");
+      if (uploadResult.success && uploadResult.publicUrl) {
+        imageUpdates.driver_image_url = uploadResult.publicUrl;
+      } else {
+        console.error("Driver image upload failed:", uploadResult.error);
       }
     }
+
     if (vehicleImage && vehicleImage.size > 0) {
-      const fileName = `vehicle-${newGRN.id}-${Date.now()}.jpg`;
-      const { data, error } = await supabase.storage.from("grn-images").upload(fileName, vehicleImage, { upsert: true, contentType: vehicleImage.type || 'image/jpeg' });
-      if (!error && data) {
-        const { data: { publicUrl } } = supabase.storage.from("grn-images").getPublicUrl(fileName);
-        imageUpdates.vehicle_image_url = publicUrl;
+      const uploadResult = await uploadGRNImage(vehicleImage, newGRN.id, "vehicle");
+      if (uploadResult.success && uploadResult.publicUrl) {
+        imageUpdates.vehicle_image_url = uploadResult.publicUrl;
+      } else {
+        console.error("Vehicle image upload failed:", uploadResult.error);
       }
     }
 

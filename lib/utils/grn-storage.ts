@@ -129,7 +129,7 @@ export function validateGRNImageFile(
   }
 
   // Check file type
-  const allowedTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+  const allowedTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp", "image/heic", "image/heif"];
   if (!allowedTypes.includes(file.type)) {
     return {
       isValid: false,
