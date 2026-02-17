@@ -107,8 +107,8 @@ export async function generatePOReceiptHTML(poId: string): Promise<string> {
     </thead>
     <tbody>
       ${po.purchase_order_items
-        .map(
-          (item: any) => `
+      .map(
+        (item: any) => `
         <tr>
           <td>${item.products?.name || item.product_name}</td>
           <td>${item.products?.sku || "N/A"}</td>
@@ -118,8 +118,8 @@ export async function generatePOReceiptHTML(poId: string): Promise<string> {
           <td>${((item.products?.cost_price || 0) * (item.approved_qty || item.requested_qty)).toFixed(2)}</td>
         </tr>
       `,
-        )
-        .join("")}
+      )
+      .join("")}
     </tbody>
   </table>
 
@@ -127,15 +127,14 @@ export async function generatePOReceiptHTML(poId: string): Promise<string> {
     <div style="font-size: 18px; font-weight: bold;">TOTAL AMOUNT: $${totalAmount.toFixed(2)}</div>
   </div>
 
-  ${
-    po.admin_note
+  ${po.admin_note
       ? `
   <div style="margin-top: 20px; padding: 10px; background-color: #f0f8ff; border: 1px solid #b0c4de;">
     <strong>Admin Note:</strong> ${po.admin_note}
   </div>
   `
       : ""
-  }
+    }
 
   <div class="signature-section">
     <div class="signature-box">
@@ -167,7 +166,8 @@ export async function generateGRNReceiptHTML(grnId: string): Promise<string> {
         *,
         products ( name, sku )
       ),
-      purchase_orders ( id, po_number )
+      purchase_orders ( id, po_number ),
+      vendors ( name )
     `,
     )
     .eq("id", grnId)
@@ -181,9 +181,18 @@ export async function generateGRNReceiptHTML(grnId: string): Promise<string> {
 
   // Calculate totals
   let totalReceived = 0;
+  let calculatedUserInfoTotal = 0;
+
   grn.grn_items.forEach((item: any) => {
     totalReceived += item.received_qty;
+    calculatedUserInfoTotal += (item.vendor_price || 0) * item.received_qty;
   });
+
+  // Use stored total if available, else calculated
+  const displayTotal = grn.total_vendor_price || calculatedUserInfoTotal;
+  const vendorName = grn.vendors?.name || "N/A";
+
+  const is_admin_grn = grn.is_admin_grn;
 
   return `
 <!DOCTYPE html>
@@ -211,6 +220,7 @@ export async function generateGRNReceiptHTML(grnId: string): Promise<string> {
 <body>
   <div class="header">
     <div class="company-info">GOODS RECEIVED NOTE</div>
+    ${is_admin_grn ? '<div style="margin-top:5px; font-style:italic;">Admin Receipt</div>' : ''}
   </div>
 
   <div class="receipt-title">GRN #${grn.rp_number.substring(0, 8)}</div>
@@ -218,14 +228,16 @@ export async function generateGRNReceiptHTML(grnId: string): Promise<string> {
   <div class="info-grid">
     <div>
       <div class="info-item"><span class="info-label">GRN Number:</span> ${grn.rp_number}</div>
-      <div class="info-item"><span class="info-label">PO Number:</span> ${grn.purchase_orders?.po_number || grn.purchase_orders?.id || "N/A"}</div>
+      <div class="info-item"><span class="info-label">PO Number:</span> ${grn.purchase_orders?.po_number || grn.po_id || "N/A"}</div>
       <div class="info-item"><span class="info-label">Received Date:</span> ${new Date(grn.received_date).toLocaleDateString()}</div>
       <div class="info-item"><span class="info-label">Status:</span> ${grn.status.replace("_", " ").toUpperCase()}</div>
+      ${is_admin_grn && grn.payment_due_date ? `<div class="info-item"><span class="info-label">Payment Due:</span> ${new Date(grn.payment_due_date).toLocaleDateString()}</div>` : ''}
     </div>
     <div>
+      ${is_admin_grn ? `<div class="info-item"><span class="info-label">Vendor:</span> ${vendorName}</div>` : ''}
       <div class="info-item"><span class="info-label">Driver Name:</span> ${grn.driver_name || "N/A"}</div>
       <div class="info-item"><span class="info-label">Vehicle Number:</span> ${grn.vehicle_number || "N/A"}</div>
-      <div class="info-item"><span class="info-label">Store ID:</span> ${grn.store_id.substring(0, 8)}...</div>
+      <div class="info-item"><span class="info-label">Store ID:</span> ${grn.store_id?.substring(0, 8) || "N/A"}...</div>
     </div>
   </div>
 
@@ -236,56 +248,60 @@ export async function generateGRNReceiptHTML(grnId: string): Promise<string> {
         <th>SKU</th>
         <th>Ordered Qty</th>
         <th>Received Qty</th>
+        ${is_admin_grn ? '<th>Unit Price</th><th>Total</th>' : ''}
         <th>Split Details</th>
       </tr>
     </thead>
     <tbody>
       ${grn.grn_items
-        .map(
-          (item: any) => `
+      .map(
+        (item: any) => `
         <tr>
           <td>${item.product_name}</td>
           <td>${item.products?.sku || "N/A"}</td>
           <td>${item.ordered_qty}</td>
           <td>${item.received_qty}</td>
+          ${is_admin_grn ? `
+            <td>${(item.vendor_price || 0).toFixed(2)}</td>
+            <td>${((item.vendor_price || 0) * item.received_qty).toFixed(2)}</td>
+          ` : ''}
           <td>
-            ${
-              item.is_split && item.split_locations
-                ? `
+            ${item.is_split && item.split_locations
+            ? `
                <div>
                  <div><strong>Split Warehouses:</strong></div>
                  ${item.split_locations
-                   .map(
-                     (loc: any) => `
+              .map(
+                (loc: any) => `
                    <div>${loc.warehouse_name || loc.location}: ${loc.qty}</div>
                  `,
-                   )
-                   .join("")}
+              )
+              .join("")}
                </div>
              `
-                : "Not split"
-            }
+            : "Not split"
+          }
           </td>
         </tr>
       `,
-        )
-        .join("")}
+      )
+      .join("")}
     </tbody>
   </table>
 
   <div class="totals">
     <div>Total Items Received: ${totalReceived}</div>
+    ${is_admin_grn ? `<div style="font-size: 18px; font-weight: bold; margin-top: 10px;">TOTAL AMOUNT: $${displayTotal.toFixed(2)}</div>` : ''}
   </div>
 
-  ${
-    grn.notes
+  ${grn.notes
       ? `
   <div style="margin-top: 20px; padding: 10px; background-color: #f0f8ff; border: 1px solid #b0c4de;">
     <strong>Notes:</strong> ${grn.notes}
   </div>
   `
       : ""
-  }
+    }
 
   <div class="signature-section">
     <div class="signature-box">

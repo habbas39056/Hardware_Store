@@ -61,8 +61,8 @@ export default async function AdminGRNPage() {
     redirect("/");
   }
 
-  // 2. Fetch GRNs for admin (all stores)
-  const result = await getGRNsForStore(true);
+  // 2. Fetch GRNs for store view (Monitoring Store GRNs)
+  const result = await getGRNsForStore(true, 'store_only');
 
   if (!result.success) {
     return (
@@ -95,6 +95,12 @@ export default async function AdminGRNPage() {
             Manage and review received purchase orders
           </p>
         </div>
+        <Button asChild className="gap-2 text-white">
+          <Link href="/admin-grn/create">
+            <Plus className="h-4 w-4" />
+            Receive Purchase
+          </Link>
+        </Button>
       </div>
 
       {grns.length === 0 ? (
@@ -106,7 +112,7 @@ export default async function AdminGRNPage() {
               You haven't created any Goods Received Notes yet.
             </p>
             <Button asChild>
-              <Link href="/store/receive-purchase">Create Your First GRN</Link>
+              <Link href="/admin-grn/create">Create Your First GRN</Link>
             </Button>
           </CardContent>
         </Card>
@@ -127,10 +133,10 @@ export default async function AdminGRNPage() {
                           grn.status === "received"
                             ? "default"
                             : grn.status === "partial"
-                            ? "secondary"
-                            : grn.status === "completed"
-                            ? "default"
-                            : "outline"
+                              ? "secondary"
+                              : grn.status === "completed"
+                                ? "default"
+                                : "outline"
                         }
                       >
                         {grn.status.replace("_", " ").toUpperCase()}
@@ -278,10 +284,10 @@ export default async function AdminGRNPage() {
                                   item.is_extra
                                     ? "bg-blue-50"
                                     : isShortage
-                                    ? "bg-red-50"
-                                    : isExcess
-                                    ? "bg-yellow-50"
-                                    : ""
+                                      ? "bg-red-50"
+                                      : isExcess
+                                        ? "bg-yellow-50"
+                                        : ""
                                 }
                               >
                                 <td className="px-6 py-4 whitespace-nowrap">

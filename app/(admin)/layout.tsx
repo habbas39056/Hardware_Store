@@ -11,6 +11,7 @@ import {
   LogOut,
   ShieldCheck, // Admin Logo Icon
   Store,
+  Plus,
 } from "lucide-react";
 import { signOut } from "@/app/actions/auth-actions";
 import NotificationIndicator from "@/components/NotificationIndicator";
@@ -85,6 +86,13 @@ export default function AdminLayout({
               label="View GRNs"
               isActive={pathname === "/admin-grn"}
               notificationType="new_grn"
+            />
+
+            <SidebarLink
+              href="/admin-grn/create"
+              icon={Plus}
+              label="Receive Purchase"
+              isActive={pathname === "/admin-grn/create"}
             />
 
             <SidebarLink
@@ -191,19 +199,17 @@ function SidebarLink({
     <Link
       href={href}
       className={`flex items-center gap-4 px-5 py-4 rounded-xl transition-all duration-200 group active:scale-[0.98]
-        ${
-          isActive
-            ? "bg-blue-600 text-white shadow-lg shadow-blue-900/50" // Active Style
-            : "text-slate-400 hover:bg-slate-800 hover:text-white" // Inactive Style
+        ${isActive
+          ? "bg-blue-600 text-white shadow-lg shadow-blue-900/50" // Active Style
+          : "text-slate-400 hover:bg-slate-800 hover:text-white" // Inactive Style
         }
       `}
     >
       <Icon
         size={22}
         strokeWidth={2.5}
-        className={`transition-colors ${
-          isActive ? "text-white" : "text-slate-500 group-hover:text-white"
-        }`}
+        className={`transition-colors ${isActive ? "text-white" : "text-slate-500 group-hover:text-white"
+          }`}
       />
       <span className="font-bold uppercase tracking-wide text-sm">{label}</span>
     </Link>

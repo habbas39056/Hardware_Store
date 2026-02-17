@@ -27,8 +27,8 @@ export default async function StoreReceivePurchasePage() {
     redirect("/");
   }
 
-  // Fetch recent GRNs for display
-  const grnsResult = await getGRNsForStore(false);
+  // Fetch recent GRNs for display (Store Only)
+  const grnsResult = await getGRNsForStore(false, 'store_only');
   const grns = grnsResult.success && grnsResult.grns ? grnsResult.grns : [];
 
   return (

@@ -448,10 +448,7 @@ export async function getApprovedPOItemsForGRN(): Promise<
 
     if (!profile) return { success: false, error: "No profile found" };
 
-    // 2. Fetch all PO items for this store where PO status is 'admin_reviewed', 'shipped' or 'partially_received'
-    // AND item is not fully received yet.
-
-    // We fetch a bit more data and filter in memory to handle the quantity comparison easily
+    // 2. Fetch all PO items for this store
     const { data: items, error } = await supabase
       .from("purchase_order_items")
       .select(`
@@ -462,6 +459,7 @@ export async function getApprovedPOItemsForGRN(): Promise<
         requested_qty,
         approved_qty,
         received_qty,
+        admin_received_qty,
         purchase_orders!inner (
           id,
           po_number,
@@ -472,15 +470,15 @@ export async function getApprovedPOItemsForGRN(): Promise<
         )
       `)
       .eq("purchase_orders.store_id", profile.store_id)
-      .in("purchase_orders.status", ["admin_reviewed", "shipped", "partially_received"])
+      .in("purchase_orders.status", ["admin_reviewed", "shipped", "partially_received", "completed"])
       .order("purchase_orders(created_at)", { ascending: false });
 
     if (error) throw error;
 
-    // 3. Filter items that have remaining quantity
+    // 3. Filter items that have remaining STORE quantity
     const availableItems = items?.filter(item => {
       const approved = item.approved_qty ?? item.requested_qty;
-      const received = item.received_qty || 0;
+      const received = item.received_qty || 0; // Use Store Received Qty
       return received < approved;
     }).map(item => ({
       ...item,
@@ -497,10 +495,68 @@ export async function getApprovedPOItemsForGRN(): Promise<
   }
 }
 
-// Function to get GRNs for a store
+export async function getApprovedItemsForAdminGRN(): Promise<
+  ServerActionResponse & { items?: any[] }
+> {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { success: false, error: "Not authenticated" };
+
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+
+    if (!profile || profile.role !== "admin") return { success: false, error: "Unauthorized" };
+
+    // Fetch items from ANY store that are approved but not fully 'admin_received'
+    const { data: items, error } = await supabase
+      .from("purchase_order_items")
+      .select(`
+          id,
+          po_id,
+          product_id,
+          product_name,
+          requested_qty,
+          approved_qty,
+          received_qty,
+          admin_received_qty,
+          purchase_orders!inner (
+            id,
+            po_number,
+            status,
+            created_at,
+            store_id,
+            vendor_name
+          )
+        `)
+      .in("purchase_orders.status", ["admin_reviewed", "shipped", "partially_received", "completed"])
+      .order("purchase_orders(created_at)", { ascending: false });
+
+    if (error) throw error;
+
+    // Filter based on admin_received_qty
+    const availableItems = items?.filter(item => {
+      const approved = item.approved_qty ?? item.requested_qty;
+      const adminReceived = item.admin_received_qty || 0; // Use Admin Received Qty
+      return adminReceived < approved;
+    }).map(item => ({
+      ...item,
+      remaining_qty: (item.approved_qty ?? item.requested_qty) - (item.admin_received_qty || 0)
+    })) || [];
+
+    return { success: true, items: availableItems };
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : "Error" };
+  }
+}
+
 
 export async function getGRNsForStore(
-  allStores: boolean = false
+  allStores: boolean = false,
+  filterType: 'all' | 'admin_only' | 'store_only' = 'all'
 ): Promise<ServerActionResponse & { grns?: any[] }> {
   try {
     const supabase = await createClient();
@@ -522,16 +578,24 @@ export async function getGRNsForStore(
         *,
         purchase_orders ( id, created_at, status ),
         profiles!grns_received_by_fkey ( full_name ),
-        grn_items ( * )
+        grn_items ( * ),
+        vendors ( name )
       `);
 
     // LOGIC CHANGE:
-    // If allStores is true AND user is admin -> show everything.
+    // If allStores is true AND user is admin -> show everything (subject to filterType).
     // Otherwise -> strictly filter by the specific store_id.
     if (allStores && profile.role === "admin") {
       // No filter applied - shows all stores
     } else {
       query = query.eq("store_id", profile.store_id);
+    }
+
+    // Apply strict filtering based on type
+    if (filterType === 'admin_only') {
+      query = query.eq("is_admin_grn", true);
+    } else if (filterType === 'store_only') {
+      query = query.eq("is_admin_grn", false);
     }
 
     const { data, error } = await query.order("created_at", {
@@ -580,87 +644,55 @@ export async function getGRNById(
 
     // 2. Query specific GRN with related data
 
-    const { data, error } = await supabase
-
+    let query = supabase
       .from("grns")
-
       .select(
         `
-
         id,
-
         po_id,
-
         rp_number,
-
         received_at,
-
         received_date,
-
         driver_name,
-
         vehicle_number,
-
         notes,
-
         status,
-
         created_at,
-
         updated_at,
-
         purchase_orders (
-
           id,
-
           created_at,
-
           status,
-
           admin_note
-
         ),
-
         profiles!grns_received_by_fkey (
-
           full_name
-
         ),
-
         driver_image_url,
-
         vehicle_image_url,
-
         grn_items (
-
           id,
-
           po_item_id,
-
           product_id,
-
           product_name,
-
           ordered_qty,
-
           received_qty,
-
           is_extra,
-
           notes,
           is_split,
           split_locations
-
         )
-
       `
       )
-
       .eq("id", grnId)
+      .eq("store_id", profile.store_id);
 
-      .eq("store_id", profile.store_id)
+    // STRICT SEPARATION: Store users should NOT see Admin GRNs
+    if (profile.role !== "admin") {
+      query = query.eq("is_admin_grn", false);
+    }
 
-      .single();
+    const { data, error } = await query.single();
 
     if (error) {
       return {
@@ -903,3 +935,183 @@ export async function getPendingPOsForGRN(): Promise<
 
 
 
+
+export async function getVendors(): Promise<ServerActionResponse & { data?: any[] }> {
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from("vendors")
+      .select("id, name")
+      .order("name");
+
+    if (error) throw error;
+    return { success: true, data };
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : "Error fetching vendors" };
+  }
+}
+
+export async function createAdminGRN(formData: FormData): Promise<ServerActionResponse> {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { success: false, error: "Not authenticated" };
+
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role, store_id")
+      .eq("id", user.id)
+      .single();
+
+    if (!profile) return { success: false, error: "No profile found" };
+    if (profile.role !== "admin") return { success: false, error: "Unauthorized: Admin only" };
+
+    // Extract Data
+    const poId = formData.get("po_id") as string;
+    const rpNumber = formData.get("rp_number") as string;
+    const receivedDate = formData.get("received_date") as string;
+    const paymentDueDate = formData.get("payment_due_date") as string;
+    const vendorId = formData.get("vendor_id") as string;
+    const driverName = formData.get("driver_name") as string;
+    const vehicleNumber = formData.get("vehicle_number") as string;
+    const notes = formData.get("notes") as string;
+    const totalVendorPrice = parseFloat(formData.get("total_vendor_price") as string) || 0;
+
+    // received items
+    const receivedItems: any[] = [];
+    let itemIndex = 0;
+    while (true) {
+      const poItemId = formData.get(`received_items[${itemIndex}][po_item_id]`) as string;
+      if (!poItemId) break;
+      receivedItems.push({
+        po_item_id: poItemId,
+        received_qty: parseInt(formData.get(`received_items[${itemIndex}][received_qty]`) as string) || 0,
+        vendor_price: parseFloat(formData.get(`received_items[${itemIndex}][vendor_price]`) as string) || 0,
+      });
+      itemIndex++;
+    }
+
+    // extra items
+    const extraItems: any[] = [];
+    itemIndex = 0;
+    while (true) {
+      const productName = formData.get(`extra_items[${itemIndex}][product_name]`) as string;
+      if (!productName) break;
+      extraItems.push({
+        product_name: productName,
+        product_id: (formData.get(`extra_items[${itemIndex}][product_id]`) as string) || null,
+        received_qty: parseInt(formData.get(`extra_items[${itemIndex}][received_qty]`) as string) || 0,
+        vendor_price: parseFloat(formData.get(`extra_items[${itemIndex}][vendor_price]`) as string) || 0,
+        notes: formData.get(`extra_items[${itemIndex}][notes]`) as string
+      });
+      itemIndex++;
+    }
+
+    // Create Admin GRN
+    const { data: newGRN, error: grnError } = await supabase
+      .from("grns")
+      .insert({
+        po_id: poId || null,
+        rp_number: rpNumber,
+        received_date: receivedDate,
+        payment_due_date: paymentDueDate || null,
+        vendor_id: vendorId || null,
+        total_vendor_price: totalVendorPrice,
+        is_admin_grn: true,
+        driver_name: driverName,
+        vehicle_number: vehicleNumber,
+        notes: notes,
+        store_id: profile.store_id, // Admin's store context
+        status: "completed",
+        received_by: user.id
+      })
+      .select()
+      .single();
+
+    if (grnError || !newGRN) return { success: false, error: "Failed to create GRN: " + grnError?.message };
+
+    // Handle Images
+    const imageUpdates: any = {};
+    const driverImage = formData.get("driver_image_file") as File;
+    const vehicleImage = formData.get("vehicle_image_file") as File;
+
+    if (driverImage && driverImage.size > 0) {
+      const fileName = `driver-${newGRN.id}-${Date.now()}.jpg`;
+      const { data, error } = await supabase.storage.from("grn-images").upload(fileName, driverImage, { upsert: true, contentType: driverImage.type || 'image/jpeg' });
+      if (!error && data) {
+        const { data: { publicUrl } } = supabase.storage.from("grn-images").getPublicUrl(fileName);
+        imageUpdates.driver_image_url = publicUrl;
+      }
+    }
+    if (vehicleImage && vehicleImage.size > 0) {
+      const fileName = `vehicle-${newGRN.id}-${Date.now()}.jpg`;
+      const { data, error } = await supabase.storage.from("grn-images").upload(fileName, vehicleImage, { upsert: true, contentType: vehicleImage.type || 'image/jpeg' });
+      if (!error && data) {
+        const { data: { publicUrl } } = supabase.storage.from("grn-images").getPublicUrl(fileName);
+        imageUpdates.vehicle_image_url = publicUrl;
+      }
+    }
+
+    if (Object.keys(imageUpdates).length > 0) {
+      await supabase.from("grns").update(imageUpdates).eq("id", newGRN.id);
+    }
+
+    // Insert Items
+    const itemsToInsert: GRNItem[] = [];
+
+    // Process PO Items
+    for (const item of receivedItems) {
+      const { data: poItem } = await supabase.from("purchase_order_items").select("product_id, product_name, approved_qty, requested_qty, admin_received_qty").eq("id", item.po_item_id).single();
+      if (poItem) {
+        itemsToInsert.push({
+          grn_id: newGRN.id,
+          po_item_id: item.po_item_id,
+          product_id: poItem.product_id,
+          product_name: poItem.product_name,
+          ordered_qty: poItem.approved_qty || poItem.requested_qty,
+          received_qty: item.received_qty,
+          is_extra: false,
+          is_split: false,
+          split_locations: null,
+          vendor_price: item.vendor_price // NEW FIELD
+        } as any);
+
+        // Update PO Item ADMIN received qty (Strict separation)
+        const currentAdminReceived = poItem.admin_received_qty || 0;
+        await supabase.from("purchase_order_items").update({ admin_received_qty: currentAdminReceived + item.received_qty }).eq("id", item.po_item_id);
+      }
+    }
+
+    // Process Extra Items
+    for (const item of extraItems) {
+      let productName = item.product_name;
+      // Logic to fetch product name if ID provided is similar to createGRN
+      if (!productName && item.product_id) {
+        const { data: p } = await supabase.from("products").select("name").eq("id", item.product_id).single();
+        if (p) productName = p.name;
+      }
+
+      itemsToInsert.push({
+        grn_id: newGRN.id,
+        product_id: item.product_id,
+        product_name: productName,
+        ordered_qty: 0,
+        received_qty: item.received_qty,
+        is_extra: true,
+        is_split: false, // Extra items in Admin GRN are not split
+        split_locations: null,
+        notes: item.notes,
+        vendor_price: item.vendor_price // NEW FIELD
+      } as any);
+    }
+
+    if (itemsToInsert.length > 0) {
+      const { error: itemsError } = await supabase.from("grn_items").insert(itemsToInsert);
+      if (itemsError) throw new Error("Failed to save items: " + itemsError.message);
+    }
+
+    return { success: true, message: "Admin GRN Created" };
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : "Error" };
+  }
+}
