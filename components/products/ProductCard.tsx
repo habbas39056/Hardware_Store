@@ -15,13 +15,13 @@ export default function ProductCard({ product, onProductUpdate }: ProductCardPro
   const specifications = product.specifications ?
     (typeof product.specifications === 'string'
       ? (() => {
-          try {
-            return JSON.parse(product.specifications);
-          } catch (e) {
-            console.error('Error parsing specifications:', e);
-            return null;
-          }
-        })()
+        try {
+          return JSON.parse(product.specifications);
+        } catch (e) {
+          console.error('Error parsing specifications:', e);
+          return null;
+        }
+      })()
       : product.specifications)
     : null;
 
@@ -103,11 +103,10 @@ export default function ProductCard({ product, onProductUpdate }: ProductCardPro
             {product.name}
           </h3>
           {product.product_type && (
-            <span className={`text-xs px-2 py-1 rounded-full capitalize ${
-              product.product_type === 'hardware'
-                ? 'bg-blue-100 text-blue-800'
-                : 'bg-green-100 text-green-800'
-            }`}>
+            <span className={`text-xs px-2 py-1 rounded-full capitalize ${product.product_type === 'hardware'
+              ? 'bg-blue-100 text-blue-800'
+              : 'bg-green-100 text-green-800'
+              }`}>
               {product.product_type.replace('_', ' ')}
             </span>
           )}
@@ -159,8 +158,8 @@ export default function ProductCard({ product, onProductUpdate }: ProductCardPro
             </span>
           </div>
           <div className="flex items-center">
-            <Package size={14} className="text-gray-600 mr-1" />
-            <span className="text-gray-600">{formatStock(product.current_stock ?? null)}</span>
+            <Package size={14} className="text-black mr-1" />
+            <span className="text-black">{formatStock(product.current_stock ?? null)}</span>
           </div>
         </div>
       </div>
@@ -192,7 +191,7 @@ export default function ProductCard({ product, onProductUpdate }: ProductCardPro
                 if (result.success) {
                   // Call the parent component's update function to remove the product
                   // If onProductUpdate is provided, it can handle the UI update
-                  onProductUpdate?.({...product, id: product.id} as Product); // Pass the product to trigger refresh
+                  onProductUpdate?.({ ...product, id: product.id } as Product); // Pass the product to trigger refresh
 
                   // If no callback provided, reload the page
                   if (!onProductUpdate) {

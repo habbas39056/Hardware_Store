@@ -18,13 +18,13 @@ export default function ProductCard({
   const specifications = product.specifications
     ? typeof product.specifications === "string"
       ? (() => {
-          try {
-            return JSON.parse(product.specifications);
-          } catch (e) {
-            console.error("Error parsing specifications:", e);
-            return null;
-          }
-        })()
+        try {
+          return JSON.parse(product.specifications);
+        } catch (e) {
+          console.error("Error parsing specifications:", e);
+          return null;
+        }
+      })()
       : product.specifications
     : null;
 
@@ -46,40 +46,40 @@ export default function ProductCard({
       <div className="flex justify-center mb-4">
         {(product.product_type === "sheet" ||
           product.product_type === "wood") &&
-        specifications ? (
+          specifications ? (
           <div className="flex space-x-2">
             {(specifications.front_side?.image_url ||
               specifications.shiny_finish_image_url ||
               specifications.front_image_url) && (
-              <img
-                src={
-                  specifications.front_side?.image_url ||
-                  specifications.shiny_finish_image_url ||
-                  specifications.front_image_url
-                }
-                alt={`${product.name} front`}
-                className="w-16 h-16 object-contain rounded-lg border border-gray-200"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).src = "/placeholder-image.jpg";
-                }}
-              />
-            )}
+                <img
+                  src={
+                    specifications.front_side?.image_url ||
+                    specifications.shiny_finish_image_url ||
+                    specifications.front_image_url
+                  }
+                  alt={`${product.name} front`}
+                  className="w-16 h-16 object-contain rounded-lg border border-gray-200"
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).src = "/placeholder-image.jpg";
+                  }}
+                />
+              )}
             {(specifications.back_side?.image_url ||
               specifications.textured_finish_image_url ||
               specifications.back_image_url) && (
-              <img
-                src={
-                  specifications.back_side?.image_url ||
-                  specifications.textured_finish_image_url ||
-                  specifications.back_image_url
-                }
-                alt={`${product.name} back`}
-                className="w-16 h-16 object-contain rounded-lg border border-gray-200"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).src = "/placeholder-image.jpg";
-                }}
-              />
-            )}
+                <img
+                  src={
+                    specifications.back_side?.image_url ||
+                    specifications.textured_finish_image_url ||
+                    specifications.back_image_url
+                  }
+                  alt={`${product.name} back`}
+                  className="w-16 h-16 object-contain rounded-lg border border-gray-200"
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).src = "/placeholder-image.jpg";
+                  }}
+                />
+              )}
           </div>
         ) : product.image_url ? (
           <img
@@ -107,14 +107,13 @@ export default function ProductCard({
           </h3>
           {product.product_type && (
             <span
-              className={`text-[10px] px-2 py-1 rounded-full font-black uppercase border ${
-                product.product_type === "hardware" ||
+              className={`text-[10px] px-2 py-1 rounded-full font-black uppercase border ${product.product_type === "hardware" ||
                 product.product_type === "pvc"
-                  ? "bg-blue-50 text-blue-700 border-blue-100"
-                  : product.product_type === "wood"
-                    ? "bg-amber-50 text-amber-700 border-amber-100"
-                    : "bg-purple-50 text-purple-700 border-purple-100"
-              }`}
+                ? "bg-blue-50 text-blue-700 border-blue-100"
+                : product.product_type === "wood"
+                  ? "bg-amber-50 text-amber-700 border-amber-100"
+                  : "bg-purple-50 text-purple-700 border-purple-100"
+                }`}
             >
               {product.product_type.replace("_", " ")}
             </span>
@@ -210,7 +209,7 @@ export default function ProductCard({
             <span className="text-[9px] font-black uppercase text-black">
               Stock
             </span>
-            <div className="flex items-center font-bold">
+            <div className="flex items-center text-black font-bold">
               <Package size={14} className="text-black mr-1" />
               {formatStock(product.current_stock)}
             </div>

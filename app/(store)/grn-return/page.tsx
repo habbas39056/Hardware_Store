@@ -91,6 +91,7 @@ const GRNReturnPage = () => {
         `,
         )
         .eq("store_id", profile?.store_id)
+        .eq("is_admin_grn", false)
         .order("created_at", { ascending: false });
 
       if (grnError) {
@@ -201,7 +202,8 @@ const GRNReturnPage = () => {
       const { data: grnIds, error: grnError } = await supabase
         .from("grns")
         .select("id")
-        .eq("store_id", profile?.store_id);
+        .eq("store_id", profile?.store_id)
+        .eq("is_admin_grn", false);
 
       if (grnError) {
         console.error("Error fetching GRN IDs:", grnError);
@@ -482,38 +484,6 @@ const GRNReturnPage = () => {
           notes: `GRN Return: ${returnData.returnReason}`,
           created_at: new Date().toISOString()
         });
-      }
-    }
-
-    // 5. Update the original GRN items to reflect the returned quantities
-    for (const item of activeItems) {
-      const originalItem = selectedGRN?.grn_items.find(
-        (gi) => gi.id === item.grnItemId,
-      );
-      if (originalItem) {
-        const newQuantity = originalItem.received_qty - item.quantityReturned;
-
-        if (newQuantity <= 0) {
-          // If quantity becomes 0 or negative, delete the item
-          const { error: deleteError } = await supabase
-            .from("grn_items")
-            .delete()
-            .eq("id", item.grnItemId);
-
-          if (deleteError) {
-            console.error("Error deleting GRN item:", deleteError);
-          }
-        } else {
-          // Otherwise, update the quantity
-          const { error: updateError } = await supabase
-            .from("grn_items")
-            .update({ received_qty: newQuantity })
-            .eq("id", item.grnItemId);
-
-          if (updateError) {
-            console.error("Error updating GRN item:", updateError);
-          }
-        }
       }
     }
 

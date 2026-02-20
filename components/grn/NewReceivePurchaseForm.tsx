@@ -611,7 +611,7 @@ export default function NewReceivePurchaseForm({
           onClick={() => setStep(0)}
           className="gap-2"
         >
-          <ArrowLeft className="h-4 w-4" /> Back to Selection
+          <ArrowLeft className="h-4 text-white w-4" /> Back to Selection
         </Button>
       </div>
 
