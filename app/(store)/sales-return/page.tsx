@@ -40,6 +40,7 @@ interface Sale {
     quantity: number;
     unit_price: number;
     discount_percent?: number;
+    product_name?: string;
     products: { name: string } | null;
     sales_return_items: Array<{ quantity_returned: number }>;
   }>;
@@ -96,7 +97,7 @@ const SalesReturnPage = () => {
       .from("sale_items")
       .select(
         `
-        id, sale_id, product_id, quantity, unit_price, discount_percent,
+        id, sale_id, product_id, quantity, unit_price, discount_percent, product_name,
         products (name),
         sales_return_items (quantity_returned)
         `,
@@ -184,7 +185,7 @@ const SalesReturnPage = () => {
           ) || 0;
         return {
           saleItemId: item.id,
-          productName: item.products?.name || "Unknown Product",
+          productName: item.products?.name || item.product_name || "Unknown Product",
           quantityReturned: 0,
           maxQuantity: item.quantity - alreadyReturned,
         };
@@ -224,14 +225,37 @@ const SalesReturnPage = () => {
       return alert("Select items and reason.");
     }
 
-    // 1. Calculate total refund
-    let totalRefund = 0;
+    // 1. Calculate total refund value of items
+    let totalRefundValue = 0;
     activeItems.forEach((item) => {
       const original = selectedSale?.sale_items.find(
         (si) => si.id === item.saleItemId,
       );
-      totalRefund += (original?.unit_price || 0) * item.quantityReturned;
+      totalRefundValue += (original?.unit_price || 0) * item.quantityReturned;
     });
+
+    // 1.5 Fetch current sale directly from DB for accurate math
+    const { data: currentSale, error: saleError } = await supabase
+      .from("sales")
+      .select("*")
+      .eq("id", selectedSale!.id)
+      .single();
+
+    if (saleError || !currentSale) return alert("Error fetching current sale details.");
+
+    const newTotalAmount = Math.max(0, (currentSale.total_amount || 0) - totalRefundValue);
+    const newFinalAmount = Math.max(0, newTotalAmount - (currentSale.discount || 0));
+
+    let totalPaid = 0;
+    if (currentSale.is_credit_sale) {
+      totalPaid = currentSale.credit_amount_paid || 0;
+    } else if (currentSale.is_advance_sale) {
+      totalPaid = (currentSale.final_amount || 0) - (currentSale.advance_remaining_balance || 0);
+    } else {
+      totalPaid = (currentSale.cash_amount || 0) + (currentSale.bank_amount || 0);
+    }
+
+    const cashRefund = Math.max(0, totalPaid - newFinalAmount);
 
     // 2. Insert the main return record
     const { data: retRec, error: returnError } = await supabase
@@ -240,7 +264,7 @@ const SalesReturnPage = () => {
         sale_id: selectedSale!.id,
         receipt_number: returnData.receiptNumber,
         customer_name: selectedSale?.credit_customer_name || "Walk-in",
-        total_return_amount: totalRefund,
+        total_return_amount: totalRefundValue, // Log the value of goods returned
         return_reason: returnData.returnReason,
         processed_by: user?.id,
       })
@@ -251,7 +275,6 @@ const SalesReturnPage = () => {
 
     // 3. Process each item: Create Return Item Record and update inventory directly
     for (const item of activeItems) {
-      // Get the product_id for this sale item
       const saleItem = selectedSale?.sale_items.find(
         (si) => si.id === item.saleItemId,
       );
@@ -267,8 +290,6 @@ const SalesReturnPage = () => {
           quantity_returned: item.quantityReturned,
         });
 
-        // Update inventory directly to ensure it's properly incremented
-        // First, fetch current stock to calculate new value
         const { data: productData, error: fetchError } = await supabase
           .from("products")
           .select("current_stock")
@@ -277,34 +298,30 @@ const SalesReturnPage = () => {
 
         if (!fetchError && productData) {
           const newStock = (productData.current_stock || 0) + item.quantityReturned;
-          const { error: updateError } = await supabase
+          await supabase
             .from("products")
             .update({ current_stock: newStock })
             .eq("id", productId);
-
-          if (updateError) {
-            console.error("Error updating stock with direct method:", updateError);
-          }
-        } else {
-          console.error("Error fetching current stock:", fetchError);
         }
       }
     }
 
-    // 4. Create payment-out log entry for the refund
-    await supabase.from("payment_out_log").insert({
-      sales_return_id: retRec.id,
-      vendor_name: selectedSale?.credit_customer_name || "Customer", // Using vendor_name field for customer name
-      total_payable: totalRefund,
-      amount_paid: totalRefund,
-      remaining_balance: 0,
-      cash_amount: totalRefund, // Default to cash refund
-      bank_amount: 0,
-      status: "paid",
-      payment_ref: `Return Refund for Sale #${returnData.receiptNumber}`,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    });
+    // 4. Create payment-out log entry only if cash is actually refunded
+    if (cashRefund > 0) {
+      await supabase.from("payment_out_log").insert({
+        sales_return_id: retRec.id,
+        vendor_name: selectedSale?.credit_customer_name || "Customer",
+        total_payable: cashRefund,
+        amount_paid: cashRefund,
+        remaining_balance: 0,
+        cash_amount: cashRefund, // Assuming cash refund
+        bank_amount: 0,
+        status: "paid",
+        payment_ref: `Return Refund for Sale #${returnData.receiptNumber}`,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      });
+    }
 
     // 5. Update the original sale items to reflect the returned quantities
     for (const item of activeItems) {
@@ -315,55 +332,46 @@ const SalesReturnPage = () => {
         const newQuantity = originalItem.quantity - item.quantityReturned;
 
         if (newQuantity <= 0) {
-          // If quantity becomes 0 or negative, delete the item
-          const { error: deleteError } = await supabase
-            .from("sale_items")
-            .delete()
-            .eq("id", item.saleItemId);
-
-          if (deleteError) {
-            console.error("Error deleting sale item:", deleteError);
-          }
+          await supabase.from("sale_items").delete().eq("id", item.saleItemId);
         } else {
-          // Otherwise, update the quantity
-          const { error: updateError } = await supabase
+          await supabase
             .from("sale_items")
             .update({ quantity: newQuantity })
             .eq("id", item.saleItemId);
-
-          if (updateError) {
-            console.error("Error updating sale item:", updateError);
-          }
         }
       }
     }
 
-    // 6. Recalculate and update the sale totals if needed
-    if (selectedSale) {
-      // Get the updated sale items after returns
-      const { data: updatedItems, error: itemsError } = await supabase
-        .from("sale_items")
-        .select("quantity, unit_price")
-        .eq("sale_id", selectedSale.id);
+    // 6. Update the sale master record
+    const updatePayload: any = {
+      total_amount: newTotalAmount,
+      final_amount: newFinalAmount,
+    };
 
-      if (!itemsError && updatedItems) {
-        const newTotalAmount = updatedItems.reduce((sum, item) => {
-          return sum + item.quantity * item.unit_price;
-        }, 0);
-
-        // Update the sale with new totals
-        const { error: saleUpdateError } = await supabase
-          .from("sales")
-          .update({
-            total_amount: newTotalAmount,
-            final_amount: newTotalAmount, // Apply same logic as before
-          })
-          .eq("id", selectedSale.id);
-
-        if (saleUpdateError) {
-          console.error("Error updating sale totals:", saleUpdateError);
-        }
+    if (currentSale.is_credit_sale) {
+      updatePayload.credit_amount_paid = Math.max(0, totalPaid - cashRefund);
+      updatePayload.credit_paid = updatePayload.credit_amount_paid >= newFinalAmount;
+      if (updatePayload.credit_paid && newFinalAmount === 0) {
+        updatePayload.is_credit_sale = false; // Cannot be a credit sale if total is 0
       }
+    } else if (currentSale.is_advance_sale) {
+      updatePayload.advance_remaining_balance = Math.max(0, newFinalAmount - (totalPaid - cashRefund));
+      if (newFinalAmount === 0) {
+        updatePayload.advance_completed = true;
+        updatePayload.is_advance_sale = false;
+      }
+    } else {
+      // Regular sale, reduce cash_amount proportionally
+      updatePayload.cash_amount = Math.max(0, (currentSale.cash_amount || 0) - cashRefund);
+    }
+
+    const { error: saleUpdateError } = await supabase
+      .from("sales")
+      .update(updatePayload)
+      .eq("id", selectedSale!.id);
+
+    if (saleUpdateError) {
+      console.error("Error updating sale totals:", saleUpdateError);
     }
 
     // 7. Update local state & close

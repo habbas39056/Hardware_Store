@@ -369,9 +369,16 @@ const PaymentOutPage = () => {
       <Card className="shadow-lg">
         <CardHeader className="border-b">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-            <CardTitle className="text-2xl font-bold text-gray-800">
-              Payment Out Log
-            </CardTitle>
+            <div className="flex flex-col">
+              <CardTitle className="text-2xl font-bold text-gray-800">
+                Payment Out Log
+              </CardTitle>
+              <div className="mt-2 flex gap-4">
+                <Badge variant="secondary" className="px-3 py-1 text-sm bg-red-50 text-red-700 border-red-200 shadow-sm font-bold">
+                  Total Paid Out: Rs {filteredPayments.reduce((sum, p) => sum + (p.amount_paid || 0), 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </Badge>
+              </div>
+            </div>
             <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
               <div className="relative">
                 <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
@@ -436,7 +443,7 @@ const PaymentOutPage = () => {
                     const isGRNReturn = payment.grn_return_id !== null;
                     const isExpense = payment.po_id === null && payment.grn_id === null && payment.sales_return_id === null && payment.grn_return_id === null;
                     let paymentType = "Vendor Payment";
-                    
+
                     if (isReturn) {
                       paymentType = "Return Refund";
                     } else if (isGRNReturn) {
@@ -490,12 +497,12 @@ const PaymentOutPage = () => {
                             (payment.grn_return_id
                               ? `GRN Return #${payment.grn_return_id.substring(0, 8)}...`
                               : payment.sales_return_id
-                              ? `Return #${payment.sales_return_id.substring(0, 8)}...`
-                              : payment.po_id
-                              ? `PO #${payment.po_id.substring(0, 8)}...`
-                              : payment.grn_id
-                              ? `GRN #${payment.grn_id.substring(0, 8)}...`
-                              : `-`)}
+                                ? `Return #${payment.sales_return_id.substring(0, 8)}...`
+                                : payment.po_id
+                                  ? `PO #${payment.po_id.substring(0, 8)}...`
+                                  : payment.grn_id
+                                    ? `GRN #${payment.grn_id.substring(0, 8)}...`
+                                    : `-`)}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                           {new Date(payment.created_at).toLocaleDateString()}
