@@ -987,6 +987,7 @@ export async function createAdminGRN(formData: FormData): Promise<ServerActionRe
         po_item_id: poItemId,
         received_qty: parseInt(formData.get(`received_items[${itemIndex}][received_qty]`) as string) || 0,
         vendor_price: parseFloat(formData.get(`received_items[${itemIndex}][vendor_price]`) as string) || 0,
+        split_locations: formData.get(`received_items[${itemIndex}][split_locations]`) as string || null,
       });
       itemIndex++;
     }
@@ -1002,7 +1003,8 @@ export async function createAdminGRN(formData: FormData): Promise<ServerActionRe
         product_id: (formData.get(`extra_items[${itemIndex}][product_id]`) as string) || null,
         received_qty: parseInt(formData.get(`extra_items[${itemIndex}][received_qty]`) as string) || 0,
         vendor_price: parseFloat(formData.get(`extra_items[${itemIndex}][vendor_price]`) as string) || 0,
-        notes: formData.get(`extra_items[${itemIndex}][notes]`) as string
+        notes: formData.get(`extra_items[${itemIndex}][notes]`) as string,
+        split_locations: formData.get(`extra_items[${itemIndex}][split_locations]`) as string || null,
       });
       itemIndex++;
     }
@@ -1094,8 +1096,8 @@ export async function createAdminGRN(formData: FormData): Promise<ServerActionRe
           ordered_qty: poItem.approved_qty || poItem.requested_qty,
           received_qty: item.received_qty,
           is_extra: false,
-          is_split: false,
-          split_locations: null,
+          is_split: !!item.split_locations,
+          split_locations: item.split_locations ? JSON.parse(item.split_locations) : null,
           vendor_price: item.vendor_price // NEW FIELD
         } as any);
 
@@ -1121,16 +1123,25 @@ export async function createAdminGRN(formData: FormData): Promise<ServerActionRe
         ordered_qty: 0,
         received_qty: item.received_qty,
         is_extra: true,
-        is_split: false, // Extra items in Admin GRN are not split
-        split_locations: null,
+        is_split: !!item.split_locations,
+        split_locations: item.split_locations ? JSON.parse(item.split_locations) : null,
         notes: item.notes,
         vendor_price: item.vendor_price // NEW FIELD
       } as any);
     }
 
+    console.log("DEBUG createAdminGRN: itemsToInsert count:", itemsToInsert.length);
+    console.log("DEBUG createAdminGRN: itemsToInsert:", JSON.stringify(itemsToInsert, null, 2));
+
     if (itemsToInsert.length > 0) {
       const { error: itemsError } = await supabase.from("grn_items").insert(itemsToInsert);
-      if (itemsError) throw new Error("Failed to save items: " + itemsError.message);
+      if (itemsError) {
+        console.error("DEBUG createAdminGRN: itemsError:", itemsError);
+        throw new Error("Failed to save items: " + itemsError.message);
+      }
+      console.log("DEBUG createAdminGRN: items inserted successfully");
+    } else {
+      console.warn("DEBUG createAdminGRN: NO items to insert! receivedItems:", JSON.stringify(receivedItems), "extraItems:", JSON.stringify(extraItems));
     }
 
     return { success: true, message: "Admin GRN Created" };

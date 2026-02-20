@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { validateGRNImageFile } from "@/lib/utils/grn-storage";
 import { processImageForUpload } from "@/lib/utils/image-compression";
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 
 interface AvailableItem {
     id: string;
@@ -51,6 +52,11 @@ interface Vendor {
     name: string;
 }
 
+interface SplitLocation {
+    location: string;
+    qty: number;
+}
+
 export default function AdminReceivePurchaseForm({
     onClose,
 }: NewReceivePurchaseFormProps) {
@@ -85,6 +91,14 @@ export default function AdminReceivePurchaseForm({
     // Extra Items
     const [extraItems, setExtraItems] = useState<ExtraItem[]>([]);
 
+    // Split Inventory (replicated from store GRN form)
+    const [splitInventory, setSplitInventory] = useState<
+        Record<string, SplitLocation[]>
+    >({});
+    const [showSplitModal, setShowSplitModal] = useState<string | null>(null);
+    const [warehouses, setWarehouses] = useState<any[]>([]);
+    const [loadingWarehouses, setLoadingWarehouses] = useState(false);
+
     // Image states
     const [driverImagePreview, setDriverImagePreview] = useState<string | null>(null);
     const [vehicleImagePreview, setVehicleImagePreview] = useState<string | null>(null);
@@ -97,9 +111,39 @@ export default function AdminReceivePurchaseForm({
     const fileInputDriverRef = useRef<HTMLInputElement>(null);
     const fileInputVehicleRef = useRef<HTMLInputElement>(null);
 
+    // Load warehouses (same as store GRN)
+    const loadWarehouses = async () => {
+        setLoadingWarehouses(true);
+        try {
+            const supabase = createClient();
+            const { data: warehouseUsers, error: usersError } = await supabase
+                .from("profiles")
+                .select(`id, full_name, warehouse_id`)
+                .eq("role", "warehouse")
+                .order("full_name", { ascending: true });
+
+            if (usersError) {
+                console.error("Error loading warehouse users:", usersError);
+                const { data: storesData } = await supabase.from("stores").select("*");
+                setWarehouses(storesData || []);
+            } else {
+                const warehouseOptions = warehouseUsers.map((user) => ({
+                    id: user.id,
+                    name: user.full_name || `Warehouse User ${user.id.substring(0, 8)}`,
+                }));
+                setWarehouses(warehouseOptions);
+            }
+        } catch (error) {
+            console.error("Error loading warehouses:", error);
+        } finally {
+            setLoadingWarehouses(false);
+        }
+    };
+
     // Load available items and vendors
     useEffect(() => {
         loadData();
+        loadWarehouses();
     }, []);
 
     const loadData = async () => {
@@ -126,10 +170,6 @@ export default function AdminReceivePurchaseForm({
             setLoading(false);
         }
     };
-
-    // Generate generic RP number if not set
-    // (Removed - handled on backend)
-
 
     // Handlers
 
@@ -264,6 +304,71 @@ export default function AdminReceivePurchaseForm({
         return total;
     }
 
+    // ---- Split Inventory Logic (replicated from store GRN) ----
+
+    const toggleSplitModal = (itemId: string) => {
+        setShowSplitModal(showSplitModal === itemId ? null : itemId);
+    };
+
+    const handleSplitLocationChange = (itemId: string, index: number, field: keyof SplitLocation, value: string) => {
+        setSplitInventory(prev => {
+            const current = prev[itemId] ? [...prev[itemId]] : [];
+            if (!current[index]) current[index] = { location: "", qty: 0 };
+
+            current[index] = {
+                ...current[index],
+                [field]: field === "qty" ? parseInt(value) || 0 : value
+            };
+
+            return { ...prev, [itemId]: current };
+        })
+    };
+
+    const addSplitLocation = (itemId: string) => {
+        setSplitInventory(prev => ({
+            ...prev,
+            [itemId]: [...(prev[itemId] || []), { location: "", qty: 0 }]
+        }));
+    };
+
+    const removeSplitLocation = (itemId: string, index: number) => {
+        setSplitInventory(prev => ({
+            ...prev,
+            [itemId]: (prev[itemId] || []).filter((_, i) => i !== index)
+        }));
+    };
+
+    const calculateTotalSplitQty = (itemId: string) => {
+        return (splitInventory[itemId] || []).reduce((sum, split) => sum + split.qty, 0);
+    };
+
+    const handleSplitSave = (itemId: string) => {
+        const totalSplit = calculateTotalSplitQty(itemId);
+        let targetQty = 0;
+
+        if (itemId.startsWith("extra-")) {
+            const extra = extraItems.find(i => `extra-${i.id}` === itemId);
+            targetQty = extra?.quantity || 0;
+        } else {
+            targetQty = receivedQuantities[itemId] || 0;
+        }
+
+        if (totalSplit !== targetQty) {
+            toast.error(`Total split quantity (${totalSplit}) must match received quantity (${targetQty})`);
+            return;
+        }
+
+        // Validate if any split has empty location
+        const hasEmptyLocation = (splitInventory[itemId] || []).some(s => !s.location);
+        if (hasEmptyLocation) {
+            toast.error("Please select a warehouse for all split locations");
+            return;
+        }
+
+        setShowSplitModal(null);
+        toast.success("Split inventory saved");
+    };
+
 
     // Validation & Submit
     const validateForm = () => {
@@ -274,7 +379,7 @@ export default function AdminReceivePurchaseForm({
             errors.items = "Select at least one matching item or add an extra item.";
         }
 
-        // Validate quantities for selected items
+        // Validate quantities and COMPULSORY splits for selected items
         let qtyError = false;
         selectedItemIds.forEach(id => {
             const qty = receivedQuantities[id] || 0;
@@ -282,9 +387,51 @@ export default function AdminReceivePurchaseForm({
                 errors[`qty-${id}`] = "Quantity must be > 0";
                 qtyError = true;
             }
+
+            // COMPULSORY: Every item must have a valid split
+            if (!splitInventory[id] || splitInventory[id].length === 0) {
+                errors[`split-${id}`] = "Warehouse split is required for all items";
+                qtyError = true;
+            } else {
+                const totalSplit = calculateTotalSplitQty(id);
+                const received = receivedQuantities[id] || 0;
+                if (totalSplit !== received) {
+                    errors[`split-${id}`] = `Split total (${totalSplit}) must match received (${received})`;
+                    qtyError = true;
+                }
+
+                // Check for empty locations in splits
+                const hasEmpty = splitInventory[id].some(s => !s.location);
+                if (hasEmpty) {
+                    errors[`split-${id}`] = "Missing warehouse selection";
+                    qtyError = true;
+                }
+            }
         });
 
-        if (qtyError) errors.items = "Please fix quantity errors.";
+        // COMPULSORY: Validate splits for extra items too
+        extraItems.forEach(item => {
+            if (item.quantity > 0) {
+                const splitKey = `extra-${item.id}`;
+                if (!splitInventory[splitKey] || splitInventory[splitKey].length === 0) {
+                    errors[`split-${splitKey}`] = "Warehouse split is required for all items";
+                    qtyError = true;
+                } else {
+                    const totalSplit = calculateTotalSplitQty(splitKey);
+                    if (totalSplit !== item.quantity) {
+                        errors[`split-${splitKey}`] = `Split total (${totalSplit}) must match quantity (${item.quantity})`;
+                        qtyError = true;
+                    }
+                    const hasEmpty = splitInventory[splitKey].some(s => !s.location);
+                    if (hasEmpty) {
+                        errors[`split-${splitKey}`] = "Missing warehouse selection";
+                        qtyError = true;
+                    }
+                }
+            }
+        });
+
+        if (qtyError) errors.items = "Please fix quantity/split errors.";
 
         setFormErrors(errors);
         return Object.keys(errors).length === 0;
@@ -298,14 +445,10 @@ export default function AdminReceivePurchaseForm({
         }
 
         const formData = new FormData();
-        // Use the first selected item's PO ID as the main PO ID for linking, or fallback
-        // In multi-PO selection, we might need a better way, but for now linking to first is okay or we rely on line items
-        // The backend expects a po_id.
         const firstItemId = Array.from(selectedItemIds)[0];
         const initialPoId = availableItems.find(i => i.id === firstItemId)?.purchase_orders.id || "";
 
         formData.append("po_id", initialPoId);
-        // rp_number is passed dynamically on backend
         formData.append("received_date", receivedDate);
         formData.append("payment_due_date", paymentDueDate);
         formData.append("vendor_id", selectedVendorId);
@@ -326,7 +469,21 @@ export default function AdminReceivePurchaseForm({
                 formData.append(`received_items[${index}][received_qty]`, qty.toString());
                 formData.append(`received_items[${index}][vendor_price]`, (itemVendorPrices[itemId] || 0).toString());
 
-                // NO Splits for Admin GRN
+                // Splits (now compulsory for admin GRN)
+                if (splitInventory[itemId] && splitInventory[itemId].length > 0) {
+                    const validSplits = splitInventory[itemId].filter(s => s.location && s.qty > 0);
+                    if (validSplits.length > 0) {
+                        const splitsWithNames = validSplits.map(s => {
+                            const w = warehouses.find(wh => wh.id === s.location);
+                            return {
+                                warehouse_id: s.location,
+                                warehouse_name: w ? w.name : "Unknown",
+                                qty: s.qty
+                            };
+                        });
+                        formData.append(`received_items[${index}][split_locations]`, JSON.stringify(splitsWithNames));
+                    }
+                }
                 index++;
             }
         });
@@ -339,7 +496,23 @@ export default function AdminReceivePurchaseForm({
                 formData.append(`extra_items[${idx}][received_qty]`, item.quantity.toString());
                 formData.append(`extra_items[${idx}][vendor_price]`, (item.vendor_price || 0).toString());
                 if (item.notes) formData.append(`extra_items[${idx}][notes]`, item.notes);
-                // NO Splits for Extra Items in Admin GRN
+
+                // Splits for extra items (compulsory)
+                const splitKey = `extra-${item.id}`;
+                if (splitInventory[splitKey] && splitInventory[splitKey].length > 0) {
+                    const validSplits = splitInventory[splitKey].filter(s => s.location && s.qty > 0);
+                    if (validSplits.length > 0) {
+                        const splitsWithNames = validSplits.map(s => {
+                            const w = warehouses.find(wh => wh.id === s.location);
+                            return {
+                                warehouse_id: s.location,
+                                warehouse_name: w ? w.name : "Unknown",
+                                qty: s.qty
+                            };
+                        });
+                        formData.append(`extra_items[${idx}][split_locations]`, JSON.stringify(splitsWithNames));
+                    }
+                }
             }
         });
 
@@ -362,6 +535,7 @@ export default function AdminReceivePurchaseForm({
                 setDriverImagePreview(null);
                 setVehicleImagePreview(null);
                 setExtraItems([]);
+                setSplitInventory({});
 
                 // Refresh to show in history list below
                 router.refresh();
@@ -474,7 +648,7 @@ export default function AdminReceivePurchaseForm({
             <div className="flex justify-between items-center mb-4">
                 <div>
                     <h2 className="text-xl font-semibold">Step 2: Admin Verification Details</h2>
-                    <p className="text-sm text-gray-500">Enter vendor details, prices, and confirm receipt.</p>
+                    <p className="text-sm text-gray-500">Enter vendor details, prices, and confirm receipt. <span className="text-red-500 font-bold">Warehouse split is required for every item.</span></p>
                 </div>
                 <Button
                     type="button"
@@ -596,7 +770,6 @@ export default function AdminReceivePurchaseForm({
                             id="driver-image-upload"
                             type="file"
                             accept="image/*"
-                            // capture="environment" // Optional: Uncomment to force camera, but standard file picker is usually better
                             className="hidden"
                             onChange={(e) => handleImageUpload(e, "driver")}
                             disabled={isProcessingImage}
@@ -662,6 +835,7 @@ export default function AdminReceivePurchaseForm({
                                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Remaining</th>
                                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Receive Qty</th>
                                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Vendor Price (Unit)</th>
+                                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Warehouse Split *</th>
                             </tr>
                         </thead>
                         <tbody className="bg-white divide-y divide-gray-200">
@@ -693,6 +867,12 @@ export default function AdminReceivePurchaseForm({
                                             className="w-24 rounded border px-2 py-1"
                                         />
                                     </td>
+                                    <td className="px-4 py-3">
+                                        <Button type="button" variant="outline" size="sm" onClick={() => toggleSplitModal(item.id)} className={`text-white border-gray-300 ${splitInventory[item.id] && splitInventory[item.id].length > 0 ? 'bg-green-600 hover:bg-green-700 border-green-600' : ''}`}>
+                                            {splitInventory[item.id] && splitInventory[item.id].length > 0 ? `✓ Split (${splitInventory[item.id].length})` : 'Split'}
+                                        </Button>
+                                        {formErrors[`split-${item.id}`] && <div className="text-red-500 text-xs mt-1">{formErrors[`split-${item.id}`]}</div>}
+                                    </td>
                                 </tr>
                             ))}
                         </tbody>
@@ -707,14 +887,18 @@ export default function AdminReceivePurchaseForm({
                     <Button type="button" variant="outline" onClick={addExtraItem} size="sm" className="text-white border-gray-300">+ Add Extra Item</Button>
                 </div>
                 {extraItems.map((item, idx) => (
-                    <div key={item.id} className="grid grid-cols-1 md:grid-cols-5 gap-3 p-3 border rounded mb-2">
+                    <div key={item.id} className="grid grid-cols-1 md:grid-cols-6 gap-3 p-3 border rounded mb-2">
                         <input type="text" placeholder="Item Name" value={item.product_name} onChange={e => updateExtraItem(item.id, "product_name", e.target.value)} className="w-full border rounded px-2 py-1 text-sm md:col-span-1" />
                         <input type="number" placeholder="Qty" value={item.quantity} onChange={e => updateExtraItem(item.id, "quantity", parseInt(e.target.value) || 0)} className="w-full border rounded px-2 py-1 text-sm" />
                         <input type="text" placeholder="Unit" value={item.unit} onChange={e => updateExtraItem(item.id, "unit", e.target.value)} className="w-full border rounded px-2 py-1 text-sm" />
                         <input type="number" placeholder="Vendor Price" value={item.vendor_price} onChange={e => updateExtraItem(item.id, "vendor_price", parseFloat(e.target.value) || 0)} className="w-full border rounded px-2 py-1 text-sm" />
                         <div className="flex gap-2">
+                            <Button type="button" variant="outline" size="sm" onClick={() => toggleSplitModal(`extra-${item.id}`)} className={`text-white border-gray-300 ${splitInventory[`extra-${item.id}`] && splitInventory[`extra-${item.id}`].length > 0 ? 'bg-green-600 hover:bg-green-700 border-green-600' : ''}`}>
+                                {splitInventory[`extra-${item.id}`] && splitInventory[`extra-${item.id}`].length > 0 ? `✓ Split` : 'Split'}
+                            </Button>
                             <Button type="button" variant="destructive" size="sm" onClick={() => removeExtraItem(item.id)} className="text-white w-full">Remove</Button>
                         </div>
+                        {formErrors[`split-extra-${item.id}`] && <div className="text-red-500 text-xs col-span-full">{formErrors[`split-extra-${item.id}`]}</div>}
                     </div>
                 ))}
             </div>
@@ -735,13 +919,48 @@ export default function AdminReceivePurchaseForm({
             <CardHeader>
                 <CardTitle>Admin Receive Purchase (GRN)</CardTitle>
                 <CardDescription>
-                    {step === 0 ? "Select items to receive from vendors." : "Enter vendor details and verify prices."}
+                    {step === 0 ? "Select items to receive from vendors." : "Enter vendor details and verify prices. Warehouse split is compulsory."}
                 </CardDescription>
             </CardHeader>
 
             <CardContent>
                 {step === 0 ? renderSelectionStep() : renderDetailsStep()}
             </CardContent>
+
+            {/* Split Modal (same as store GRN) */}
+            {showSplitModal && (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-lg max-w-md w-full max-h-[80vh] overflow-y-auto p-6">
+                        <h3 className="text-lg font-medium mb-4">Split Inventory</h3>
+                        <div className="space-y-3">
+                            {(splitInventory[showSplitModal] || []).map((split, idx) => (
+                                <div key={idx} className="flex gap-2">
+                                    <select
+                                        value={split.location}
+                                        onChange={e => handleSplitLocationChange(showSplitModal, idx, "location", e.target.value)}
+                                        className="border rounded px-2 py-1 flex-1"
+                                    >
+                                        <option value="">Select Warehouse</option>
+                                        {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
+                                    </select>
+                                    <input
+                                        type="number"
+                                        value={split.qty}
+                                        onChange={e => handleSplitLocationChange(showSplitModal, idx, "qty", e.target.value)}
+                                        className="w-20 border rounded px-2 py-1"
+                                    />
+                                    <Button variant="destructive" size="sm" onClick={() => removeSplitLocation(showSplitModal, idx)} className="text-white">-</Button>
+                                </div>
+                            ))}
+                            <Button variant="outline" size="sm" className="w-full text-white border-gray-300" onClick={() => addSplitLocation(showSplitModal)}>+ Add Location</Button>
+                        </div>
+                        <div className="mt-4 flex justify-end gap-2">
+                            <Button variant="outline" onClick={() => setShowSplitModal(null)} className="text-white border-gray-300">Cancel</Button>
+                            <Button onClick={() => handleSplitSave(showSplitModal)} className="text-black">Save</Button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </Card>
     );
 }
