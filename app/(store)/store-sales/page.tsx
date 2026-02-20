@@ -91,7 +91,7 @@ export default async function StoreSalesPage() {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-gray-50 overflow-hidden">
+    <div className="min-h-screen lg:h-screen flex flex-col bg-gray-50 lg:overflow-hidden">
       {/* Header Section */}
       <div className="px-8 py-6 bg-white border-b-2 border-gray-200 shrink-0 flex items-center gap-4 shadow-sm z-10">
         <div className="bg-black p-3 rounded-lg">
@@ -108,7 +108,7 @@ export default async function StoreSalesPage() {
       </div>
 
       {/* Main Terminal Area */}
-      <div className="flex-1 overflow-hidden p-4 sm:p-6 relative min-h-[calc(100vh-200px)]">
+      <div className="flex-1 lg:overflow-hidden p-4 sm:p-6 relative min-h-[calc(100vh-200px)]">
         <EnhancedSizeModalClient
           products={products || []}
           storeId={profile?.store_id}

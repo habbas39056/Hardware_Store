@@ -34,6 +34,7 @@ const PaymentOutPage = () => {
   const [filteredPayments, setFilteredPayments] = useState<PaymentOutLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     fetchPaymentLogs();
@@ -54,11 +55,12 @@ const PaymentOutPage = () => {
 
       const { data: profile } = await supabase
         .from("profiles")
-        .select("store_id")
+        .select("store_id, role")
         .eq("id", user.id)
         .single();
 
       if (!profile) return;
+      if (profile.role === "admin") setIsAdmin(true);
 
       // Get GRN IDs for the store first
       const { data: grnIds, error: grnIdError } = await supabase
@@ -219,7 +221,9 @@ const PaymentOutPage = () => {
       })) || [];
 
       // Combine all arrays
-      const data = [...(grnPayments || []), ...(grnReturnPayments || []), ...(returnPayments || []), ...transformedExpenses];
+      const data = profile.role === "admin"
+        ? [...(grnPayments || []), ...(grnReturnPayments || []), ...(returnPayments || []), ...transformedExpenses]
+        : [...(returnPayments || []), ...transformedExpenses];
 
       // Sort combined data by created_at in descending order
       data.sort(
@@ -375,7 +379,12 @@ const PaymentOutPage = () => {
               </CardTitle>
               <div className="mt-2 flex gap-4">
                 <Badge variant="secondary" className="px-3 py-1 text-sm bg-red-50 text-red-700 border-red-200 shadow-sm font-bold">
-                  Total Paid Out: Rs {filteredPayments.reduce((sum, p) => sum + (p.amount_paid || 0), 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  Total Paid Out (Last 24h): Rs {filteredPayments.filter(p => {
+                    const paymentDate = new Date(p.created_at);
+                    const now = new Date();
+                    const hours24 = 24 * 60 * 60 * 1000;
+                    return (now.getTime() - paymentDate.getTime()) <= hours24;
+                  }).reduce((sum, p) => sum + (p.amount_paid || 0), 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </Badge>
               </div>
             </div>
@@ -408,9 +417,11 @@ const PaymentOutPage = () => {
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Type
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Party
-                    </th>
+                    {isAdmin && (
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Party
+                      </th>
+                    )}
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Total Amount
                     </th>
@@ -470,9 +481,11 @@ const PaymentOutPage = () => {
                             {paymentType}
                           </span>
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          {payment.grn_return_id ? "GRN Return" : payment.vendor_name}
-                        </td>
+                        {isAdmin && (
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                            {payment.grn_return_id ? "GRN Return" : payment.vendor_name}
+                          </td>
+                        )}
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                           Rs{payment.total_payable.toLocaleString("en-IN")}
                         </td>

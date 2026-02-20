@@ -482,7 +482,7 @@ export default function EnhancedSizeModalClient({
                 className="w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg focus:border-yellow-500 focus:ring-yellow-500 outline-none text-black placeholder:text-gray-500"
               />
             </div>
-            <div className="overflow-y-auto max-h-[calc(100vh-220px)] pr-2 -mr-2 scrollbar-thin scrollbar-thumb-gray-400 scrollbar-track-gray-100">
+            <div className="lg:overflow-y-auto lg:max-h-[calc(100vh-220px)] pr-2 lg:-mr-2 scrollbar-thin scrollbar-thumb-gray-400 scrollbar-track-gray-100">
               {filteredProducts.length === 0 ? (
                 <div className="text-center py-20">
                   <Package className="mx-auto h-16 w-16 text-gray-400" />
@@ -720,8 +720,8 @@ export default function EnhancedSizeModalClient({
                 {/* Left: Cart Items + Options */}
                 <div className="lg:col-span-2 space-y-6">
                   {/* Scrollable Cart Items */}
-                  <div className="bg-white rounded-lg shadow-sm border overflow-hidden">
-                    <div className="overflow-y-auto max-h-[calc(100vh-480px)] lg:max-h-[calc(100vh-380px)] scrollbar-thin scrollbar-thumb-gray-400 scrollbar-track-gray-100">
+                  <div className="bg-white rounded-lg shadow-sm border lg:overflow-hidden">
+                    <div className="lg:overflow-y-auto lg:max-h-[calc(100vh-380px)] scrollbar-thin scrollbar-thumb-gray-400 scrollbar-track-gray-100">
                       <div className="divide-y divide-gray-200">
                         {cart.map((item) => (
                           <div
@@ -803,9 +803,9 @@ export default function EnhancedSizeModalClient({
 
                 {/* Right: Scrollable Order Summary (now matches product/cart list style) */}
                 {/* Right: Order Summary - Fixed Height and Sticky Footer */}
-                <div className="lg:col-span-1 h-[calc(100vh-140px)] flex flex-col bg-white rounded-lg shadow-sm border overflow-hidden">
-                  <div className="bg-white rounded-lg shadow-sm border overflow-hidden">
-                    <div className="overflow-y-auto max-h-[calc(100vh-480px)] lg:max-h-[calc(100vh-380px)] scrollbar-thin scrollbar-thumb-gray-400 scrollbar-track-gray-100 pr-2 -mr-2">
+                <div className="lg:col-span-1 lg:h-[calc(100vh-140px)] flex flex-col bg-white rounded-lg shadow-sm border lg:overflow-hidden">
+                  <div className="bg-white rounded-lg shadow-sm border lg:overflow-hidden">
+                    <div className="lg:overflow-y-auto lg:max-h-[calc(100vh-380px)] scrollbar-thin scrollbar-thumb-gray-400 scrollbar-track-gray-100 pr-2 lg:-mr-2">
                       {/* Store, Credit, Online toggles */}
                       <div className="bg-white rounded-lg shadow-sm border p-6 space-y-6">
                         {stores.length > 0 && (

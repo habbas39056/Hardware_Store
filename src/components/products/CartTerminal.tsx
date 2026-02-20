@@ -95,7 +95,7 @@ export default function CartTerminal({
   };
 
   return (
-    <div className="w-full md:w-[380px] lg:w-[420px] xl:w-[450px] bg-white border-2 border-gray-900 rounded-3xl shadow-2xl overflow-hidden h-full md:h-auto max-h-[calc(100vh-140px)] md:max-h-none">
+    <div className="w-full md:w-[380px] lg:w-[420px] xl:w-[450px] bg-white border-2 border-gray-900 rounded-3xl shadow-2xl overflow-hidden flex flex-col h-full md:h-auto md:max-h-[calc(100vh-140px)]">
       {/* Cart Header */}
       <div className="p-6 bg-black text-white flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
@@ -193,8 +193,8 @@ export default function CartTerminal({
           )}
         </div>
 
-        {/* Totals & Payment Section - Inside the cart content wrapper */}
-        <div className="p-6 bg-white border-t-2 border-gray-200">
+        {/* Totals & Payment Section - Sticky to bottom on all screen sizes */}
+        <div className="p-6 bg-white border-t-2 border-gray-200 shrink-0">
           <div className="space-y-4 mb-6">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
               <span className="text-black font-extrabold uppercase text-sm tracking-wider">
