@@ -490,15 +490,15 @@ const SalesReturnPage = () => {
                     setReturnData({ ...returnData, returnReason: v })
                   }
                 >
-                  <SelectTrigger className="border border-black-300 rounded text-white h-10 font-normal text-sm">
+                  <SelectTrigger className="border border-black-300 rounded text-white h-10 font-normal text-sm bg-neutral-900">
                     <SelectValue placeholder="Select Reason" />
                   </SelectTrigger>
-                  <SelectContent className="border border-gray-300 font-normal">
+
+                  {/* Added bg-white and opacity-100 to ensure it's solid */}
+                  <SelectContent className="bg-black border border-gray-300 font-normal opacity-100 shadow-md">
                     <SelectItem value="damaged">Damaged Item</SelectItem>
                     <SelectItem value="wrong_product">Wrong Product</SelectItem>
-                    <SelectItem value="customer_return">
-                      Customer Return
-                    </SelectItem>
+                    <SelectItem value="customer_return">Customer Return</SelectItem>
                     <SelectItem value="excess_stock">Excess Stock</SelectItem>
                     <SelectItem value="quality_issue">Quality Issue</SelectItem>
                     <SelectItem value="other">Other</SelectItem>

@@ -44,7 +44,8 @@ interface SaleWithItems {
     item_length: string;
     item_width: string;
     item_thickness: string;
-    product: { name: string; product_type: string } | null;
+    product_name?: string;
+    product: { name: string; product_type: string; code?: string; company_code?: string; company?: string; category?: string } | null;
   }> | null;
 }
 
@@ -131,7 +132,8 @@ export default async function ViewSalePage({
         item_length,
         item_width,
         item_thickness,
-        product:products (name, product_type)
+        product_name,
+        product:products (name, product_type, code, company_code, company, category)
       )
     `
     )
@@ -362,26 +364,102 @@ export default async function ViewSalePage({
                   )}
                   <div className="flex justify-between">
                     <span className="font-bold text-black uppercase">
-                      Payment Type:
+                      Sale Type:
                     </span>
                     <span className="font-black text-black">
-                      {sale.payment_type}
+                      {sale.is_advance_sale
+                        ? "ADVANCE ORDER"
+                        : sale.is_credit_sale
+                          ? "CREDIT SALE"
+                          : sale.payment_type === "full_bank" || sale.payment_type === "split"
+                            ? "BANK PAYMENT"
+                            : sale.is_online_sale
+                              ? "ONLINE SALE"
+                              : "REGULAR SALE"}
                     </span>
                   </div>
 
                   {sale.is_credit_sale && (
-                    <div className="flex justify-between">
-                      <span className="font-bold text-black uppercase">
-                        Credit Status:
-                      </span>
-                      <span
-                        className={`font-black ${
-                          sale.credit_paid ? "text-green-600" : "text-red-600"
-                        }`}
-                      >
-                        {sale.credit_paid ? "PAID" : "UNPAID"}
-                      </span>
-                    </div>
+                    <>
+                      <div className="flex justify-between">
+                        <span className="font-bold text-black uppercase">
+                          Credit Status:
+                        </span>
+                        <span
+                          className={`font-black ${sale.credit_paid ? "text-green-600" : "text-red-600"
+                            }`}
+                        >
+                          {sale.credit_paid ? "PAID" : "UNPAID"}
+                        </span>
+                      </div>
+                      {!sale.credit_paid && (
+                        <>
+                          <div className="flex justify-between">
+                            <span className="font-bold text-black uppercase">
+                              Amount Paid:
+                            </span>
+                            <span className="font-black text-black">
+                              Rs {(sale.credit_amount_paid || 0).toFixed(2)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="font-bold text-black uppercase">
+                              Remaining Balance:
+                            </span>
+                            <span className="font-black text-red-600">
+                              Rs {(sale.final_amount - (sale.credit_amount_paid || 0)).toFixed(2)}
+                            </span>
+                          </div>
+                        </>
+                      )}
+                    </>
+                  )}
+
+                  {sale.is_advance_sale && (
+                    <>
+                      <div className="flex justify-between">
+                        <span className="font-bold text-black uppercase">
+                          Advance Status:
+                        </span>
+                        <span
+                          className={`font-black ${sale.advance_completed ? "text-green-600" : "text-yellow-600"
+                            }`}
+                        >
+                          {sale.advance_completed ? "COMPLETED" : "PENDING"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between">
+                        <span className="font-bold text-black uppercase">
+                          Amount Paid:
+                        </span>
+                        <span className="font-black text-black">
+                          Rs {(sale.final_amount - sale.advance_remaining_balance).toFixed(2)}
+                        </span>
+                      </div>
+
+                      {!sale.advance_completed && (
+                        <div className="flex justify-between">
+                          <span className="font-bold text-black uppercase">
+                            Remaining Balance:
+                          </span>
+                          <span className="font-black text-red-600">
+                            Rs {sale.advance_remaining_balance.toFixed(2)}
+                          </span>
+                        </div>
+                      )}
+
+                      {sale.expected_delivery_date && (
+                        <div className="flex justify-between">
+                          <span className="font-bold text-black uppercase">
+                            Expected Delivery:
+                          </span>
+                          <span className="font-black text-black">
+                            {new Date(sale.expected_delivery_date).toLocaleDateString()}
+                          </span>
+                        </div>
+                      )}
+                    </>
                   )}
 
                   {sale.is_credit_sale && (
@@ -555,8 +633,16 @@ export default async function ViewSalePage({
                       >
                         <td className="py-3 sm:py-4 px-3 sm:px-4">
                           <div className="font-black text-black uppercase text-sm break-all">
-                            {item.product?.name || "Unknown Product"}
+                            {item.product?.name || item.product_name || "Unknown Product"}
                           </div>
+                          {item.product &&
+                            (item.product.code || item.product.company_code) && (
+                              <div className="text-xs text-gray-600 mt-1 break-all font-bold uppercase">
+                                {item.product.company && item.product.company + " | "}
+                                {item.product.company_code && `[${item.product.company_code}] `}
+                                {item.product.code}
+                              </div>
+                            )}
                           {item.product &&
                             (item.product.product_type === "sheet" ||
                               item.product.product_type === "wood") &&
@@ -569,11 +655,11 @@ export default async function ViewSalePage({
                                 {item.item_size ||
                                   (item.item_length && item.item_width
                                     ? item.item_length +
-                                      " x " +
-                                      item.item_width +
-                                      (item.item_thickness
-                                        ? " x " + item.item_thickness
-                                        : "")
+                                    " x " +
+                                    item.item_width +
+                                    (item.item_thickness
+                                      ? " x " + item.item_thickness
+                                      : "")
                                     : "N/A")}
                               </div>
                             )}

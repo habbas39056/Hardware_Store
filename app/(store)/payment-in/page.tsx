@@ -140,7 +140,15 @@ const PaymentInPage = () => {
   return (
     <div className="container mx-auto py-8 px-4 space-y-6 bg-white min-h-screen text-black font-sans">
       {/* SUMMARY CARDS */}
-      <div className="grid grid-cols-1 md:grid-cols-5 gap-0 border-2 border-black divide-y-2 md:divide-y-0 md:divide-x-2 divide-black shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
+      <div className="grid grid-cols-1 md:grid-cols-6 gap-0 border-2 border-black divide-y-2 md:divide-y-0 md:divide-x-2 divide-black shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] mb-4">
+        <div className="p-6 bg-black text-white">
+          <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+            Total Collection Today
+          </p>
+          <p className="text-2xl font-black italic">
+            Rs {stats.total.toLocaleString()}
+          </p>
+        </div>
         <div className="p-6 bg-white">
           <p className="text-[10px] font-black uppercase tracking-widest text-gray-500">
             Today's Cash Collection
@@ -185,9 +193,9 @@ const PaymentInPage = () => {
 
       {/* SEARCH BOX */}
       <div className="relative">
-        <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-black h-5 w-5" />
+        <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-white h-5 w-5" />
         <Input
-          className="w-full pl-12 py-7 border-2 border-black rounded-none font-black uppercase text-lg focus:ring-0 outline-none"
+          className="w-full pl-12 py-7 text-white border-2 border-black rounded-none font-black uppercase text-lg focus:ring-0 outline-none"
           placeholder="SEARCH CUSTOMER OR RECEIPT..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}

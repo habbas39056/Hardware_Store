@@ -191,6 +191,7 @@ export default function SalesTerminal({
       try {
         const cartData = cart.map((item) => ({
           product_id: item.product.id,
+          name: item.product.name,
           qty: item.qty,
           price: item.product.selling_price,
           // Include size information for sheet/wood items

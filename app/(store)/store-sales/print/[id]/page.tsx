@@ -34,7 +34,8 @@ interface SaleWithItems {
     item_length: string;
     item_width: string;
     item_thickness: string;
-    product: { name: string; product_type: string | null } | null;
+    product_name?: string;
+    product: { name: string; product_type: string | null; code?: string; company_code?: string; company?: string; category?: string } | null;
   }> | null;
 }
 
@@ -70,8 +71,8 @@ export default async function PrintSaleReceipt({
       customer:customers (name),
       store:stores (name),
       items:sale_items (
-        quantity, unit_price, item_size, item_length, item_width, item_thickness,
-        product:products (name, product_type)
+        quantity, unit_price, item_size, item_length, item_width, item_thickness, product_name,
+        product:products (name, product_type, code, company_code, company, category)
       )
     `
     )
@@ -263,9 +264,8 @@ export default async function PrintSaleReceipt({
 
         <div class="receipt-box">
             <div class="header">
-                <h1 class="store-name">${
-                  sale.store?.name || "HARDWARE STORE"
-                }</h1>
+                <h1 class="store-name">${sale.store?.name || "HARDWARE STORE"
+    }</h1>
                 <p class="store-sub">Official Sales Receipt</p>
             </div>
 
@@ -277,29 +277,28 @@ export default async function PrintSaleReceipt({
                 <div class="meta-row">
                     <span class="label">Date</span>
                     <span class="value">${new Date(
-                      sale.created_at
-                    ).toLocaleDateString()}</span>
+      sale.created_at
+    ).toLocaleDateString()}</span>
                 </div>
                 <div class="meta-row">
                     <span class="label">Time</span>
                     <span class="value">${new Date(
-                      sale.created_at
-                    ).toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}</span>
+      sale.created_at
+    ).toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    })}</span>
                 </div>
                 <div class="meta-row">
                     <span class="label">Customer</span>
                     <span class="value">${(
-                      sale.credit_customer_name ||
-                      sale.customer?.name ||
-                      "Walk-In"
-                    ).toUpperCase()}</span>
+      sale.credit_customer_name ||
+      sale.customer?.name ||
+      "Walk-In"
+    ).toUpperCase()}</span>
                 </div>
-                ${
-                  sale.is_advance_sale
-                    ? `<div class="meta-row">
+                ${sale.is_advance_sale
+      ? `<div class="meta-row">
                         <span class="label">Sale Type</span>
                         <span class="value">ADVANCE ORDER</span>
                        </div>
@@ -307,103 +306,108 @@ export default async function PrintSaleReceipt({
                         <span class="label">Status</span>
                         <span class="value">${sale.advance_completed ? 'COMPLETED' : 'PENDING'}</span>
                        </div>`
-                    : sale.is_credit_sale
-                      ? `<div class="meta-row">
+      : sale.is_credit_sale
+        ? `<div class="meta-row">
                           <span class="label">Sale Type</span>
                           <span class="value">CREDIT SALE</span>
                          </div>
                          <div class="meta-row">
                           <span class="label">Credit Status</span>
                           <span class="value">${sale.credit_paid ? 'PAID' : 'UNPAID'}</span>
-                         </div>`
-                      : sale.payment_type === 'full_bank' || sale.payment_type === 'split'
-                        ? `<div class="meta-row">
+                         </div>
+                         ${!sale.credit_paid ? `
+                         <div class="meta-row">
+                          <span class="label">Amount Paid</span>
+                          <span class="value">Rs ${(sale.credit_amount_paid || 0).toFixed(2)}</span>
+                         </div>
+                         <div class="meta-row">
+                          <span class="label">Remaining Balance</span>
+                          <span class="value">Rs ${(sale.final_amount - (sale.credit_amount_paid || 0)).toFixed(2)}</span>
+                         </div>` : ''}`
+        : sale.payment_type === 'full_bank' || sale.payment_type === 'split'
+          ? `<div class="meta-row">
                             <span class="label">Sale Type</span>
                             <span class="value">BANK PAYMENT</span>
                            </div>`
-                        : sale.is_online_sale
-                          ? `<div class="meta-row">
+          : sale.is_online_sale
+            ? `<div class="meta-row">
                               <span class="label">Sale Type</span>
                               <span class="value">ONLINE SALE</span>
                              </div>`
-                          : `<div class="meta-row">
+            : `<div class="meta-row">
                               <span class="label">Sale Type</span>
                               <span class="value">REGULAR SALE</span>
                              </div>`
-                }
-                ${
-                  (sale.payment_type === 'full_bank' || sale.payment_type === 'split') && sale.bank_name
-                    ? `<div class="meta-row">
+    }
+                ${(sale.payment_type === 'full_bank' || sale.payment_type === 'split') && sale.bank_name
+      ? `<div class="meta-row">
                         <span class="label">Bank Name</span>
                         <span class="value">${sale.bank_name.toUpperCase()}</span>
                        </div>`
-                    : ''
-                }
-                ${
-                  (sale.payment_type === 'full_bank' || sale.payment_type === 'split') && sale.bank_account_number
-                    ? `<div class="meta-row">
+      : ''
+    }
+                ${(sale.payment_type === 'full_bank' || sale.payment_type === 'split') && sale.bank_account_number
+      ? `<div class="meta-row">
                         <span class="label">Account Number</span>
                         <span class="value">${sale.bank_account_number}</span>
                        </div>`
-                    : ''
-                }
-                ${
-                  (sale.payment_type === 'full_bank' || sale.payment_type === 'split') && sale.bank_reference_number
-                    ? `<div class="meta-row">
+      : ''
+    }
+                ${(sale.payment_type === 'full_bank' || sale.payment_type === 'split') && sale.bank_reference_number
+      ? `<div class="meta-row">
                         <span class="label">Reference Number</span>
                         <span class="value">${sale.bank_reference_number}</span>
                        </div>`
-                    : ''
-                }
-                ${
-                  sale.is_advance_sale && sale.expected_delivery_date
-                    ? `<div class="meta-row">
+      : ''
+    }
+                ${sale.is_advance_sale && sale.expected_delivery_date
+      ? `<div class="meta-row">
                         <span class="label">Expected Delivery</span>
                         <span class="value">${new Date(sale.expected_delivery_date).toLocaleDateString()}</span>
                        </div>`
-                    : ''
-                }
-                ${
-                  sale.is_advance_sale && sale.advance_completed_at
-                    ? `<div class="meta-row">
+      : ''
+    }
+                ${sale.is_advance_sale && sale.advance_completed_at
+      ? `<div class="meta-row">
                         <span class="label">Completed On</span>
                         <span class="value">${new Date(sale.advance_completed_at).toLocaleDateString()}</span>
                        </div>`
-                    : ''
-                }
-                ${
-                  sale.is_advance_sale && !sale.advance_completed
-                    ? `<div class="meta-row">
+      : ''
+    }
+                ${sale.is_advance_sale && !sale.advance_completed
+      ? `<div class="meta-row">
                         <span class="label">Remaining Balance</span>
                         <span class="value">Rs ${sale.advance_remaining_balance.toFixed(2)}</span>
                        </div>`
-                    : ''
-                }
+      : ''
+    }
             </div>
 
             <div class="items-container">
                 ${sale.items
-                  ?.map(
-                    (item) => `
+      ?.map(
+        (item) => `
                     <div class="item-entry">
                         <div class="item-main">
-                            <span>${item.product?.name || "UNKNOWN ITEM"}</span>
+                            <span>
+                                ${item.product?.name || item.product_name || "UNKNOWN ITEM"}
+                                ${item.product && (item.product.code || item.product.company_code) ?
+            ` <span style="font-size:9px; color:#555;">(${item.product.company_code || ''} ${item.product.code || ''})</span>` : ''}
+                            </span>
                             <span>Rs ${(
-                              item.quantity * item.unit_price
-                            ).toFixed(2)}</span>
+            item.quantity * item.unit_price
+          ).toFixed(2)}</span>
                         </div>
                         <div class="item-sub">
-                            <span>${
-                              item.quantity
-                            } x Rs ${item.unit_price.toFixed(2)}</span>
-                            <span>${
-                              item.item_size ? `SIZE: ${item.item_size}` : ""
-                            }</span>
+                            <span>${item.quantity
+          } x Rs ${item.unit_price.toFixed(2)}</span>
+                            <span>${item.item_size ? `SIZE: ${item.item_size}` : ""
+          }</span>
                         </div>
                     </div>
                 `
-                  )
-                  .join("")}
+      )
+      .join("")}
             </div>
 
             <div class="totals-section">
@@ -411,21 +415,20 @@ export default async function PrintSaleReceipt({
                     <span>Subtotal</span>
                     <span>Rs ${sale.total_amount.toFixed(2)}</span>
                 </div>
-                ${
-                  sale.discount > 0
-                    ? `
+                ${sale.discount > 0
+      ? `
                 <div class="total-row">
                     <span>Discount</span>
                     <span>-Rs ${sale.discount.toFixed(2)}</span>
                 </div>
                 `
-                    : ""
-                }
+      : ""
+    }
                 <div class="total-row">
                     <span>Payment Method</span>
                     <span class="value">${(
-                      sale.payment_type || "CASH"
-                    ).toUpperCase()}</span>
+      sale.payment_type || "CASH"
+    ).toUpperCase()}</span>
                 </div>
                 
                 <div class="grand-total-row">

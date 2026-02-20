@@ -44,7 +44,8 @@ interface SaleWithItems {
     item_length: string;
     item_width: string;
     item_thickness: string;
-    product: { id: string; name: string; product_type: string } | null;
+    product_name?: string;
+    product: { id: string; name: string; product_type: string; code?: string; company_code?: string; company?: string; category?: string } | null;
   }> | null;
 }
 
@@ -108,7 +109,8 @@ export default async function EditSalePage({
         item_length,
         item_width,
         item_thickness,
-        product:products (id, name, product_type)
+        product_name,
+        product:products (id, name, product_type, code, company_code, company, category)
       )
     `,
     )
@@ -122,23 +124,24 @@ export default async function EditSalePage({
   // Transform the data
   const sale: SaleWithItems = {
     ...rawSale,
-    customer:
-      rawSale.customer &&
-      Array.isArray(rawSale.customer) &&
-      rawSale.customer.length > 0
+    customer: rawSale.customer
+      ? Array.isArray(rawSale.customer)
         ? rawSale.customer[0]
-        : null,
-    store:
-      rawSale.store && Array.isArray(rawSale.store) && rawSale.store.length > 0
+        : rawSale.customer
+      : null,
+    store: rawSale.store
+      ? Array.isArray(rawSale.store)
         ? rawSale.store[0]
-        : null,
+        : rawSale.store
+      : null,
     items:
       rawSale.items?.map((item) => ({
         ...item,
-        product:
-          item.product && Array.isArray(item.product) && item.product.length > 0
+        product: item.product
+          ? Array.isArray(item.product)
             ? item.product[0]
-            : null,
+            : item.product
+          : null,
       })) || null,
   };
 
@@ -181,7 +184,9 @@ export default async function EditSalePage({
     if (isAdvanceCompletion) {
       // Handle advance sale completion
       const expectedDeliveryDate = formData.get("expectedDeliveryDate") as string;
-      const advanceRemainingBalance = parseFloat(formData.get("advanceRemainingBalance") as string) || 0;
+      const advancePaymentReceived = parseFloat(formData.get("advancePaymentReceived") as string) || 0;
+      const currentRemaining = sale.advance_remaining_balance || 0;
+      const advanceRemainingBalance = Math.max(0, currentRemaining - advancePaymentReceived);
 
       // Import and call the completeAdvanceSale function
       const { completeAdvanceSale } = await import("@/app/actions/sales-actions");
@@ -203,21 +208,39 @@ export default async function EditSalePage({
 
       // 2. Calculate updated totals for the master 'sales' record
       const updatedFinalAmount = sale.total_amount - discount;
-      const updatedTotalReceived = (sale.credit_amount_paid || 0) + newPayment;
-      const isFullyPaid =
-        updatedTotalReceived >= updatedFinalAmount || manualPaidFlag;
+      let isFullyPaid = false;
+
+      const updatePayload: any = {
+        discount: discount,
+        final_amount: updatedFinalAmount,
+        credit_customer_name: creditCustomerName,
+      };
+
+      if (sale.is_advance_sale) {
+        // Advance sale logic
+        const currentRemaining = sale.advance_remaining_balance || 0;
+        const previousFinalAmount = sale.final_amount;
+        // If discount changed, final amount drops, so reducing remaining balance
+        const finalAmountDiff = previousFinalAmount - updatedFinalAmount;
+        const newRemaining = Math.max(0, currentRemaining - finalAmountDiff - newPayment);
+
+        updatePayload.advance_remaining_balance = newRemaining;
+        isFullyPaid = newRemaining <= 0;
+        // Do NOT set advance_completed here. It must be completed via the Complete Advance Sale button.
+      } else {
+        // Regular/Credit sale logic
+        const updatedTotalReceived = (sale.credit_amount_paid || 0) + newPayment;
+        isFullyPaid = updatedTotalReceived >= updatedFinalAmount || manualPaidFlag;
+
+        updatePayload.credit_amount_paid = updatedTotalReceived;
+        updatePayload.credit_paid = isFullyPaid;
+        updatePayload.is_credit_sale = !isFullyPaid;
+      }
 
       // 3. Update the master 'sales' record
       const { error: updateError } = await supabase
         .from("sales")
-        .update({
-          discount: discount,
-          final_amount: updatedFinalAmount,
-          credit_customer_name: creditCustomerName,
-          credit_amount_paid: updatedTotalReceived,
-          credit_paid: isFullyPaid,
-          is_credit_sale: !isFullyPaid,
-        })
+        .update(updatePayload)
         .eq("id", id);
 
       if (updateError) throw new Error(`Update failed: ${updateError.message}`);
@@ -232,7 +255,7 @@ export default async function EditSalePage({
           bank_amount: 0,
           total_amount: newPayment,
           status: isFullyPaid ? "paid" : "partial",
-          payment_ref: "Added via Sale Edit",
+          payment_ref: sale.is_advance_sale ? "Advance Sale Installment" : "Added via Sale Edit",
         });
 
         if (logError) {
@@ -332,10 +355,10 @@ export default async function EditSalePage({
                   </p>
                 </div>
                 <div>
-                  <span className="text-gray-500 text-sm font-bold uppercase">
+                  <span className="text-black text-sm font-bold uppercase">
                     Final Amount
                   </span>
-                  <p className="font-black text-2xl">
+                  <p className="text-black font-black text-2xl">
                     Rs {sale.final_amount.toFixed(2)}
                   </p>
                 </div>
@@ -380,78 +403,81 @@ export default async function EditSalePage({
 
                 {/* Dynamic Status Badge */}
                 <div
-                  className={`px-4 py-1 rounded-full border-2 ${
-                    sale.final_amount - sale.credit_amount_paid > 0
-                      ? "bg-red-50 border-red-600"
-                      : "bg-green-50 border-green-600"
-                  }`}
+                  className={`px-4 py-1 rounded-full border-2 ${(sale.is_advance_sale ? sale.advance_remaining_balance : (sale.final_amount - sale.credit_amount_paid)) > 0
+                    ? "bg-red-50 border-red-600"
+                    : "bg-green-50 border-green-600"
+                    }`}
                 >
                   <span
-                    className={`font-black text-sm uppercase ${
-                      sale.final_amount - sale.credit_amount_paid > 0
-                        ? "text-red-600"
-                        : "text-green-600"
-                    }`}
+                    className={`font-black text-sm uppercase ${(sale.is_advance_sale ? sale.advance_remaining_balance : (sale.final_amount - sale.credit_amount_paid)) > 0
+                      ? "text-red-600"
+                      : "text-green-600"
+                      }`}
                   >
-                    {sale.final_amount - sale.credit_amount_paid > 0
-                      ? `Balance Due: Rs ${(sale.final_amount - sale.credit_amount_paid).toFixed(2)}`
+                    {(sale.is_advance_sale ? sale.advance_remaining_balance : (sale.final_amount - sale.credit_amount_paid)) > 0
+                      ? `Balance Due: Rs ${(sale.is_advance_sale ? sale.advance_remaining_balance : (sale.final_amount - Math.min(sale.final_amount, sale.credit_amount_paid))).toFixed(2)}`
                       : "Invoice Fully Settled"}
                   </span>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Customer Reference */}
-                <div>
-                  <label className="block text-sm font-bold uppercase text-black mb-2">
-                    Customer Reference / Name
-                  </label>
-                  <input
-                    type="text"
-                    name="creditCustomerName"
-                    defaultValue={sale.credit_customer_name || ""}
-                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl font-bold uppercase focus:border-black outline-none"
-                    placeholder="e.g. Walk-in or Customer Name"
-                  />
-                </div>
+              {/* General Payment & Manual Override - Hidden for Advance Sales */}
+              {!sale.is_advance_sale && (
+                <>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Customer Reference */}
+                    <div>
+                      <label className="block text-sm font-bold uppercase text-black mb-2">
+                        Customer Reference / Name
+                      </label>
+                      <input
+                        type="text"
+                        name="creditCustomerName"
+                        defaultValue={sale.credit_customer_name || ""}
+                        className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl font-bold uppercase focus:border-black outline-none"
+                        placeholder="e.g. Walk-in or Customer Name"
+                      />
+                    </div>
 
-                {/* New Payment Input */}
-                <div>
-                  <label className="block text-sm font-bold uppercase text-blue-600 mb-2">
-                    Add New Payment Received
-                  </label>
-                  <input
-                    type="number"
-                    name="newPayment"
-                    step="0.01"
-                    min="0"
-                    className="w-full px-4 py-3 border-2 border-blue-600 rounded-xl font-black text-black bg-blue-50 focus:ring-2 focus:ring-blue-200 outline-none"
-                    placeholder="0.00"
-                  />
-                  <div className="flex justify-between mt-1 px-1">
-                    <p className="text-[10px] font-bold text-gray-500 uppercase">
-                      Total Received: Rs {sale.credit_amount_paid.toFixed(2)}
-                    </p>
+                    {/* New Payment Input */}
+                    <div>
+                      <label className="block text-sm font-bold uppercase text-blue-600 mb-2">
+                        Add New Payment Received
+                      </label>
+                      <input
+                        type="number"
+                        name="newPayment"
+                        step="0.01"
+                        min="0"
+                        className="w-full px-4 py-3 border-2 border-blue-600 rounded-xl font-black text-black bg-blue-50 focus:ring-2 focus:ring-blue-200 outline-none"
+                        placeholder="0.00"
+                      />
+                      <div className="flex justify-between mt-1 px-1">
+                        <p className="text-[10px] font-bold text-gray-500 uppercase">
+                          Total Received: Rs {sale.credit_amount_paid.toFixed(2)}
+                        </p>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
 
-              {/* Manual Override for Paid Status */}
-              <div className="flex items-center gap-4 bg-gray-50 p-4 rounded-xl border-2 border-dashed border-gray-200">
-                <input
-                  type="checkbox"
-                  name="creditPaid"
-                  id="creditPaid"
-                  defaultChecked={sale.credit_paid}
-                  className="h-6 w-6 text-black rounded border-gray-300 focus:ring-black"
-                />
-                <label
-                  htmlFor="creditPaid"
-                  className="font-black text-black uppercase cursor-pointer text-sm"
-                >
-                  Mark as Fully Paid (Manual Override)
-                </label>
-              </div>
+                  {/* Manual Override for Paid Status */}
+                  <div className="flex items-center gap-4 bg-gray-50 p-4 rounded-xl border-2 border-dashed border-gray-200">
+                    <input
+                      type="checkbox"
+                      name="creditPaid"
+                      id="creditPaid"
+                      defaultChecked={sale.credit_paid}
+                      className="h-6 w-6 text-black rounded border-gray-300 focus:ring-black"
+                    />
+                    <label
+                      htmlFor="creditPaid"
+                      className="font-black text-black uppercase cursor-pointer text-sm"
+                    >
+                      Mark as Fully Paid (Manual Override)
+                    </label>
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Advance Sale Completion Section */}
@@ -489,13 +515,14 @@ export default async function EditSalePage({
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-sm font-bold uppercase text-black mb-2">
-                          Remaining Balance (Rs)
+                          Payment Received at Completion (Rs)
                         </label>
                         <input
                           type="number"
-                          name="advanceRemainingBalance"
+                          name="advancePaymentReceived"
                           step="0.01"
                           min="0"
+                          max={sale.advance_remaining_balance || 0}
                           className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl font-bold text-black bg-white"
                           placeholder="0.00"
                           defaultValue={sale.advance_remaining_balance || 0}
@@ -546,8 +573,16 @@ export default async function EditSalePage({
                         <tr key={idx} className="border-b border-gray-100">
                           <td className="py-4 px-4">
                             <div className="font-black text-black uppercase">
-                              {item.product?.name || "Unknown Product"}
+                              {item.product?.name || item.product_name || "Unknown Product"}
                             </div>
+                            {item.product &&
+                              (item.product.code || item.product.company_code) && (
+                                <div className="text-xs text-gray-600 mt-1 break-all font-bold uppercase">
+                                  {item.product.company && item.product.company + " | "}
+                                  {item.product.company_code && `[${item.product.company_code}] `}
+                                  {item.product.code}
+                                </div>
+                              )}
                             {item.product &&
                               (item.product.product_type === "sheet" ||
                                 item.product.product_type === "wood") &&
@@ -560,11 +595,11 @@ export default async function EditSalePage({
                                   {item.item_size ||
                                     (item.item_length && item.item_width
                                       ? item.item_length +
-                                        " x " +
-                                        item.item_width +
-                                        (item.item_thickness
-                                          ? " x " + item.item_thickness
-                                          : "")
+                                      " x " +
+                                      item.item_width +
+                                      (item.item_thickness
+                                        ? " x " + item.item_thickness
+                                        : "")
                                       : "N/A")}
                                 </div>
                               )}
