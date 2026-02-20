@@ -79,11 +79,13 @@ export default async function AdminPOPage({
     )
     .in("status", ["pending", "admin_reviewed"]);
 
-  // Apply filter based on priority if provided
+  // Apply filter based on priority or status if provided
   if (priorityFilter === "high") {
     query = query.eq("priority", "high");
   } else if (priorityFilter === "low") {
     query = query.eq("priority", "low");
+  } else if (priorityFilter === "unreviewed") {
+    query = query.eq("status", "pending");
   }
 
   query = query
@@ -107,24 +109,24 @@ export default async function AdminPOPage({
   // 3. Fetch Images manually
   const purchaseOrdersWithImages = purchaseOrders
     ? await Promise.all(
-        purchaseOrders.map(async (po: any) => {
-          const itemsWithImages = await Promise.all(
-            po.purchase_order_items.map(async (item: any) => {
-              const { data: product } = await supabase
-                .from("products")
-                .select("image_url")
-                .eq("id", item.product_id)
-                .single();
+      purchaseOrders.map(async (po: any) => {
+        const itemsWithImages = await Promise.all(
+          po.purchase_order_items.map(async (item: any) => {
+            const { data: product } = await supabase
+              .from("products")
+              .select("image_url")
+              .eq("id", item.product_id)
+              .single();
 
-              return {
-                ...item,
-                image_url: product?.image_url || null,
-              };
-            }),
-          );
-          return { ...po, purchase_order_items: itemsWithImages };
-        }),
-      )
+            return {
+              ...item,
+              image_url: product?.image_url || null,
+            };
+          }),
+        );
+        return { ...po, purchase_order_items: itemsWithImages };
+      }),
+    )
     : [];
 
   // Helper: Status Styles
@@ -212,33 +214,39 @@ export default async function AdminPOPage({
       <div className="flex flex-wrap gap-4 mb-6">
         <Link
           href="/admin-pos"
-          className={`px-4 py-2 rounded-lg font-bold uppercase tracking-wide text-sm ${
-            !priorityFilter || priorityFilter === "all"
+          className={`px-4 py-2 rounded-lg font-bold uppercase tracking-wide text-sm ${!priorityFilter || priorityFilter === "all"
               ? "bg-slate-900 text-white"
               : "bg-white text-slate-900 border-2 border-slate-200 hover:border-slate-900"
-          }`}
+            }`}
         >
           All Orders
         </Link>
         <Link
           href="/admin-pos?priority=high"
-          className={`px-4 py-2 rounded-lg font-bold uppercase tracking-wide text-sm ${
-            priorityFilter === "high"
+          className={`px-4 py-2 rounded-lg font-bold uppercase tracking-wide text-sm ${priorityFilter === "high"
               ? "bg-red-600 text-white"
               : "bg-white text-slate-900 border-2 border-slate-200 hover:border-slate-900"
-          }`}
+            }`}
         >
           High Priority
         </Link>
         <Link
           href="/admin-pos?priority=low"
-          className={`px-4 py-2 rounded-lg font-bold uppercase tracking-wide text-sm ${
-            priorityFilter === "low"
+          className={`px-4 py-2 rounded-lg font-bold uppercase tracking-wide text-sm ${priorityFilter === "low"
               ? "bg-blue-600 text-white"
               : "bg-white text-slate-900 border-2 border-slate-200 hover:border-slate-900"
-          }`}
+            }`}
         >
           Low Priority
+        </Link>
+        <Link
+          href="/admin-pos?priority=unreviewed"
+          className={`px-4 py-2 rounded-lg font-bold uppercase tracking-wide text-sm ${priorityFilter === "unreviewed"
+              ? "bg-amber-600 text-white"
+              : "bg-white text-slate-900 border-2 border-slate-200 hover:border-slate-900"
+            }`}
+        >
+          Unreviewed
         </Link>
       </div>
 
@@ -319,11 +327,10 @@ export default async function AdminPOPage({
                       {/* Priority */}
                       <td className="px-8 py-6">
                         <span
-                          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border-2 text-xs font-black ${
-                            po.priority === "high"
+                          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border-2 text-xs font-black ${po.priority === "high"
                               ? "bg-red-100 text-red-800 border-red-200"
                               : "bg-green-100 text-green-800 border-green-200"
-                          }`}
+                            }`}
                         >
                           {(po.priority || "low").toUpperCase()}
                         </span>
