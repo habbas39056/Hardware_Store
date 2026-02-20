@@ -79,14 +79,15 @@ export default function AdminReceivePurchaseForm({
     const [receivedDate, setReceivedDate] = useState(
         new Date().toISOString().split("T")[0],
     );
-    const [paymentDueDate, setPaymentDueDate] = useState("");
-    const [selectedVendorId, setSelectedVendorId] = useState("");
     const [driverName, setDriverName] = useState("");
     const [vehicleNumber, setVehicleNumber] = useState("");
     const [notes, setNotes] = useState("");
 
     const [receivedQuantities, setReceivedQuantities] = useState<Record<string, number>>({});
     const [itemVendorPrices, setItemVendorPrices] = useState<Record<string, number>>({});
+    // Per-item vendor and payment due date
+    const [itemVendorIds, setItemVendorIds] = useState<Record<string, string>>({});
+    const [itemPaymentDueDates, setItemPaymentDueDates] = useState<Record<string, string>>({});
 
     // Extra Items
     const [extraItems, setExtraItems] = useState<ExtraItem[]>([]);
@@ -208,6 +209,14 @@ export default function AdminReceivePurchaseForm({
             [itemId]: numValue
         }));
     }
+
+    const handleItemVendorChange = (itemId: string, value: string) => {
+        setItemVendorIds(prev => ({ ...prev, [itemId]: value }));
+    };
+
+    const handleItemPaymentDueDateChange = (itemId: string, value: string) => {
+        setItemPaymentDueDates(prev => ({ ...prev, [itemId]: value }));
+    };
 
     // Image Upload Handlers
     const handleImageUpload = async (
@@ -373,7 +382,6 @@ export default function AdminReceivePurchaseForm({
     // Validation & Submit
     const validateForm = () => {
         const errors: Record<string, string> = {};
-        if (!selectedVendorId) errors.vendor = "Vendor is required";
 
         if (selectedItemIds.size === 0 && extraItems.length === 0) {
             errors.items = "Select at least one matching item or add an extra item.";
@@ -385,6 +393,12 @@ export default function AdminReceivePurchaseForm({
             const qty = receivedQuantities[id] || 0;
             if (qty <= 0) {
                 errors[`qty-${id}`] = "Quantity must be > 0";
+                qtyError = true;
+            }
+
+            // Per-item vendor is required
+            if (!itemVendorIds[id]) {
+                errors[`vendor-${id}`] = "Vendor is required";
                 qtyError = true;
             }
 
@@ -450,8 +464,6 @@ export default function AdminReceivePurchaseForm({
 
         formData.append("po_id", initialPoId);
         formData.append("received_date", receivedDate);
-        formData.append("payment_due_date", paymentDueDate);
-        formData.append("vendor_id", selectedVendorId);
         formData.append("driver_name", driverName);
         formData.append("vehicle_number", vehicleNumber);
         formData.append("notes", notes);
@@ -468,6 +480,10 @@ export default function AdminReceivePurchaseForm({
                 formData.append(`received_items[${index}][po_item_id]`, itemId);
                 formData.append(`received_items[${index}][received_qty]`, qty.toString());
                 formData.append(`received_items[${index}][vendor_price]`, (itemVendorPrices[itemId] || 0).toString());
+                formData.append(`received_items[${index}][vendor_id]`, itemVendorIds[itemId] || "");
+                const vendorObj = vendors.find(v => v.id === itemVendorIds[itemId]);
+                formData.append(`received_items[${index}][vendor_name]`, vendorObj?.name || "");
+                formData.append(`received_items[${index}][payment_due_date]`, itemPaymentDueDates[itemId] || "");
 
                 // Splits (now compulsory for admin GRN)
                 if (splitInventory[itemId] && splitInventory[itemId].length > 0) {
@@ -495,6 +511,10 @@ export default function AdminReceivePurchaseForm({
                 formData.append(`extra_items[${idx}][product_name]`, item.product_name);
                 formData.append(`extra_items[${idx}][received_qty]`, item.quantity.toString());
                 formData.append(`extra_items[${idx}][vendor_price]`, (item.vendor_price || 0).toString());
+                formData.append(`extra_items[${idx}][vendor_id]`, itemVendorIds[`extra-${item.id}`] || "");
+                const vendorObj = vendors.find(v => v.id === itemVendorIds[`extra-${item.id}`]);
+                formData.append(`extra_items[${idx}][vendor_name]`, vendorObj?.name || "");
+                formData.append(`extra_items[${idx}][payment_due_date]`, itemPaymentDueDates[`extra-${item.id}`] || "");
                 if (item.notes) formData.append(`extra_items[${idx}][notes]`, item.notes);
 
                 // Splits for extra items (compulsory)
@@ -626,7 +646,6 @@ export default function AdminReceivePurchaseForm({
                                     <td className="px-4 py-3">
                                         <div className="text-sm font-medium text-blue-600">{item.purchase_orders.po_number || item.purchase_orders.id.substring(0, 8)}</div>
                                         <div className="text-xs text-gray-500">{new Date(item.purchase_orders.created_at).toLocaleDateString()}</div>
-                                        <div className="text-xs text-gray-500">{item.purchase_orders.vendor_name || "No Vendor"}</div>
                                     </td>
                                     <td className="px-4 py-3 text-sm font-medium">
                                         {item.product_name}
@@ -672,34 +691,11 @@ export default function AdminReceivePurchaseForm({
                     />
                 </div>
                 <div>
-                    <label className="block text-sm font-medium mb-1">Resulting Vendor *</label>
-                    <select
-                        value={selectedVendorId}
-                        onChange={e => setSelectedVendorId(e.target.value)}
-                        className={`w-full rounded-md border px-3 py-2 ${formErrors.vendor ? 'border-red-500' : ''}`}
-                    >
-                        <option value="">Select Vendor</option>
-                        {vendors.map(v => (
-                            <option key={v.id} value={v.id}>{v.name}</option>
-                        ))}
-                    </select>
-                    {formErrors.vendor && <p className="text-red-500 text-xs mt-1">{formErrors.vendor}</p>}
-                </div>
-                <div>
                     <label className="block text-sm font-medium mb-1">Received Date *</label>
                     <input
                         type="date"
                         value={receivedDate}
                         onChange={e => setReceivedDate(e.target.value)}
-                        className="w-full rounded-md border px-3 py-2"
-                    />
-                </div>
-                <div>
-                    <label className="block text-sm font-medium mb-1">Payment Due Date</label>
-                    <input
-                        type="date"
-                        value={paymentDueDate}
-                        onChange={e => setPaymentDueDate(e.target.value)}
                         className="w-full rounded-md border px-3 py-2"
                     />
                 </div>
@@ -834,8 +830,10 @@ export default function AdminReceivePurchaseForm({
                                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Product</th>
                                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Remaining</th>
                                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Receive Qty</th>
-                                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Vendor Price (Unit)</th>
-                                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Warehouse Split *</th>
+                                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Vendor *</th>
+                                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Vendor Price</th>
+                                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Payment Due</th>
+                                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Split *</th>
                             </tr>
                         </thead>
                         <tbody className="bg-white divide-y divide-gray-200">
@@ -852,9 +850,20 @@ export default function AdminReceivePurchaseForm({
                                             min="0"
                                             value={receivedQuantities[item.id] || 0}
                                             onChange={e => handleReceivedQuantityChange(item.id, e.target.value)}
-                                            className={`w-24 rounded border px-2 py-1 ${formErrors[`qty-${item.id}`] ? "border-red-500" : ""}`}
+                                            className={`w-20 rounded border px-2 py-1 ${formErrors[`qty-${item.id}`] ? "border-red-500" : ""}`}
                                         />
                                         {formErrors[`qty-${item.id}`] && <div className="text-red-500 text-xs">{formErrors[`qty-${item.id}`]}</div>}
+                                    </td>
+                                    <td className="px-4 py-3">
+                                        <select
+                                            value={itemVendorIds[item.id] || ""}
+                                            onChange={e => handleItemVendorChange(item.id, e.target.value)}
+                                            className={`w-32 rounded border px-2 py-1 text-sm ${formErrors[`vendor-${item.id}`] ? "border-red-500" : ""}`}
+                                        >
+                                            <option value="">Select</option>
+                                            {vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+                                        </select>
+                                        {formErrors[`vendor-${item.id}`] && <div className="text-red-500 text-xs">{formErrors[`vendor-${item.id}`]}</div>}
                                     </td>
                                     <td className="px-4 py-3">
                                         <input
@@ -865,6 +874,14 @@ export default function AdminReceivePurchaseForm({
                                             value={itemVendorPrices[item.id] || ""}
                                             onChange={e => handleVendorPriceChange(item.id, e.target.value)}
                                             className="w-24 rounded border px-2 py-1"
+                                        />
+                                    </td>
+                                    <td className="px-4 py-3">
+                                        <input
+                                            type="date"
+                                            value={itemPaymentDueDates[item.id] || ""}
+                                            onChange={e => handleItemPaymentDueDateChange(item.id, e.target.value)}
+                                            className="w-36 rounded border px-2 py-1 text-sm"
                                         />
                                     </td>
                                     <td className="px-4 py-3">
@@ -887,18 +904,37 @@ export default function AdminReceivePurchaseForm({
                     <Button type="button" variant="outline" onClick={addExtraItem} size="sm" className="text-white border-gray-300">+ Add Extra Item</Button>
                 </div>
                 {extraItems.map((item, idx) => (
-                    <div key={item.id} className="grid grid-cols-1 md:grid-cols-6 gap-3 p-3 border rounded mb-2">
-                        <input type="text" placeholder="Item Name" value={item.product_name} onChange={e => updateExtraItem(item.id, "product_name", e.target.value)} className="w-full border rounded px-2 py-1 text-sm md:col-span-1" />
-                        <input type="number" placeholder="Qty" value={item.quantity} onChange={e => updateExtraItem(item.id, "quantity", parseInt(e.target.value) || 0)} className="w-full border rounded px-2 py-1 text-sm" />
-                        <input type="text" placeholder="Unit" value={item.unit} onChange={e => updateExtraItem(item.id, "unit", e.target.value)} className="w-full border rounded px-2 py-1 text-sm" />
-                        <input type="number" placeholder="Vendor Price" value={item.vendor_price} onChange={e => updateExtraItem(item.id, "vendor_price", parseFloat(e.target.value) || 0)} className="w-full border rounded px-2 py-1 text-sm" />
-                        <div className="flex gap-2">
-                            <Button type="button" variant="outline" size="sm" onClick={() => toggleSplitModal(`extra-${item.id}`)} className={`text-white border-gray-300 ${splitInventory[`extra-${item.id}`] && splitInventory[`extra-${item.id}`].length > 0 ? 'bg-green-600 hover:bg-green-700 border-green-600' : ''}`}>
-                                {splitInventory[`extra-${item.id}`] && splitInventory[`extra-${item.id}`].length > 0 ? `✓ Split` : 'Split'}
-                            </Button>
-                            <Button type="button" variant="destructive" size="sm" onClick={() => removeExtraItem(item.id)} className="text-white w-full">Remove</Button>
+                    <div key={item.id} className="p-3 border rounded mb-2 space-y-2">
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                            <input type="text" placeholder="Item Name" value={item.product_name} onChange={e => updateExtraItem(item.id, "product_name", e.target.value)} className="w-full border rounded px-2 py-1 text-sm" />
+                            <input type="number" placeholder="Qty" value={item.quantity} onChange={e => updateExtraItem(item.id, "quantity", parseInt(e.target.value) || 0)} className="w-full border rounded px-2 py-1 text-sm" />
+                            <input type="text" placeholder="Unit" value={item.unit} onChange={e => updateExtraItem(item.id, "unit", e.target.value)} className="w-full border rounded px-2 py-1 text-sm" />
+                            <input type="number" placeholder="Vendor Price" value={item.vendor_price} onChange={e => updateExtraItem(item.id, "vendor_price", parseFloat(e.target.value) || 0)} className="w-full border rounded px-2 py-1 text-sm" />
                         </div>
-                        {formErrors[`split-extra-${item.id}`] && <div className="text-red-500 text-xs col-span-full">{formErrors[`split-extra-${item.id}`]}</div>}
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                            <select
+                                value={itemVendorIds[`extra-${item.id}`] || ""}
+                                onChange={e => handleItemVendorChange(`extra-${item.id}`, e.target.value)}
+                                className="w-full border rounded px-2 py-1 text-sm"
+                            >
+                                <option value="">Select Vendor</option>
+                                {vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+                            </select>
+                            <input
+                                type="date"
+                                placeholder="Payment Due"
+                                value={itemPaymentDueDates[`extra-${item.id}`] || ""}
+                                onChange={e => handleItemPaymentDueDateChange(`extra-${item.id}`, e.target.value)}
+                                className="w-full border rounded px-2 py-1 text-sm"
+                            />
+                            <div className="flex gap-2 md:col-span-2">
+                                <Button type="button" variant="outline" size="sm" onClick={() => toggleSplitModal(`extra-${item.id}`)} className={`text-white border-gray-300 ${splitInventory[`extra-${item.id}`] && splitInventory[`extra-${item.id}`].length > 0 ? 'bg-green-600 hover:bg-green-700 border-green-600' : ''}`}>
+                                    {splitInventory[`extra-${item.id}`] && splitInventory[`extra-${item.id}`].length > 0 ? `✓ Split` : 'Split'}
+                                </Button>
+                                <Button type="button" variant="destructive" size="sm" onClick={() => removeExtraItem(item.id)} className="text-white">Remove</Button>
+                            </div>
+                        </div>
+                        {formErrors[`split-extra-${item.id}`] && <div className="text-red-500 text-xs">{formErrors[`split-extra-${item.id}`]}</div>}
                     </div>
                 ))}
             </div>

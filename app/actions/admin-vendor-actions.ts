@@ -505,3 +505,48 @@ export async function getVendorPOs(vendorId: string) {
 
   return poData;
 }
+
+export async function getVendorGRNs(vendorId: string) {
+  const supabase = await createClient();
+
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  if (!user || userError) throw new Error("User not authenticated");
+
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .single();
+
+  if (profileError || !profile || profile.role !== "admin") {
+    throw new Error("Unauthorized - admin access required");
+  }
+
+  // Query grn_items where vendor_id matches, joining with grns for GRN details
+  const { data, error } = await supabase
+    .from("grn_items")
+    .select(`
+      id,
+      product_name,
+      received_qty,
+      vendor_price,
+      payment_due_date,
+      is_extra,
+      created_at,
+      grns (
+        id,
+        rp_number,
+        received_date,
+        created_at
+      )
+    `)
+    .eq("vendor_id", vendorId)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("Error fetching vendor GRNs:", error);
+    return [];
+  }
+
+  return data || [];
+}

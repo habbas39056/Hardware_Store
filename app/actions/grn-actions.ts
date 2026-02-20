@@ -970,8 +970,6 @@ export async function createAdminGRN(formData: FormData): Promise<ServerActionRe
     const poId = formData.get("po_id") as string;
     const rpNumber = formData.get("rp_number") as string;
     const receivedDate = formData.get("received_date") as string;
-    const paymentDueDate = formData.get("payment_due_date") as string;
-    const vendorId = formData.get("vendor_id") as string;
     const driverName = formData.get("driver_name") as string;
     const vehicleNumber = formData.get("vehicle_number") as string;
     const notes = formData.get("notes") as string;
@@ -987,6 +985,9 @@ export async function createAdminGRN(formData: FormData): Promise<ServerActionRe
         po_item_id: poItemId,
         received_qty: parseInt(formData.get(`received_items[${itemIndex}][received_qty]`) as string) || 0,
         vendor_price: parseFloat(formData.get(`received_items[${itemIndex}][vendor_price]`) as string) || 0,
+        vendor_id: formData.get(`received_items[${itemIndex}][vendor_id]`) as string || null,
+        vendor_name: formData.get(`received_items[${itemIndex}][vendor_name]`) as string || null,
+        payment_due_date: formData.get(`received_items[${itemIndex}][payment_due_date]`) as string || null,
         split_locations: formData.get(`received_items[${itemIndex}][split_locations]`) as string || null,
       });
       itemIndex++;
@@ -1003,6 +1004,9 @@ export async function createAdminGRN(formData: FormData): Promise<ServerActionRe
         product_id: (formData.get(`extra_items[${itemIndex}][product_id]`) as string) || null,
         received_qty: parseInt(formData.get(`extra_items[${itemIndex}][received_qty]`) as string) || 0,
         vendor_price: parseFloat(formData.get(`extra_items[${itemIndex}][vendor_price]`) as string) || 0,
+        vendor_id: formData.get(`extra_items[${itemIndex}][vendor_id]`) as string || null,
+        vendor_name: formData.get(`extra_items[${itemIndex}][vendor_name]`) as string || null,
+        payment_due_date: formData.get(`extra_items[${itemIndex}][payment_due_date]`) as string || null,
         notes: formData.get(`extra_items[${itemIndex}][notes]`) as string,
         split_locations: formData.get(`extra_items[${itemIndex}][split_locations]`) as string || null,
       });
@@ -1017,8 +1021,6 @@ export async function createAdminGRN(formData: FormData): Promise<ServerActionRe
         po_id: poId || null,
         rp_number: grnNumber,
         received_date: receivedDate,
-        payment_due_date: paymentDueDate || null,
-        vendor_id: vendorId || null,
         total_vendor_price: totalVendorPrice,
         is_admin_grn: true,
         driver_name: driverName,
@@ -1098,7 +1100,10 @@ export async function createAdminGRN(formData: FormData): Promise<ServerActionRe
           is_extra: false,
           is_split: !!item.split_locations,
           split_locations: item.split_locations ? JSON.parse(item.split_locations) : null,
-          vendor_price: item.vendor_price // NEW FIELD
+          vendor_price: item.vendor_price,
+          vendor_id: item.vendor_id || null,
+          vendor_name: item.vendor_name || null,
+          payment_due_date: item.payment_due_date || null,
         } as any);
 
         // Update PO Item ADMIN received qty (Strict separation)
@@ -1126,22 +1131,16 @@ export async function createAdminGRN(formData: FormData): Promise<ServerActionRe
         is_split: !!item.split_locations,
         split_locations: item.split_locations ? JSON.parse(item.split_locations) : null,
         notes: item.notes,
-        vendor_price: item.vendor_price // NEW FIELD
+        vendor_price: item.vendor_price,
+        vendor_id: item.vendor_id || null,
+        vendor_name: item.vendor_name || null,
+        payment_due_date: item.payment_due_date || null,
       } as any);
     }
 
-    console.log("DEBUG createAdminGRN: itemsToInsert count:", itemsToInsert.length);
-    console.log("DEBUG createAdminGRN: itemsToInsert:", JSON.stringify(itemsToInsert, null, 2));
-
     if (itemsToInsert.length > 0) {
       const { error: itemsError } = await supabase.from("grn_items").insert(itemsToInsert);
-      if (itemsError) {
-        console.error("DEBUG createAdminGRN: itemsError:", itemsError);
-        throw new Error("Failed to save items: " + itemsError.message);
-      }
-      console.log("DEBUG createAdminGRN: items inserted successfully");
-    } else {
-      console.warn("DEBUG createAdminGRN: NO items to insert! receivedItems:", JSON.stringify(receivedItems), "extraItems:", JSON.stringify(extraItems));
+      if (itemsError) throw new Error("Failed to save items: " + itemsError.message);
     }
 
     return { success: true, message: "Admin GRN Created" };

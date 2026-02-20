@@ -205,10 +205,19 @@ export default function AdminGRNList({ initialGrns }: { initialGrns: any[] }) {
                                                         Product
                                                     </th>
                                                     <th className="px-6 py-3 text-left text-xs font-medium text-black uppercase tracking-wider">
-                                                        Ordered Qty
+                                                        Ordered
                                                     </th>
                                                     <th className="px-6 py-3 text-left text-xs font-medium text-black uppercase tracking-wider">
-                                                        Received Qty
+                                                        Received
+                                                    </th>
+                                                    <th className="px-6 py-3 text-left text-xs font-medium text-black uppercase tracking-wider">
+                                                        Vendor
+                                                    </th>
+                                                    <th className="px-6 py-3 text-left text-xs font-medium text-black uppercase tracking-wider">
+                                                        Price
+                                                    </th>
+                                                    <th className="px-6 py-3 text-left text-xs font-medium text-black uppercase tracking-wider">
+                                                        Payment Due
                                                     </th>
                                                     <th className="px-6 py-3 text-left text-xs font-medium text-black uppercase tracking-wider">
                                                         Status
@@ -258,6 +267,11 @@ export default function AdminGRNList({ initialGrns }: { initialGrns: any[] }) {
                                                                             <div className="text-sm font-medium text-gray-900">
                                                                                 {item.product_name}
                                                                             </div>
+                                                                            {item.vendor_name && (
+                                                                                <div className="text-xs text-blue-600 font-medium">
+                                                                                    Vendor: {item.vendor_name}
+                                                                                </div>
+                                                                            )}
                                                                             {item.notes && (
                                                                                 <div className="text-xs text-muted-foreground italic">
                                                                                     {item.notes}
@@ -271,6 +285,15 @@ export default function AdminGRNList({ initialGrns }: { initialGrns: any[] }) {
                                                                 </td>
                                                                 <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                                                                     {item.received_qty}
+                                                                </td>
+                                                                <td className="px-6 py-4 whitespace-nowrap text-sm text-black">
+                                                                    {item.vendor_name || "—"}
+                                                                </td>
+                                                                <td className="px-6 py-4 whitespace-nowrap text-sm text-black">
+                                                                    {item.vendor_price ? `Rs. ${item.vendor_price}` : "—"}
+                                                                </td>
+                                                                <td className="px-6 py-4 whitespace-nowrap text-sm text-black">
+                                                                    {item.payment_due_date ? new Date(item.payment_due_date).toLocaleDateString() : "—"}
                                                                 </td>
                                                                 <td className="px-6 py-4 whitespace-nowrap">
                                                                     {isShortage && (
@@ -318,7 +341,7 @@ export default function AdminGRNList({ initialGrns }: { initialGrns: any[] }) {
                                                 ) : (
                                                     <tr>
                                                         <td
-                                                            colSpan={5}
+                                                            colSpan={8}
                                                             className="px-6 py-4 text-center text-sm text-black"
                                                         >
                                                             No items recorded for this GRN.

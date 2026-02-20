@@ -1,7 +1,6 @@
-// To this:
 import {
   getVendorById,
-  getVendorPOs,
+  getVendorGRNs,
   updateVendor,
 } from "@/app/actions/admin-vendor-actions";
 import { createClient } from "@/lib/supabase/server";
@@ -28,7 +27,6 @@ export default async function VendorDetailPage({
     redirect("/login");
   }
 
-  // Get user's profile to check role
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
     .select("role")
@@ -36,7 +34,7 @@ export default async function VendorDetailPage({
     .single();
 
   if (profileError || !profile || profile.role !== "admin") {
-    redirect("/store-dashboard"); // Redirect non-admins to store dashboard
+    redirect("/store-dashboard");
   }
 
   let vendor;
@@ -66,14 +64,29 @@ export default async function VendorDetailPage({
     );
   }
 
-  // Get vendor purchase orders
-  let vendorPOs = [];
+
+
+  // Get vendor GRN items
+  let vendorGRNItems: any[] = [];
   try {
-    vendorPOs = await getVendorPOs(id);
+    vendorGRNItems = await getVendorGRNs(id);
   } catch (error) {
-    console.error("Error fetching vendor POs:", error);
-    // Continue without POs
+    console.error("Error fetching vendor GRNs:", error);
   }
+
+  // Group GRN items by GRN
+  const grnMap = new Map<string, { grn: any; items: any[] }>();
+  vendorGRNItems.forEach((item: any) => {
+    const grnId = item.grns?.id;
+    if (!grnId) return;
+    if (!grnMap.has(grnId)) {
+      grnMap.set(grnId, { grn: item.grns, items: [] });
+    }
+    grnMap.get(grnId)!.items.push(item);
+  });
+  const groupedGRNs = Array.from(grnMap.values()).sort(
+    (a, b) => new Date(b.grn.created_at).getTime() - new Date(a.grn.created_at).getTime()
+  );
 
   return (
     <div className="p-8 max-w-7xl mx-auto">
@@ -96,6 +109,7 @@ export default async function VendorDetailPage({
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 space-y-8">
+          {/* Personal Information */}
           <div className="bg-white rounded-3xl border-2 border-slate-100 p-6 shadow-sm">
             <h2 className="text-xl font-black text-slate-900 uppercase tracking-tight mb-6 flex items-center gap-2">
               Personal Information
@@ -142,92 +156,75 @@ export default async function VendorDetailPage({
             </div>
           </div>
 
-          {/* Purchase Orders Section */}
+          {/* Associated GRNs Section */}
           <div className="bg-white rounded-3xl border-2 border-slate-100 p-6 shadow-sm">
             <h2 className="text-xl font-black text-slate-900 uppercase tracking-tight mb-6 flex items-center gap-2">
-              Associated Purchase Orders
+              Associated GRNs (Goods Received)
             </h2>
 
-            {vendorPOs.length === 0 ? (
+            {groupedGRNs.length === 0 ? (
               <p className="text-slate-500 font-bold">
-                No purchase orders associated with this vendor yet.
+                No GRNs associated with this vendor yet.
               </p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="min-w-full">
-                  <thead>
-                    <tr className="border-b-2 border-slate-100">
-                      <th
-                        scope="col"
-                        className="py-4 px-4 text-left text-sm font-black text-slate-600 uppercase tracking-wider"
-                      >
-                        PO Number
-                      </th>
-                      <th
-                        scope="col"
-                        className="py-4 px-4 text-left text-sm font-black text-slate-600 uppercase tracking-wider"
-                      >
-                        Date
-                      </th>
-                      <th
-                        scope="col"
-                        className="py-4 px-4 text-left text-sm font-black text-slate-600 uppercase tracking-wider"
-                      >
-                        Total Amount
-                      </th>
-                      <th
-                        scope="col"
-                        className="py-4 px-4 text-left text-sm font-black text-slate-600 uppercase tracking-wider"
-                      >
-                        Status
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {vendorPOs.map((po) => (
-                      <tr
-                        key={po.id}
-                        className="hover:bg-slate-50 transition-colors"
-                      >
-                        <td className="py-4 px-4 whitespace-nowrap">
-                          <div className="font-bold text-slate-900">
-                            {po.po_number}
-                          </div>
-                        </td>
-                        <td className="py-4 px-4 whitespace-nowrap">
-                          <div className="text-slate-600">
-                            {new Date(po.created_at).toLocaleDateString()}
-                          </div>
-                        </td>
-                        <td className="py-4 px-4 whitespace-nowrap">
-                          <div className="font-black text-slate-900">
-                            Rs {po.total_amount?.toFixed(2) || "0.00"}
-                          </div>
-                        </td>
-                        <td className="py-4 px-4 whitespace-nowrap">
-                          <div
-                            className={`font-bold px-3 py-1 rounded-full text-xs uppercase ${
-                              po.status === "approved"
-                                ? "bg-green-100 text-green-800"
-                                : po.status === "pending"
-                                  ? "bg-yellow-100 text-yellow-800"
-                                  : po.status === "rejected"
-                                    ? "bg-red-100 text-red-800"
-                                    : "bg-gray-100 text-gray-800"
-                            }`}
-                          >
-                            {po.status}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="space-y-4">
+                {groupedGRNs.map(({ grn, items }) => (
+                  <div key={grn.id} className="border border-slate-200 rounded-xl overflow-hidden">
+                    <div className="bg-slate-50 px-4 py-3 flex justify-between items-center">
+                      <div>
+                        <span className="font-black text-slate-900">GRN #{grn.rp_number}</span>
+                        <span className="text-sm text-slate-500 ml-3">
+                          {new Date(grn.received_date || grn.created_at).toLocaleDateString()}
+                        </span>
+                      </div>
+                      <span className="text-sm font-bold text-slate-600">
+                        {items.length} item{items.length !== 1 ? "s" : ""}
+                      </span>
+                    </div>
+                    <table className="min-w-full">
+                      <thead>
+                        <tr className="border-b border-slate-100">
+                          <th className="py-2 px-4 text-left text-xs font-black text-slate-600 uppercase">Product</th>
+                          <th className="py-2 px-4 text-left text-xs font-black text-slate-600 uppercase">Qty</th>
+                          <th className="py-2 px-4 text-left text-xs font-black text-slate-600 uppercase">Price</th>
+                          <th className="py-2 px-4 text-left text-xs font-black text-slate-600 uppercase">Total</th>
+                          <th className="py-2 px-4 text-left text-xs font-black text-slate-600 uppercase">Payment Due</th>
+                          <th className="py-2 px-4 text-left text-xs font-black text-slate-600 uppercase">Type</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {items.map((item: any) => (
+                          <tr key={item.id} className="hover:bg-slate-50">
+                            <td className="py-2 px-4 text-sm font-bold text-slate-900">{item.product_name}</td>
+                            <td className="py-2 px-4 text-sm text-slate-700">{item.received_qty}</td>
+                            <td className="py-2 px-4 text-sm text-slate-700">
+                              {item.vendor_price ? `Rs ${item.vendor_price}` : "—"}
+                            </td>
+                            <td className="py-2 px-4 text-sm font-bold text-slate-900">
+                              {item.vendor_price ? `Rs ${(item.vendor_price * item.received_qty).toFixed(2)}` : "—"}
+                            </td>
+                            <td className="py-2 px-4 text-sm text-slate-700">
+                              {item.payment_due_date ? new Date(item.payment_due_date).toLocaleDateString() : "—"}
+                            </td>
+                            <td className="py-2 px-4">
+                              <span className={`text-xs font-bold px-2 py-1 rounded-full uppercase ${item.is_extra ? "bg-blue-100 text-blue-800" : "bg-gray-100 text-gray-800"}`}>
+                                {item.is_extra ? "Extra" : "Original"}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ))}
               </div>
             )}
           </div>
+
+
         </div>
 
+        {/* Sidebar */}
         <div className="lg:col-span-1">
           <div className="bg-white rounded-3xl border-2 border-slate-100 p-6 shadow-sm sticky top-8">
             <h2 className="text-xl font-black text-slate-900 uppercase tracking-tight mb-6 flex items-center gap-2">
