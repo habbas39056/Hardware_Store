@@ -15,7 +15,6 @@ interface PaymentOutLog {
   grn_id: string | null;
   grn_return_id: string | null; // Added for GRN returns
   sales_return_id: string | null; // Added for sales returns
-  vendor_name: string; // Will also be used for customer name in returns
   total_payable: number;
   amount_paid: number;
   remaining_balance: number;
@@ -103,7 +102,6 @@ const PaymentOutPage = () => {
           grn_id,
           grn_return_id,
           sales_return_id,
-          vendor_name,
           total_payable,
           amount_paid,
           remaining_balance,
@@ -133,7 +131,6 @@ const PaymentOutPage = () => {
           grn_id,
           grn_return_id,
           sales_return_id,
-          vendor_name,
           total_payable,
           amount_paid,
           remaining_balance,
@@ -162,7 +159,6 @@ const PaymentOutPage = () => {
           grn_id,
           grn_return_id,
           sales_return_id,
-          vendor_name,
           total_payable,
           amount_paid,
           remaining_balance,
@@ -207,7 +203,6 @@ const PaymentOutPage = () => {
         grn_id: null,
         grn_return_id: null, // Added missing property
         sales_return_id: null,
-        vendor_name: expense.expense_name, // Use expense name as vendor name
         total_payable: parseFloat(expense.amount) || 0,
         amount_paid: parseFloat(expense.amount) || 0,
         remaining_balance: 0, // Expenses are typically paid immediately
@@ -247,7 +242,6 @@ const PaymentOutPage = () => {
 
     const filtered = payments.filter(
       (payment) =>
-        payment.vendor_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         payment.status.toLowerCase().includes(searchTerm.toLowerCase()) ||
         payment.payment_ref?.toLowerCase().includes(searchTerm.toLowerCase()) ||
         false,
@@ -272,10 +266,7 @@ const PaymentOutPage = () => {
   };
 
   const columns = [
-    {
-      accessorKey: "vendor_name",
-      header: "Vendor",
-    },
+
     {
       accessorKey: "total_payable",
       header: "Total Payable",
@@ -405,7 +396,7 @@ const PaymentOutPage = () => {
             </div>
           </div>
           <p className="text-sm text-gray-600 mt-2">
-            Automated log of all outgoing payments to vendors
+            Automated log of all outgoing payments
           </p>
         </CardHeader>
         <CardContent className="p-6">
@@ -417,11 +408,7 @@ const PaymentOutPage = () => {
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Type
                     </th>
-                    {isAdmin && (
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Party
-                      </th>
-                    )}
+
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Total Amount
                     </th>
@@ -453,7 +440,7 @@ const PaymentOutPage = () => {
                     const isReturn = payment.sales_return_id !== null;
                     const isGRNReturn = payment.grn_return_id !== null;
                     const isExpense = payment.po_id === null && payment.grn_id === null && payment.sales_return_id === null && payment.grn_return_id === null;
-                    let paymentType = "Vendor Payment";
+                    let paymentType = "GRN Payment";
 
                     if (isReturn) {
                       paymentType = "Return Refund";
@@ -481,11 +468,7 @@ const PaymentOutPage = () => {
                             {paymentType}
                           </span>
                         </td>
-                        {isAdmin && (
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            {payment.grn_return_id ? "GRN Return" : payment.vendor_name}
-                          </td>
-                        )}
+
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                           Rs{payment.total_payable.toLocaleString("en-IN")}
                         </td>
