@@ -46,6 +46,7 @@ export default function SalesTerminal({
       length?: string;
       width?: string;
       thickness?: string;
+      customPrice: number;
     }[]
   >([]);
   const [search, setSearch] = useState("");
@@ -109,7 +110,7 @@ export default function SalesTerminal({
               : item,
           );
         }
-        return [...prev, { product, qty: 1 }];
+        return [...prev, { product, qty: 1, customPrice: product.selling_price }];
       });
     }
   };
@@ -136,7 +137,7 @@ export default function SalesTerminal({
 
         return [
           ...prev,
-          { product: tempProductToAdd, qty: 1, size: sizeInput.trim() },
+          { product: tempProductToAdd, qty: 1, size: sizeInput.trim(), customPrice: tempProductToAdd.selling_price },
         ];
       });
 
@@ -179,7 +180,7 @@ export default function SalesTerminal({
   };
 
   const subtotal = cart.reduce(
-    (sum, item) => sum + item.product.selling_price * item.qty,
+    (sum, item) => sum + item.customPrice * item.qty,
     0,
   );
 
@@ -193,7 +194,7 @@ export default function SalesTerminal({
           product_id: item.product.id,
           name: item.product.name,
           qty: item.qty,
-          price: item.product.selling_price,
+          price: item.customPrice,
           // Include size information for sheet/wood items
           size: item.size,
           length: item.length,
@@ -381,13 +382,9 @@ export default function SalesTerminal({
                     <div className="font-black text-black uppercase truncate">
                       {product.name}
                     </div>
-                    <div className="text-xs font-bold text-black mt-1 uppercase">
-                      Rs {product.selling_price} x {qty} Unit
-                      {qty > 1 ? "s" : ""}
-                    </div>
-                    {(product.product_type === "sheet" ||
+                    {((product.product_type === "sheet" ||
                       product.product_type === "wood") &&
-                      size && (
+                      size) && (
                         <div className="text-xs text-blue-600 mt-1">
                           Size: {size}
                         </div>
@@ -396,10 +393,33 @@ export default function SalesTerminal({
 
                   <div className="flex flex-col gap-2 shrink-0">
                     <div className="font-black text-lg text-black">
-                      Rs {(product.selling_price * qty).toFixed(2)}
+                      Rs {(item.customPrice * qty).toFixed(2)}
                     </div>
                     <div className="flex flex-col gap-2">
                       <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1">
+                          <span className="text-xs font-bold text-gray-500">Rs</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={item.customPrice}
+                            onChange={(e) => {
+                              const newPrice = parseFloat(e.target.value) || 0;
+                              setCart((prev) =>
+                                prev.map((cartItem) =>
+                                  cartItem.product.id === product.id &&
+                                    (!item.size || cartItem.size === item.size)
+                                    ? { ...cartItem, customPrice: newPrice }
+                                    : cartItem,
+                                ),
+                              );
+                            }}
+                            className="w-20 px-2 py-1 border-2 border-gray-300 rounded text-center font-bold"
+                            placeholder="Price"
+                          />
+                        </div>
+                        <span className="text-xs font-bold text-gray-500">x</span>
                         <input
                           type="text"
                           value={qty}

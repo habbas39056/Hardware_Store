@@ -26,6 +26,7 @@ export interface CartItem {
   length?: string;
   width?: string;
   thickness?: string;
+  customPrice?: number;
 }
 
 // Product type constants

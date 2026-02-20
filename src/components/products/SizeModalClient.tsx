@@ -47,7 +47,7 @@ export default function SizeModalClient({
 
   // Calculate totals
   const subtotal = cart.reduce(
-    (sum, item) => sum + item.product.selling_price * item.qty,
+    (sum, item) => sum + (item.customPrice ?? item.product.selling_price) * item.qty,
     0,
   );
   const total = Math.max(0, subtotal - discount);
@@ -65,7 +65,7 @@ export default function SizeModalClient({
         );
       }
 
-      return [...prev, { product, qty: 1 }];
+      return [...prev, { product, qty: 1, customPrice: product.selling_price }];
     });
   };
 
@@ -109,7 +109,7 @@ export default function SizeModalClient({
         const cartData = cart.map((item) => ({
           product_id: item.product.id,
           qty: item.qty,
-          price: item.product.selling_price,
+          price: item.customPrice ?? item.product.selling_price,
           size: item.size,
         }));
 
@@ -406,13 +406,33 @@ export default function SizeModalClient({
                               Size: {item.size}
                             </div>
                           )}
-                          <div className="text-xs font-bold text-black mt-1 uppercase">
-                            Rs {item.product.selling_price} x {item.qty} Unit{item.qty > 1 ? "s" : ""}
+                          <div className="text-xs font-bold text-black mt-1 uppercase flex items-center gap-2">
+                            <span>Rs</span>
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={item.customPrice ?? item.product.selling_price}
+                              onChange={(e) => {
+                                const newPrice = parseFloat(e.target.value) || 0;
+                                setCart((prev) =>
+                                  prev.map((cItem) =>
+                                    cItem.product.id === item.product.id &&
+                                      (!item.size || cItem.size === item.size)
+                                      ? { ...cItem, customPrice: newPrice }
+                                      : cItem
+                                  )
+                                );
+                              }}
+                              className="w-24 border border-gray-300 rounded px-2 py-1 focus:border-yellow-500 outline-none text-black font-medium"
+                              placeholder="Price"
+                            />
+                            <span>x {item.qty} Unit{item.qty > 1 ? "s" : ""}</span>
                           </div>
                         </div>
 
                         <div className="font-black text-lg text-black">
-                          Rs {(item.product.selling_price * item.qty).toFixed(2)}
+                          Rs {((item.customPrice ?? item.product.selling_price) * item.qty).toFixed(2)}
                         </div>
                       </div>
 

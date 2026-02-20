@@ -38,6 +38,7 @@ interface CartItem {
   product: Product;
   qty: number;
   discountAmount?: number;
+  customPrice: number;
 }
 
 interface EnhancedSizeModalClientProps {
@@ -118,7 +119,7 @@ export default function EnhancedSizeModalClient({
   });
 
   const subtotal = cart.reduce((sum, item) => {
-    const itemTotal = item.product.selling_price * item.qty;
+    const itemTotal = item.customPrice * item.qty;
     const itemDiscount = item.discountAmount || 0;
     return sum + Math.max(0, itemTotal - itemDiscount);
   }, 0);
@@ -173,7 +174,7 @@ export default function EnhancedSizeModalClient({
 
       // Merge size into the product object for the cart display
       const productData = size ? { ...product, size } : product;
-      return [...prev, { product: productData, qty: 1, discountAmount: 0 }];
+      return [...prev, { product: productData, qty: 1, discountAmount: 0, customPrice: product.selling_price }];
     });
   };
 
@@ -308,7 +309,7 @@ export default function EnhancedSizeModalClient({
         const cartData = cart.map((item) => ({
           product_id: item.product.id,
           qty: item.qty,
-          price: item.product.selling_price,
+          price: item.customPrice,
           discount_amount: item.discountAmount || 0,
           size: (item.product as any).size || null,
         }));
@@ -738,9 +739,29 @@ export default function EnhancedSizeModalClient({
                                     Size: {(item.product as any).size}
                                   </p>
                                 )}
-                              <p className="mt-2 text-sm text-black">
-                                Rs {item.product.selling_price} × {item.qty}
-                              </p>
+                              <div className="mt-2 flex items-center gap-2">
+                                <span className="text-sm font-bold text-gray-500">Rs</span>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  value={item.customPrice}
+                                  onChange={(e) => {
+                                    const newPrice = parseFloat(e.target.value) || 0;
+                                    setCart((prevCart) =>
+                                      prevCart.map((cItem) =>
+                                        cItem.product.id === item.product.id &&
+                                          (cItem.product as any).size === (item.product as any).size
+                                          ? { ...cItem, customPrice: newPrice }
+                                          : cItem
+                                      )
+                                    );
+                                  }}
+                                  className="w-24 border border-gray-300 rounded px-2 py-1 focus:border-yellow-500 outline-none text-black font-medium"
+                                  placeholder="Price"
+                                />
+                                <span className="text-sm text-black">× {item.qty}</span>
+                              </div>
                               <div className="mt-4 flex flex-wrap gap-5 sm:gap-6">
                                 <div>
                                   <label className="block text-sm text-black mb-1">
@@ -790,7 +811,7 @@ export default function EnhancedSizeModalClient({
                               Rs{" "}
                               {Math.max(
                                 0,
-                                item.product.selling_price * item.qty -
+                                item.customPrice * item.qty -
                                 (item.discountAmount || 0),
                               ).toFixed(2)}
                             </div>
