@@ -7,8 +7,12 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { PackageCheck, Calendar, Eye } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import SearchBar from "./SearchBar";
 
-export default async function StoreReceivePurchasePage() {
+export default async function StoreReceivePurchasePage(props: { searchParams?: Promise<{ [key: string]: string | string[] | undefined }> }) {
+  // Try to await searchParams to be safe in newer Next.js versions
+  const searchParams = typeof props.searchParams?.then === 'function' ? await props.searchParams : (props.searchParams as any);
+  const searchString = typeof searchParams?.search === 'string' ? searchParams.search : '';
   const supabase = await createClient();
 
   // 1. Auth Check
@@ -29,7 +33,16 @@ export default async function StoreReceivePurchasePage() {
 
   // Fetch recent GRNs for display (Store Only)
   const grnsResult = await getGRNsForStore(false, 'store_only');
-  const grns = grnsResult.success && grnsResult.grns ? grnsResult.grns : [];
+  let grns = grnsResult.success && grnsResult.grns ? grnsResult.grns : [];
+
+  const searchQuery = searchString.toLowerCase();
+  if (searchQuery) {
+    grns = grns.filter((grn: any) =>
+      grn.rp_number?.toLowerCase().includes(searchQuery) ||
+      grn.driver_name?.toLowerCase().includes(searchQuery) ||
+      grn.vehicle_number?.toLowerCase().includes(searchQuery)
+    );
+  }
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-8">
@@ -41,10 +54,13 @@ export default async function StoreReceivePurchasePage() {
 
       {/* 2. Recent GRNs History */}
       <section>
-        <h2 className="text-2xl font-semibold text-black mb-4 flex items-center gap-2">
-          <PackageCheck className="h-6 w-6" />
-          Recent Goods Received Notes
-        </h2>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+          <h2 className="text-2xl font-semibold text-black flex items-center gap-2">
+            <PackageCheck className="h-6 w-6" />
+            Recent Goods Received Notes
+          </h2>
+          <SearchBar />
+        </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {grns.length === 0 ? (
             <Card className="col-span-full">

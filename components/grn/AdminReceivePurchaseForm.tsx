@@ -128,11 +128,7 @@ export default function AdminReceivePurchaseForm({
     };
 
     // Generate generic RP number if not set
-    useEffect(() => {
-        if (!rpNumber && step === 1) {
-            setRpNumber(`AGRN-${new Date().toISOString().split("T")[0].replace(/-/g, "")}-${Math.floor(Math.random() * 1000)}`);
-        }
-    }, [rpNumber, step]);
+    // (Removed - handled on backend)
 
 
     // Handlers
@@ -272,7 +268,6 @@ export default function AdminReceivePurchaseForm({
     // Validation & Submit
     const validateForm = () => {
         const errors: Record<string, string> = {};
-        if (!rpNumber.trim()) errors.rpNumber = "RP Number is required";
         if (!selectedVendorId) errors.vendor = "Vendor is required";
 
         if (selectedItemIds.size === 0 && extraItems.length === 0) {
@@ -310,7 +305,7 @@ export default function AdminReceivePurchaseForm({
         const initialPoId = availableItems.find(i => i.id === firstItemId)?.purchase_orders.id || "";
 
         formData.append("po_id", initialPoId);
-        formData.append("rp_number", rpNumber);
+        // rp_number is passed dynamically on backend
         formData.append("received_date", receivedDate);
         formData.append("payment_due_date", paymentDueDate);
         formData.append("vendor_id", selectedVendorId);
@@ -494,15 +489,13 @@ export default function AdminReceivePurchaseForm({
             {/* Top Info */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                    <label className="block text-sm font-medium mb-1">RP Number *</label>
+                    <label className="block text-sm font-medium mb-1">Receipt Number</label>
                     <input
                         type="text"
-                        value={rpNumber}
-                        onChange={e => setRpNumber(e.target.value)}
-                        className={`w-full rounded-md border px-3 py-2 ${formErrors.rpNumber ? 'border-red-500' : ''}`}
-                        placeholder="RP Number"
+                        disabled
+                        value="Auto-generated upon creation"
+                        className="w-full rounded-md border px-3 py-2 bg-gray-100 text-gray-500 cursor-not-allowed"
                     />
-                    {formErrors.rpNumber && <p className="text-red-500 text-xs mt-1">{formErrors.rpNumber}</p>}
                 </div>
                 <div>
                     <label className="block text-sm font-medium mb-1">Resulting Vendor *</label>

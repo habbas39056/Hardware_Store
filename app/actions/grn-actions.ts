@@ -12,6 +12,7 @@ import { redirect } from "next/navigation";
 
 import { sendNotification } from "@/lib/notification-service";
 import { uploadGRNImage } from "@/lib/utils/grn-storage";
+import { generateGRNNumber } from "@/lib/grn-number-generator";
 
 export async function createGRN(
   formData: FormData
@@ -138,11 +139,13 @@ export async function createGRN(
     }
 
     // 3. Create GRN
+    const grnNumber = await generateGRNNumber();
+
     const { data: newGRN, error: grnError } = await supabase
       .from("grns")
       .insert({
         po_id: poId || null,
-        rp_number: rpNumber,
+        rp_number: grnNumber,  // Overwrite frontend value with sequential daily serial
         received_date: receivedDate,
         driver_name: driverName,
         vehicle_number: vehicleNumber,
@@ -1005,11 +1008,12 @@ export async function createAdminGRN(formData: FormData): Promise<ServerActionRe
     }
 
     // Create Admin GRN
+    const grnNumber = await generateGRNNumber();
     const { data: newGRN, error: grnError } = await supabase
       .from("grns")
       .insert({
         po_id: poId || null,
-        rp_number: rpNumber,
+        rp_number: grnNumber,
         received_date: receivedDate,
         payment_due_date: paymentDueDate || null,
         vendor_id: vendorId || null,

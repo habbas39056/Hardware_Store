@@ -410,9 +410,9 @@ const PaymentOutPage = () => {
         </CardHeader>
         <CardContent className="p-6">
           <div className="rounded-md border">
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
+            <div className="overflow-auto max-h-[65vh]">
+              <table className="min-w-full divide-y divide-gray-200 relative">
+                <thead className="bg-gray-50 sticky top-0 z-10 shadow-sm">
                   <tr>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Type
@@ -539,7 +539,7 @@ const PaymentOutPage = () => {
                                     if (error) throw error;
                                     if (data?.grn_id) {
                                       router.push(
-                                        `/store-receive-purchase/${data.grn_id}`,
+                                        `/store-grn/${data.grn_id}`,
                                       );
                                     }
                                   } catch (err) {
@@ -580,7 +580,7 @@ const PaymentOutPage = () => {
                                 router.push('/expense-cashbook');
                               } else {
                                 router.push(
-                                  `/store-receive-purchase/${payment.grn_id}`,
+                                  `/store-grn/${payment.grn_id}`,
                                 );
                               }
                             }}

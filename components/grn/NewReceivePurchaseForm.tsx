@@ -164,12 +164,6 @@ export default function NewReceivePurchaseForm({
           if (preSelectedIds.size > 0) {
             setSelectedItemIds(preSelectedIds);
             setReceivedQuantities(prev => ({ ...prev, ...initialReceived }));
-            setRpNumber(
-              `GRN-${initialPoId.substring(0, 8)}-${new Date()
-                .toISOString()
-                .split("T")[0]
-                .replace(/-/g, "")}`
-            );
             // Auto-advance if initial PO provided
             setStep(1);
           }
@@ -185,11 +179,7 @@ export default function NewReceivePurchaseForm({
   };
 
   // Generate generic RP number if not set
-  React.useEffect(() => {
-    if (!rpNumber && !initialPoId && step === 1) {
-      setRpNumber(`GRN-${new Date().toISOString().split("T")[0].replace(/-/g, "")}-${Math.floor(Math.random() * 1000)}`);
-    }
-  }, [rpNumber, initialPoId, step]);
+  // (Removed - now handled entirely on the backend via generateGRNNumber)
 
 
   // Handlers
@@ -372,7 +362,6 @@ export default function NewReceivePurchaseForm({
   // Validation & Submit
   const validateForm = () => {
     const errors: Record<string, string> = {};
-    if (!rpNumber.trim()) errors.rpNumber = "RP Number is required";
 
     if (selectedItemIds.size === 0 && extraItems.length === 0) {
       errors.items = "Select at least one matching item or add an extra item.";
@@ -426,7 +415,7 @@ export default function NewReceivePurchaseForm({
 
     const formData = new FormData();
     formData.append("po_id", initialPoId || "");
-    formData.append("rp_number", rpNumber);
+    // rp_number is now auto-generated on the backend
     formData.append("received_date", receivedDate);
     formData.append("driver_name", driverName);
     formData.append("vehicle_number", vehicleNumber);
@@ -629,15 +618,13 @@ export default function NewReceivePurchaseForm({
       {/* Top Info */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <label className="block text-sm font-medium mb-1">RP Number *</label>
+          <label className="block text-sm font-medium mb-1">Receipt Number</label>
           <input
             type="text"
-            value={rpNumber}
-            onChange={e => setRpNumber(e.target.value)}
-            className={`w-full rounded-md border px-3 py-2 ${formErrors.rpNumber ? 'border-red-500' : ''}`}
-            placeholder="RP Number"
+            disabled
+            value="Auto-generated upon creation"
+            className="w-full rounded-md border px-3 py-2 bg-gray-100 text-gray-500 cursor-not-allowed"
           />
-          {formErrors.rpNumber && <p className="text-red-500 text-xs mt-1">{formErrors.rpNumber}</p>}
         </div>
         <div>
           <label className="block text-sm font-medium mb-1">Received Date *</label>
