@@ -421,10 +421,11 @@ export default function AddProductForm({
                   name={field}
                   value={(formData as any)[field]}
                   onChange={handleChange}
-                  readOnly={field === "stock" && productType === ""}
-                  className={`w-full border-2 border-black p-4 rounded-xl font-bold text-lg ${field === "stock" && productType === "hardware"
-                    ? "bg-gray-200"
-                    : "bg-white"
+                  // FIXED: Removed the readOnly restriction so it's always manual
+                  readOnly={false}
+                  className={`w-full border-2 border-black p-4 rounded-xl font-bold text-lg ${
+                    // FIXED: Removed the gray background for hardware so it looks editable
+                    "bg-white"
                     }`}
                   required={required}
                 />
