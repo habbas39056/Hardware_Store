@@ -139,7 +139,7 @@ export async function createGRN(
     }
 
     // 3. Create GRN
-    const grnNumber = await generateGRNNumber();
+    const grnNumber = await generateGRNNumber(profile.store_id || null, false);
 
     const { data: newGRN, error: grnError } = await supabase
       .from("grns")
@@ -1008,7 +1008,7 @@ export async function createAdminGRN(formData: FormData): Promise<ServerActionRe
     }
 
     // Create Admin GRN
-    const grnNumber = await generateGRNNumber();
+    const grnNumber = await generateGRNNumber(profile.store_id || null, true);
     const { data: newGRN, error: grnError } = await supabase
       .from("grns")
       .insert({
