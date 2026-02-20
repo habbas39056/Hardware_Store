@@ -2,8 +2,11 @@
 
 import { useState, useTransition } from "react";
 import { Product, CartItem } from "@/types/product-types";
-import { Package, Plus, ShoppingCart, Loader2, Trash2 } from "lucide-react";
+import { Package, Plus, ShoppingCart, Loader2, Trash2, X } from "lucide-react";
 import { processSale } from "@/app/actions/sales-actions";
+import { toast } from "sonner";
+import { validateGRNImageFile } from "@/lib/utils/grn-storage";
+import { processImageForUpload } from "@/lib/utils/image-compression";
 import CartTerminal from "./CartTerminal";
 
 interface SizeModalClientProps {
@@ -33,6 +36,8 @@ export default function SizeModalClient({
   // Online sale state
   const [isOnlineSale, setIsOnlineSale] = useState(false);
   const [onlineSaleImage, setOnlineSaleImage] = useState<File | null>(null);
+  const [onlineSaleImagePreview, setOnlineSaleImagePreview] = useState<string | null>(null);
+  const [isProcessingImage, setIsProcessingImage] = useState(false);
 
   // Store selection for admins
   const [selectedStoreId, setSelectedStoreId] = useState(storeId);
@@ -111,9 +116,9 @@ export default function SizeModalClient({
         // Prepare credit sale parameters
         const creditParams = isCreditSale
           ? {
-              isCreditSale: true,
-              creditCustomerName: creditCustomerName || "Credit Customer",
-            }
+            isCreditSale: true,
+            creditCustomerName: creditCustomerName || "Credit Customer",
+          }
           : undefined;
 
         // Prepare online sale parameters
@@ -142,6 +147,7 @@ export default function SizeModalClient({
           setCreditCustomerName("");
           setIsOnlineSale(false);
           setOnlineSaleImage(null);
+          setOnlineSaleImagePreview(null);
           setShowCart(false); // Close cart view on mobile after successful payment
         }
       } catch (error) {
@@ -149,6 +155,41 @@ export default function SizeModalClient({
         alert("Error processing sale. Please try again.");
       }
     });
+  };
+
+  const handleOnlineSaleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const originalFile = e.target.files[0];
+
+      setIsProcessingImage(true);
+      toast.info("Processing receipt image...");
+
+      try {
+        const processedFile = await processImageForUpload(originalFile);
+        const validation = validateGRNImageFile(processedFile, 25);
+
+        if (!validation.isValid) {
+          toast.error(validation.error || "Invalid image file");
+          return;
+        }
+
+        const previewUrl = URL.createObjectURL(processedFile);
+        setOnlineSaleImagePreview(previewUrl);
+        setOnlineSaleImage(processedFile);
+        toast.success("Receipt image ready");
+      } catch (error) {
+        console.error("Image processing error:", error);
+        toast.error("Failed to process image. Try a simpler image.");
+      } finally {
+        setIsProcessingImage(false);
+        e.target.value = "";
+      }
+    }
+  };
+
+  const removeOnlineSaleImage = () => {
+    setOnlineSaleImage(null);
+    setOnlineSaleImagePreview(null);
   };
 
   // Filter products for search
@@ -164,17 +205,15 @@ export default function SizeModalClient({
         {!showCartOnly && (
           <div className="mb-4 flex border-b border-gray-200">
             <button
-              className={`px-4 py-2 font-bold uppercase text-sm ${
-                !showCart ? "text-black border-b-2 border-black" : "text-gray-500"
-              }`}
+              className={`px-4 py-2 font-bold uppercase text-sm ${!showCart ? "text-black border-b-2 border-black" : "text-gray-500"
+                }`}
               onClick={() => setShowCart(false)}
             >
               Products ({filteredProducts.length})
             </button>
             <button
-              className={`px-4 py-2 font-bold uppercase text-sm ${
-                showCart ? "text-black border-b-2 border-black" : "text-gray-500"
-              }`}
+              className={`px-4 py-2 font-bold uppercase text-sm ${showCart ? "text-black border-b-2 border-black" : "text-gray-500"
+                }`}
               onClick={() => setShowCart(true)}
             >
               Cart ({cart.length})
@@ -223,10 +262,9 @@ export default function SizeModalClient({
                       onClick={() => addToCart(product)}
                       disabled={outOfStock}
                       className={`relative p-4 rounded-2xl border-2 text-left transition-all duration-200 group flex flex-col justify-between h-40
-                        ${
-                          outOfStock
-                            ? "bg-gray-100 border-gray-200 opacity-60 cursor-not-allowed"
-                            : "bg-white border-gray-200 hover:border-black hover:shadow-xl active:scale-95"
+                        ${outOfStock
+                          ? "bg-gray-100 border-gray-200 opacity-60 cursor-not-allowed"
+                          : "bg-white border-gray-200 hover:border-black hover:shadow-xl active:scale-95"
                         }`}
                     >
                       <div>
@@ -235,10 +273,9 @@ export default function SizeModalClient({
                         </h3>
                         <div
                           className={`mt-2 inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] sm:text-xs font-black uppercase
-                            ${
-                              outOfStock
-                                ? "bg-red-100 text-red-700"
-                                : "bg-gray-100 text-gray-600"
+                            ${outOfStock
+                              ? "bg-red-100 text-red-700"
+                              : "bg-gray-100 text-gray-600"
                             }`}
                         >
                           <Package size={10} strokeWidth={3} />
@@ -482,16 +519,47 @@ export default function SizeModalClient({
                       <label className="block text-black font-extrabold uppercase text-sm tracking-wider mb-2">
                         Upload Proof of Online Sale
                       </label>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={(e) => {
-                          if (e.target.files && e.target.files[0]) {
-                            setOnlineSaleImage(e.target.files[0]);
-                          }
-                        }}
-                        className="w-full px-3 py-2 border-2 border-gray-300 rounded-lg font-bold"
-                      />
+                      <div className="relative">
+                        {onlineSaleImagePreview ? (
+                          <div className="border-2 border-dashed border-blue-300 bg-blue-50 rounded-lg p-4 text-center relative h-32">
+                            <img src={onlineSaleImagePreview} alt="Receipt proof" className="mx-auto h-full object-contain" />
+                            <button
+                              type="button"
+                              onClick={(e) => { e.preventDefault(); removeOnlineSaleImage(); }}
+                              className="absolute top-2 right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600 transition-colors"
+                            >
+                              <X size={16} />
+                            </button>
+                          </div>
+                        ) : (
+                          <label
+                            htmlFor="online-sale-image-upload"
+                            className={`flex flex-col items-center justify-center border-2 border-dashed rounded-lg p-4 h-32 cursor-pointer transition-colors
+                                      ${isProcessingImage ? 'bg-gray-100 border-gray-300' : 'hover:border-blue-400 hover:bg-gray-50 border-gray-300'}`}
+                          >
+                            {isProcessingImage ? (
+                              <div className="flex flex-col items-center text-gray-400 animate-pulse">
+                                <div className="h-6 w-6 bg-gray-300 rounded-full mb-2"></div>
+                                <span className="text-sm font-bold">Compressing...</span>
+                              </div>
+                            ) : (
+                              <>
+                                <span className="text-2xl mb-2">🧾</span>
+                                <p className="text-sm font-bold text-gray-700">Tap to Upload Receipt</p>
+                                <p className="text-[10px] text-gray-500 mt-1 uppercase">JPG, PNG, HEIC</p>
+                              </>
+                            )}
+                          </label>
+                        )}
+                        <input
+                          id="online-sale-image-upload"
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={handleOnlineSaleImageUpload}
+                          disabled={isProcessingImage}
+                        />
+                      </div>
                     </div>
                   )}
 
@@ -509,10 +577,9 @@ export default function SizeModalClient({
                   onClick={handlePayment}
                   disabled={cart.length === 0 || isPending}
                   className={`w-full py-4 sm:py-5 rounded-xl font-black text-base sm:text-xl uppercase tracking-wider flex justify-center items-center gap-3 transition-all transform active:scale-[0.98] shadow-lg
-                    ${
-                      cart.length > 0
-                        ? "bg-green-600 hover:bg-green-700 text-white"
-                        : "bg-gray-200 text-gray-400 cursor-not-allowed"
+                    ${cart.length > 0
+                      ? "bg-green-600 hover:bg-green-700 text-white"
+                      : "bg-gray-200 text-gray-400 cursor-not-allowed"
                     }`}
                 >
                   {isPending ? (

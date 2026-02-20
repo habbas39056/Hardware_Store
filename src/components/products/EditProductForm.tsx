@@ -4,7 +4,10 @@ import React, { useState, useEffect } from "react";
 import { Product } from "@/types/supabase";
 import { updateProduct } from "@/app/actions/product-actions";
 import { useRouter } from "next/navigation";
-import { Package, Truck, Image as ImageIcon } from "lucide-react";
+import { Package, Truck, Image as ImageIcon, X } from "lucide-react";
+import { toast } from "sonner";
+import { validateGRNImageFile } from "@/lib/utils/grn-storage";
+import { processImageForUpload } from "@/lib/utils/image-compression";
 
 interface EditProductFormProps {
   product: Product;
@@ -69,6 +72,9 @@ export default function EditProductForm({
   const [restockPcs, setRestockPcs] = useState<string>("0");
 
   const [images, setImages] = useState<{ [key: string]: File | null }>({});
+  const [imagePreviews, setImagePreviews] = useState<{ [key: string]: string | null }>({});
+  const [isProcessingImage, setIsProcessingImage] = useState<{ [key: string]: boolean }>({});
+
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
 
@@ -157,13 +163,43 @@ export default function EditProductForm({
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleFileChange = (
+  const handleFileChange = async (
     e: React.ChangeEvent<HTMLInputElement>,
     key: string,
   ) => {
     if (e.target.files && e.target.files[0]) {
-      setImages((prev) => ({ ...prev, [key]: e.target.files![0] }));
+      const originalFile = e.target.files[0];
+
+      setIsProcessingImage((prev) => ({ ...prev, [key]: true }));
+      toast.info(`Processing image...`);
+
+      try {
+        const processedFile = await processImageForUpload(originalFile);
+        const validation = validateGRNImageFile(processedFile, 25);
+
+        if (!validation.isValid) {
+          toast.error(validation.error || "Invalid image file");
+          return;
+        }
+
+        const previewUrl = URL.createObjectURL(processedFile);
+
+        setImagePreviews((prev) => ({ ...prev, [key]: previewUrl }));
+        setImages((prev) => ({ ...prev, [key]: processedFile }));
+        toast.success(`Image ready`);
+      } catch (error) {
+        console.error("Image processing error:", error);
+        toast.error("Failed to process image. Try a simpler image.");
+      } finally {
+        setIsProcessingImage((prev) => ({ ...prev, [key]: false }));
+        e.target.value = "";
+      }
     }
+  };
+
+  const removeImage = (key: string) => {
+    setImagePreviews((prev) => ({ ...prev, [key]: null }));
+    setImages((prev) => ({ ...prev, [key]: null }));
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -376,12 +412,46 @@ export default function EditProductForm({
               <label className="block text-[10px] font-black uppercase mb-1">
                 Update {side} Image
               </label>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => handleFileChange(e, `${side}_image`)}
-                className="w-full text-[10px] font-bold"
-              />
+              <div className="relative">
+                {imagePreviews[`${side}_image`] ? (
+                  <div className="border-2 border-dashed border-blue-300 bg-blue-50 rounded-lg p-4 text-center relative h-32">
+                    <img src={imagePreviews[`${side}_image`]!} alt="Side view" className="mx-auto h-full object-contain" />
+                    <button
+                      type="button"
+                      onClick={(e) => { e.preventDefault(); removeImage(`${side}_image`); }}
+                      className="absolute top-1 right-1 bg-red-500 text-white rounded-full p-1 hover:bg-red-600 transition-colors"
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                ) : (
+                  <label
+                    htmlFor={`side-image-upload-${side}`}
+                    className={`flex flex-col items-center justify-center border-2 border-dashed rounded-lg p-4 h-32 cursor-pointer transition-colors
+                              ${isProcessingImage[`${side}_image`] ? 'bg-gray-100 border-gray-300' : 'hover:border-blue-400 hover:bg-gray-50 border-gray-300'}`}
+                  >
+                    {isProcessingImage[`${side}_image`] ? (
+                      <div className="flex flex-col items-center text-gray-400 animate-pulse">
+                        <div className="h-6 w-6 bg-gray-300 rounded-full mb-2"></div>
+                        <span className="text-[10px]">Compressing...</span>
+                      </div>
+                    ) : (
+                      <>
+                        <span className="text-xl mb-1">📷</span>
+                        <p className="text-[10px] font-medium text-gray-700 text-center">Tap to Upload</p>
+                      </>
+                    )}
+                  </label>
+                )}
+                <input
+                  id={`side-image-upload-${side}`}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => handleFileChange(e, `${side}_image`)}
+                  disabled={isProcessingImage[`${side}_image`]}
+                />
+              </div>
             </div>
           </div>
         </div>

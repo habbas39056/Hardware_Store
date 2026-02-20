@@ -27,8 +27,12 @@ import {
   User,
   Search,
   ChevronLeft,
+  X,
 } from "lucide-react";
 import { processSale } from "@/app/actions/sales-actions";
+import { toast } from "sonner";
+import { validateGRNImageFile } from "@/lib/utils/grn-storage";
+import { processImageForUpload } from "@/lib/utils/image-compression";
 
 interface CartItem {
   product: Product;
@@ -65,6 +69,8 @@ export default function EnhancedSizeModalClient({
   const [autoCreditToggle, setAutoCreditToggle] = useState(false);
   const [isOnlineSale, setIsOnlineSale] = useState(false);
   const [onlineSaleImage, setOnlineSaleImage] = useState<File | null>(null);
+  const [onlineSaleImagePreview, setOnlineSaleImagePreview] = useState<string | null>(null);
+  const [isProcessingImage, setIsProcessingImage] = useState(false);
   const [selectedStoreId, setSelectedStoreId] = useState(storeId);
   const [paymentMethod, setPaymentMethod] = useState<
     "full_cash" | "full_bank" | "split" | "advance"
@@ -364,6 +370,7 @@ export default function EnhancedSizeModalClient({
           setCreditCustomerName("");
           setIsOnlineSale(false);
           setOnlineSaleImage(null);
+          setOnlineSaleImagePreview(null);
           setPaymentMethod("full_cash");
           setCashAmount(total);
           setBankAmount(0);
@@ -389,6 +396,41 @@ export default function EnhancedSizeModalClient({
         }
       }
     });
+  };
+
+  const handleOnlineSaleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const originalFile = e.target.files[0];
+
+      setIsProcessingImage(true);
+      toast.info("Processing receipt image...");
+
+      try {
+        const processedFile = await processImageForUpload(originalFile);
+        const validation = validateGRNImageFile(processedFile, 25);
+
+        if (!validation.isValid) {
+          toast.error(validation.error || "Invalid image file");
+          return;
+        }
+
+        const previewUrl = URL.createObjectURL(processedFile);
+        setOnlineSaleImagePreview(previewUrl);
+        setOnlineSaleImage(processedFile);
+        toast.success("Receipt image ready");
+      } catch (error) {
+        console.error("Image processing error:", error);
+        toast.error("Failed to process image. Try a simpler image.");
+      } finally {
+        setIsProcessingImage(false);
+        e.target.value = "";
+      }
+    }
+  };
+
+  const removeOnlineSaleImage = () => {
+    setOnlineSaleImage(null);
+    setOnlineSaleImagePreview(null);
   };
 
   return (
@@ -809,14 +851,49 @@ export default function EnhancedSizeModalClient({
                           />
                         </div>
                         {isOnlineSale && (
-                          <input
-                            type="file"
-                            accept="image/*"
-                            onChange={(e) =>
-                              setOnlineSaleImage(e.target.files?.[0] ?? null)
-                            }
-                            className="w-full border border-gray-300 rounded px-4 py-3 text-black file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-medium file:bg-yellow-50 file:text-yellow-700 hover:file:bg-yellow-100"
-                          />
+                          <div className="relative mt-4">
+                            <label className="block text-sm font-medium text-black mb-2">
+                              Upload Proof of Online Sale
+                            </label>
+                            {onlineSaleImagePreview ? (
+                              <div className="border border-yellow-300 bg-yellow-50 rounded-lg p-2 text-center relative h-24">
+                                <img src={onlineSaleImagePreview} alt="Receipt proof" className="mx-auto h-full object-contain" />
+                                <button
+                                  type="button"
+                                  onClick={(e) => { e.preventDefault(); removeOnlineSaleImage(); }}
+                                  className="absolute top-1 right-1 bg-red-500 text-white rounded-full p-1 hover:bg-red-600 transition-colors"
+                                >
+                                  <X size={12} />
+                                </button>
+                              </div>
+                            ) : (
+                              <label
+                                htmlFor="online-sale-image-upload"
+                                className={`flex flex-col items-center justify-center border border-dashed rounded-lg p-2 h-24 cursor-pointer transition-colors
+                                          ${isProcessingImage ? 'bg-gray-100 border-gray-300' : 'hover:border-yellow-400 hover:bg-yellow-50 border-gray-300 text-black'}`}
+                              >
+                                {isProcessingImage ? (
+                                  <div className="flex flex-col items-center text-gray-400 animate-pulse">
+                                    <div className="h-4 w-4 bg-gray-300 rounded-full mb-1"></div>
+                                    <span className="text-xs font-bold">Compressing...</span>
+                                  </div>
+                                ) : (
+                                  <>
+                                    <span className="text-lg mb-1">🧾</span>
+                                    <p className="text-xs font-bold">Tap to Upload Receipt</p>
+                                  </>
+                                )}
+                              </label>
+                            )}
+                            <input
+                              id="online-sale-image-upload"
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={handleOnlineSaleImageUpload}
+                              disabled={isProcessingImage}
+                            />
+                          </div>
                         )}
                       </div>
                       <div className="p-6 space-y-6">
