@@ -19,7 +19,7 @@ export default async function AdminStoresPage() {
         <h2 className="text-xl font-semibold mb-4">Add New Store</h2>
         <form action={createStore} className="flex gap-4 items-end">
           <div className="flex-1">
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-black-700 mb-1">
               Store Name
             </label>
             <input
@@ -31,7 +31,7 @@ export default async function AdminStoresPage() {
             />
           </div>
           <div className="flex-1">
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-black-700 mb-1">
               Location
             </label>
             <input
@@ -56,7 +56,7 @@ export default async function AdminStoresPage() {
           >
             <div>
               <h3 className="font-bold text-lg">{store.name}</h3>
-              <p className="text-gray-500 text-sm">{store.location}</p>
+              <p className="text-black-500 text-sm">{store.location}</p>
             </div>
             <div className="flex items-center gap-4">
               <span className="text-xs font-mono bg-gray-100 p-1 rounded">
@@ -68,7 +68,7 @@ export default async function AdminStoresPage() {
         ))}
 
         {stores?.length === 0 && (
-          <p className="text-center text-gray-500 py-10">
+          <p className="text-center text-black-500 py-10">
             No stores found. Create one above!
           </p>
         )}
