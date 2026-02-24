@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import { useEffect, useRef } from 'react';
-import { Printer } from 'lucide-react';
+import { useEffect, useRef } from "react";
+import { Printer } from "lucide-react";
 
 interface ReceiptItem {
   id: string;
@@ -47,12 +47,12 @@ export default function Receipt({
 
   const handlePrint = () => {
     if (receiptRef.current) {
-      const printWindow = window.open('', '_blank');
+      const printWindow = window.open("", "_blank");
       if (printWindow) {
         printWindow.document.write(`
           <html>
             <head>
-              <title>Receipt - ${receiptNumber}</title>
+              <title>Receipt - {receiptNumber}</title>
               <style>
                 body { font-family: Arial, sans-serif; margin: 0; padding: 20px; }
                 .receipt { max-width: 4in; margin: 0 auto; padding: 20px; border: 1px solid #ccc; }
@@ -91,22 +91,30 @@ export default function Receipt({
 
           {customer && (
             <div className="mb-4">
-              <h2 className="font-bold text-sm uppercase border-b border-gray-200 pb-1">Customer</h2>
+              <h2 className="font-bold text-sm uppercase border-b border-gray-200 pb-1">
+                Customer
+              </h2>
               <p className="text-sm">{customer.name}</p>
-              {customer.email && <p className="text-xs text-black">{customer.email}</p>}
+              {customer.email && (
+                <p className="text-xs text-black">{customer.email}</p>
+              )}
             </div>
           )}
 
           <div className="mb-4">
-            <h2 className="font-bold text-sm uppercase border-b border-gray-200 pb-1">Items</h2>
+            <h2 className="font-bold text-sm uppercase border-b border-gray-200 pb-1">
+              Items
+            </h2>
             <div className="space-y-1">
               {items.map((item) => (
                 <div key={item.id} className="flex justify-between text-sm">
                   <span className="flex-1">{item.product.name}</span>
                   <span className="w-16 text-right">
-                    {item.quantity} x ${item.unit_price.toFixed(2)}
+                    {item.quantity} x Rs {item.unit_price.toFixed(2)}
                   </span>
-                  <span className="w-16 text-right">${item.total_price.toFixed(2)}</span>
+                  <span className="w-16 text-right">
+                    Rs {item.total_price.toFixed(2)}
+                  </span>
                 </div>
               ))}
             </div>
@@ -115,17 +123,17 @@ export default function Receipt({
           <div className="space-y-1 mb-4">
             <div className="flex justify-between">
               <span>Subtotal:</span>
-              <span>${totalAmount.toFixed(2)}</span>
+              <span>Rs {totalAmount.toFixed(2)}</span>
             </div>
             {discount > 0 && (
               <div className="flex justify-between text-red-600">
                 <span>Discount:</span>
-                <span>-${discount.toFixed(2)}</span>
+                <span>-Rs {discount.toFixed(2)}</span>
               </div>
             )}
             <div className="flex justify-between font-bold text-lg border-t border-gray-300 pt-2">
               <span>Final Amount:</span>
-              <span>${finalAmount.toFixed(2)}</span>
+              <span>Rs {finalAmount.toFixed(2)}</span>
             </div>
             <div className="flex justify-between">
               <span>Payment Type:</span>

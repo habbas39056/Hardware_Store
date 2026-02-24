@@ -5,6 +5,8 @@ import { ServerActionResponse } from "@/types/supabase";
 import { PurchaseOrder, PurchaseOrderItem } from "@/types/supabase";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { generatePONumber } from "@/lib/po-number-generator";
+import { sendNotification } from "@/lib/notification-service";
 export async function createPO(
   formData: FormData
 ): Promise<ServerActionResponse> {
@@ -31,6 +33,7 @@ export async function createPO(
 
     // 2. Extract Data
     const notes = formData.get("notes") as string;
+    const vendorId = formData.get("vendor_id") as string;
 
     // Extract items from form data
     const items: Array<{
@@ -60,15 +63,36 @@ export async function createPO(
       return { success: false, error: "At least one item is required" };
     }
 
-    // 4. Insert Purchase Order
+    // 4. Generate PO Number
+    const poNumber = await generatePONumber();
+
+    // 5. Insert Purchase Order
+    const insertData: any = {
+      store_id: profile.store_id,
+      created_by: user.id,
+      status: "pending",
+      admin_note: notes || null,
+      po_number: poNumber,
+    };
+
+    // Add vendor information if provided
+    if (vendorId) {
+      // Get vendor details to include vendor name
+      const { data: vendor, error: vendorError } = await supabase
+        .from("vendors")
+        .select("id, name")
+        .eq("id", vendorId)
+        .single();
+
+      if (vendor && !vendorError) {
+        insertData.vendor_id = vendor.id;
+        insertData.vendor_name = vendor.name;
+      }
+    }
+
     const { data: newPO, error: poError } = await supabase
       .from("purchase_orders")
-      .insert({
-        store_id: profile.store_id,
-        created_by: user.id,
-        status: "pending",
-        admin_note: notes || null,
-      })
+      .insert(insertData)
       .select()
       .single();
 
@@ -79,7 +103,7 @@ export async function createPO(
       };
     }
 
-    // 5. Insert Purchase Order Items
+    // 6. Insert Purchase Order Items
     const itemsToInsert = items.map((item) => ({
       po_id: newPO.id,
       product_id: item.product_id,
@@ -121,12 +145,46 @@ export async function createPO(
       };
     }
 
+    // Send notification to admins about the new PO
+    await notifyAdminsOfNewPO(newPO.id, profile.store_id);
+
     return { success: true, message: "Purchase order created successfully" };
   } catch (error) {
     return {
       success: false,
       error: error instanceof Error ? error.message : "Unknown error occurred",
     };
+  }
+}
+
+async function notifyAdminsOfNewPO(poId: string, storeId: string) {
+  try {
+    const supabase = await createClient();
+
+    // Get all admin users for this store
+    const { data: adminProfiles, error: profileError } = await supabase
+      .from("profiles")
+      .select("id, full_name")
+      .eq("store_id", storeId)
+      .eq("role", "admin");
+
+    if (profileError || !adminProfiles) {
+      console.error("Error fetching admin profiles:", profileError);
+      return;
+    }
+
+    // Send notification to each admin
+    for (const admin of adminProfiles) {
+      await sendNotification(
+        admin.id,
+        "new_po",
+        "New Purchase Order Created",
+        `A new purchase order (#${poId.substring(0, 8)}) has been created and requires your review.`,
+        { po_id: poId, store_id: storeId }
+      );
+    }
+  } catch (error) {
+    console.error("Error sending notification to admins:", error);
   }
 }
 
@@ -165,7 +223,7 @@ export async function updatePOStatus(
       | "completed";
 
     // 3. Check if user has permission to update this PO
-    // Both store users and admins assigned to a store can only update POs from their store
+    // Admins can update any PO, but store users can only update POs from their store
     const { data: po, error: poError } = await supabase
       .from("purchase_orders")
       .select("store_id")
@@ -176,9 +234,8 @@ export async function updatePOStatus(
       return { success: false, error: "Purchase order not found" };
     }
 
-    const hasPermission = po.store_id === profile.store_id;
-
-    if (!hasPermission) {
+    // Admins can update any PO, but store users can only update POs from their store
+    if (profile.role !== "admin" && po.store_id !== profile.store_id) {
       return {
         success: false,
         error: "Not authorized to update this purchase order",
@@ -275,8 +332,16 @@ export async function approvePOItem(
       : item.purchase_orders;
 
     // Verify admin has access to this PO
-    // We check if parentPO exists AND if the store IDs match
-    if (!parentPO || parentPO.store_id !== profile.store_id) {
+    // Admins can approve any PO, but store users can only approve POs from their store
+    if (!parentPO) {
+      return {
+        success: false,
+        error: "Not authorized to approve this purchase order item",
+      };
+    }
+
+    // Only check store_id for non-admin users
+    if (profile.role !== "admin" && parentPO.store_id !== profile.store_id) {
       return {
         success: false,
         error: "Not authorized to approve this purchase order item",
@@ -355,7 +420,8 @@ export async function finalizePOReview(
       return { success: false, error: "Purchase order not found" };
     }
 
-    if (po.store_id !== profile.store_id) {
+    // Admins can review any PO, but store users can only review POs from their store
+    if (profile.role !== "admin" && po.store_id !== profile.store_id) {
       return {
         success: false,
         error: "Not authorized to review this purchase order",
@@ -384,6 +450,9 @@ export async function finalizePOReview(
       };
     }
 
+    // Send notification to the store user who created the PO
+    await notifyStoreUserOfPOApproval(poId);
+
     return {
       success: true,
       message: "Purchase order review completed successfully",
@@ -393,6 +462,47 @@ export async function finalizePOReview(
       success: false,
       error: error instanceof Error ? error.message : "Unknown error occurred",
     };
+  }
+}
+
+async function notifyStoreUserOfPOApproval(poId: string) {
+  try {
+    const supabase = await createClient();
+
+    // Get the PO details
+    const { data: po, error: poError } = await supabase
+      .from("purchase_orders")
+      .select("created_by, store_id, po_number")
+      .eq("id", poId)
+      .single();
+
+    if (poError || !po) {
+      console.error("Error fetching PO for notification:", poError);
+      return;
+    }
+
+    // Get the store user who created the PO
+    const { data: storeUser, error: userError } = await supabase
+      .from("profiles")
+      .select("id, full_name")
+      .eq("id", po.created_by)
+      .single();
+
+    if (userError || !storeUser) {
+      console.error("Error fetching store user for notification:", userError);
+      return;
+    }
+
+    // Send notification to the store user
+    await sendNotification(
+      storeUser.id,
+      "po_approved",
+      "Purchase Order Approved",
+      `Your purchase order ${po.po_number || `#${poId.substring(0, 8)}`} has been approved by an admin.`,
+      { po_id: poId, store_id: po.store_id }
+    );
+  } catch (error) {
+    console.error("Error sending PO approval notification:", error);
   }
 }
 
@@ -420,17 +530,23 @@ export async function getPOsWithImageRefs(): Promise<
       return { success: false, error: "No profile found for user" };
     }
 
-    // 2. Query purchase orders with items and product images
+    // 2. Query purchase orders with items, product images, and vendor information
     let query = supabase
       .from("purchase_orders")
       .select(
         `
         id,
+        po_number,
         created_at,
         status,
         admin_note,
         store_id,
         created_by,
+        priority,
+        vendor_id,
+        vendor_name,
+        vendor_price,
+        payment_time,
         purchase_order_items (
           id,
           product_id,
@@ -496,9 +612,13 @@ export async function getPOsWithImageRefs(): Promise<
 
 export async function updatePOReview(
   poId: string,
-  items: { id: string; approved_qty: number }[],
+  items: { id: string; approved_qty: number; vendor_price?: number | null }[],
   status: "pending" | "admin_reviewed" | "rejected",
-  adminNote: string
+  adminNote: string,
+  vendorId?: string,
+  vendorName?: string,
+  vendorPrice?: number | null,
+  paymentTime?: string
 ): Promise<ServerActionResponse> {
   try {
     const supabase = await createClient();
@@ -537,31 +657,46 @@ export async function updatePOReview(
       return { success: false, error: "Purchase order not found" };
     }
 
-    // Verify PO belongs to admin's assigned store
-    if (po.store_id !== profile.store_id) {
+    // Admins can review any PO
+    if (profile.role !== "admin" && po.store_id !== profile.store_id) {
       return { success: false, error: "You can only review POs from your own store" };
     }
 
-    // 4. Update Each Item's Quantity
+    // 4. Update Each Item's Quantity and Vendor Price
     for (const item of items) {
+      const itemUpdates: any = { approved_qty: item.approved_qty };
+      
+      // Only update vendor_price if it's provided in the item
+      if ('vendor_price' in item) {
+        itemUpdates.vendor_price = item.vendor_price;
+      }
+      
       const { error: itemError } = await supabase
         .from("purchase_order_items")
-        .update({ approved_qty: item.approved_qty })
+        .update(itemUpdates)
         .eq("id", item.id);
 
       if (itemError) {
-        throw new Error(`Failed to update item ${item.id}`);
+        throw new Error(`Failed to update item ${item.id}: ${itemError.message}`);
       }
     }
 
-    // 5. Update PO Status and Note
+    // 5. Update PO Status and Note and Vendor Info
+    const updates: any = {
+      status: status,
+      admin_note: adminNote,
+      updated_at: new Date().toISOString(),
+    };
+
+    // Add vendor fields if they are provided
+    if (vendorId !== undefined) updates.vendor_id = vendorId;
+    if (vendorName !== undefined) updates.vendor_name = vendorName;
+    if (vendorPrice !== undefined) updates.vendor_price = vendorPrice;
+    if (paymentTime !== undefined) updates.payment_time = paymentTime;
+
     const { error: updateError } = await supabase
       .from("purchase_orders")
-      .update({
-        status: status,
-        admin_note: adminNote,
-        updated_at: new Date().toISOString(),
-      })
+      .update(updates)
       .eq("id", poId);
 
     if (updateError) {
@@ -569,6 +704,11 @@ export async function updatePOReview(
         success: false,
         error: "Failed to update status: " + updateError.message,
       };
+    }
+
+    // Send notification to the store user who created the PO if status changed to approved
+    if (status === "admin_reviewed" || status === "rejected") {
+      await notifyStoreUserOfPOApproval(poId);
     }
 
     // 6. Refresh Data Only (NO REDIRECT)

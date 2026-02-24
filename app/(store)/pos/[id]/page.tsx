@@ -9,6 +9,7 @@ import {
   AlertCircle,
   CheckCircle2,
 } from "lucide-react";
+import DownloadReceiptButton from "@/components/DownloadReceiptButton";
 
 export default async function StorePOViewPage({
   params,
@@ -38,6 +39,8 @@ export default async function StorePOViewPage({
     .select(
       `
       *,
+      po_number,
+      priority,
       purchase_order_items (
         id,
         requested_qty,
@@ -69,9 +72,9 @@ export default async function StorePOViewPage({
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold text-gray-900">
-              Order #{po.id.slice(0, 8)}
+              Order {po.po_number || `#${po.id.slice(0, 8)}`}
             </h1>
-            <div className="flex items-center gap-3 mt-2 text-gray-500 text-sm">
+            <div className="flex flex-wrap items-center gap-3 mt-2 text-gray-500 text-sm">
               <span className="flex items-center gap-1">
                 <Calendar className="w-4 h-4" />
                 {new Date(po.created_at).toLocaleDateString()}
@@ -91,7 +94,29 @@ export default async function StorePOViewPage({
               >
                 {po.status.replace("_", " ")}
               </span>
+              <span>•</span>
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wide
+                ${
+                  po.priority === "high"
+                    ? "bg-red-100 text-red-800"
+                    : "bg-green-100 text-green-800"
+                }`}
+              >
+                {po.priority.toUpperCase()} PRIORITY
+              </span>
             </div>
+          </div>
+
+          <div className="flex justify-end">
+            <DownloadReceiptButton id={po.id} type="po">
+              <button className="px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-gray-700 font-medium flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                  <path fillRule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clipRule="evenodd" />
+                </svg>
+                Download Receipt
+              </button>
+            </DownloadReceiptButton>
           </div>
         </div>
       </div>

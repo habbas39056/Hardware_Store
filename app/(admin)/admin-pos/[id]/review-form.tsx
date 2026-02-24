@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { updatePOReview } from "@/app/actions/po-actions";
 import Image from "next/image";
@@ -17,6 +17,7 @@ export default function POReviewForm({ po }: { po: any }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [note, setNote] = useState(po.admin_note || "");
+  const [paymentTime, setPaymentTime] = useState(po.payment_time || "");
 
   // Initialize state with existing items and their requested quantities
   const [items, setItems] = useState(
@@ -28,14 +29,14 @@ export default function POReviewForm({ po }: { po: any }) {
       image_url: item.products?.image_url,
       requested_qty: item.requested_qty,
       approved_qty: item.approved_qty ?? item.requested_qty, // Default to requested if null
-    }))
+    })),
   );
 
   const handleQtyChange = (id: string, newQty: number) => {
     setItems((prev: any) =>
       prev.map((item: any) =>
-        item.id === id ? { ...item, approved_qty: newQty } : item
-      )
+        item.id === id ? { ...item, approved_qty: newQty } : item,
+      ),
     );
   };
 
@@ -56,10 +57,20 @@ export default function POReviewForm({ po }: { po: any }) {
     const itemsToUpdate = items.map((item: any) => ({
       id: item.id,
       approved_qty: item.approved_qty,
+      vendor_price: null,
     }));
 
     try {
-      const result = await updatePOReview(po.id, itemsToUpdate, status, note);
+      const result = await updatePOReview(
+        po.id,
+        itemsToUpdate,
+        status,
+        note,
+        po.vendor_id || undefined, // Preserve existing vendor ID
+        po.vendor_name || undefined, // Preserve existing vendor name
+        null, // No total vendor price
+        paymentTime || undefined,
+      );
 
       if (result.success) {
         // alert("Review submitted successfully!"); // Replaced with nicer UI feedback if possible, but alert is fine for now
@@ -77,6 +88,39 @@ export default function POReviewForm({ po }: { po: any }) {
 
   return (
     <div className="space-y-8">
+      {/* Priority Indicator */}
+      <div className="bg-white p-4 rounded-xl border-2 border-slate-200 shadow-sm">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className={`h-10 w-10 rounded-lg flex items-center justify-center font-bold text-sm ${po.priority === "high"
+                ? "bg-red-100 text-red-800 border border-red-200"
+                : "bg-green-100 text-green-800 border border-green-200"
+              }`}>
+              {po.priority === "high" ? "H" : "L"}
+            </div>
+            <div>
+              <p className="text-xs font-black text-slate-500 uppercase tracking-wider">
+                Priority Level
+              </p>
+              <p className={`font-bold text-lg ${po.priority === "high"
+                  ? "text-red-600"
+                  : "text-green-600"
+                }`}>
+                {po.priority.toUpperCase()} PRIORITY
+              </p>
+            </div>
+          </div>
+          <div className="text-right">
+            <p className="text-xs font-black text-slate-500 uppercase tracking-wider">
+              Order Date
+            </p>
+            <p className="font-bold text-slate-900">
+              {new Date(po.created_at).toLocaleDateString()}
+            </p>
+          </div>
+        </div>
+      </div>
+
       {/* Items Table */}
       <div className="overflow-x-auto">
         <table className="w-full">
@@ -107,9 +151,8 @@ export default function POReviewForm({ po }: { po: any }) {
               return (
                 <tr
                   key={item.id}
-                  className={`group transition-colors ${
-                    isRejected ? "bg-red-50/50" : "hover:bg-blue-50/30"
-                  }`}
+                  className={`group transition-colors ${isRejected ? "bg-red-50/50" : "hover:bg-blue-50/30"
+                    }`}
                 >
                   {/* Product Info */}
                   <td className="px-6 py-4">
@@ -132,11 +175,10 @@ export default function POReviewForm({ po }: { po: any }) {
                       </div>
                       <div>
                         <div
-                          className={`font-black text-sm uppercase ${
-                            isRejected
+                          className={`font-black text-sm uppercase ${isRejected
                               ? "text-red-900 line-through opacity-70"
                               : "text-slate-900"
-                          }`}
+                            }`}
                         >
                           {item.product_name}
                         </div>
@@ -152,11 +194,10 @@ export default function POReviewForm({ po }: { po: any }) {
                   {/* Current Stock */}
                   <td className="px-6 py-4 text-center">
                     <span
-                      className={`inline-block px-2 py-1 rounded text-xs font-bold ${
-                        (item.current_stock || 0) < 10
+                      className={`inline-block px-2 py-1 rounded text-xs font-bold ${(item.current_stock || 0) < 10
                           ? "bg-red-100 text-red-700"
                           : "bg-slate-100 text-slate-600"
-                      }`}
+                        }`}
                     >
                       {item.current_stock || 0}
                     </span>
@@ -176,22 +217,20 @@ export default function POReviewForm({ po }: { po: any }) {
                         type="number"
                         min="0"
                         className={`w-24 px-3 py-2 text-center font-black rounded-lg border-2 outline-none transition-all
-                            ${
-                              isModified
-                                ? "border-orange-300 bg-orange-50 text-orange-900 focus:border-orange-500"
-                                : "border-slate-200 focus:border-blue-500 text-slate-900"
-                            }
-                            ${
-                              isRejected
-                                ? "border-red-300 bg-red-100 text-red-900"
-                                : ""
-                            }
+                            ${isModified
+                            ? "border-orange-300 bg-orange-50 text-orange-900 focus:border-orange-500"
+                            : "border-slate-200 focus:border-blue-500 text-slate-900"
+                          }
+                            ${isRejected
+                            ? "border-red-300 bg-red-100 text-red-900"
+                            : ""
+                          }
                           `}
                         value={item.approved_qty}
                         onChange={(e) =>
                           handleQtyChange(
                             item.id,
-                            parseInt(e.target.value) || 0
+                            parseInt(e.target.value) || 0,
                           )
                         }
                       />
@@ -248,6 +287,28 @@ export default function POReviewForm({ po }: { po: any }) {
             />
           </div>
 
+          {/* Vendor Information Fields - Visible only to admins */}
+          <div className="space-y-4">
+            <h3 className="text-sm font-black text-slate-500 uppercase tracking-wide mb-3">
+              Vendor Information
+            </h3>
+
+            <div className="space-y-3">
+              <div>
+                <label className="text-xs font-black text-slate-400 uppercase tracking-wider block mb-1">
+                  Payment Time
+                </label>
+                <input
+                  type="text"
+                  className="w-full p-3 border-2 text-black border-slate-200 rounded-lg focus:border-black focus:ring-0 outline-none font-medium bg-white transition-all"
+                  placeholder="e.g., Net 30, Due in 15 days, Immediate"
+                  value={paymentTime}
+                  onChange={(e) => setPaymentTime(e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+
           {/* Actions */}
           <div className="flex flex-col justify-end items-end gap-4">
             {/* Summary Logic could go here */}
@@ -283,7 +344,7 @@ export default function POReviewForm({ po }: { po: any }) {
                 onClick={() => {
                   if (
                     confirm(
-                      "Are you sure you want to completely reject this entire order?"
+                      "Are you sure you want to completely reject this entire order?",
                     )
                   ) {
                     handleSubmit("rejected");

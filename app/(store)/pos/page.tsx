@@ -63,6 +63,7 @@ export default async function StorePOListPage() {
                 <tr>
                   <th className="px-6 py-4">PO Details</th>
                   <th className="px-6 py-4">Status</th>
+                  <th className="px-6 py-4">Priority</th>
                   <th className="px-6 py-4 text-center">Items</th>
                   <th className="px-6 py-4 text-center">Date</th>
                   <th className="px-6 py-4 text-right">Action</th>
@@ -77,7 +78,7 @@ export default async function StorePOListPage() {
                     {/* ID & Note */}
                     <td className="px-6 py-4">
                       <div className="font-medium text-gray-900">
-                        PO #{po.id.slice(0, 8)}
+                        PO {po.po_number || `#${po.id.slice(0, 8)}`}
                       </div>
                       {po.admin_note && (
                         <div className="text-xs text-blue-600 mt-1 flex items-center gap-1">
@@ -89,6 +90,11 @@ export default async function StorePOListPage() {
                     {/* Status Badge */}
                     <td className="px-6 py-4">
                       <StatusBadge status={po.status} />
+                    </td>
+
+                    {/* Priority Badge */}
+                    <td className="px-6 py-4">
+                      <PriorityBadge priority={po.priority} />
                     </td>
 
                     {/* Item Preview (Images) */}
@@ -171,6 +177,22 @@ function StatusBadge({ status }: { status: string }) {
       }`}
     >
       {status.replace("_", " ").toUpperCase()}
+    </span>
+  );
+}
+
+function PriorityBadge({ priority }: { priority: string }) {
+  const styles: any = {
+    high: "bg-red-100 text-red-800",
+    low: "bg-green-100 text-green-800",
+  };
+  return (
+    <span
+      className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
+        styles[priority] || "bg-gray-100"
+      }`}
+    >
+      {priority.toUpperCase()} PRIORITY
     </span>
   );
 }

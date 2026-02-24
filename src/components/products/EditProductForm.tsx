@@ -1,9 +1,13 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import { Product } from '@/types/supabase';
-import { updateProduct } from '@/app/actions/product-actions';
-import { useRouter } from 'next/navigation';
+import React, { useState, useEffect } from "react";
+import { Product } from "@/types/supabase";
+import { updateProduct } from "@/app/actions/product-actions";
+import { useRouter } from "next/navigation";
+import { Package, Truck, Image as ImageIcon, X } from "lucide-react";
+import { toast } from "sonner";
+import { validateGRNImageFile } from "@/lib/utils/grn-storage";
+import { processImageForUpload } from "@/lib/utils/image-compression";
 
 interface EditProductFormProps {
   product: Product;
@@ -11,79 +15,191 @@ interface EditProductFormProps {
   onCancel?: () => void;
 }
 
-export default function EditProductForm({ product, onSuccess, onCancel }: EditProductFormProps) {
-  const [productType, setProductType] = useState<'hardware' | 'wooden_sheet' | null>(product.product_type as 'hardware' | 'wooden_sheet' | null);
+export default function EditProductForm({
+  product,
+  onSuccess,
+  onCancel,
+}: EditProductFormProps) {
+  const [productType, setProductType] = useState<
+    "hardware" | "sheet" | "pvc" | "wood" | null
+  >(product.product_type as any);
+
   const [formData, setFormData] = useState({
-    name: product.name || '',
-    sku: product.sku || '',
-    cost_price: product.cost_price?.toString() || '',
-    selling_price: product.selling_price?.toString() || '',
-    current_stock: product.current_stock?.toString() || '',
-    company: product.company || '',
-    category: product.category || '',
-    warehouse: product.warehouse || '',
-    // Hardware specific
-    primary_unit: 'pcs',
-    bulk_unit: '',
-    ratio: '1',
-    // Wooden sheet specific
-    thickness: '',
-    size: '',
-    grading: 'A',
+    name: product.name || "",
+    sku: product.sku || "",
+    cost_price: product.cost_price?.toString() || "",
+    selling_price: product.selling_price?.toString() || "",
+    current_stock: product.current_stock?.toString() || "0",
+    company: product.company || "",
+    company_code: product.company_code || "",
+    code: product.code || "",
+    category: product.category || "",
+    warehouse: product.warehouse || "",
+    // Hardware Specs
+    primary_unit: "pcs",
+    bulk_unit: "",
+    ratio: "1",
+    carton_1_pieces: "0",
+    carton_2_pieces: "0",
+    carton_3_pieces: "0",
+    carton_4_pieces: "0",
+    carton_5_pieces: "0",
+    // Sheet Specs (Common)
+    grading: "A",
+    thickness: "",
+    size: "",
+    width: "", // Additional size field for wood
+    // Front Side
+    front_color: "",
+    front_treatment: "",
+    front_finish: "",
+    front_wood_type: "",
+    // Back Side
+    back_color: "",
+    back_treatment: "",
+    back_finish: "",
+    back_wood_type: "",
   });
-  const [frontImageFile, setFrontImageFile] = useState<File | null>(null);
-  const [backImageFile, setBackImageFile] = useState<File | null>(null);
+
+  const [existingImages, setExistingImages] = useState({
+    main_image_url: product.image_url || "",
+    shiny_finish_image_url: "", // Mapping to Front
+    textured_finish_image_url: "", // Mapping to Back
+  });
+
+  const [restockCartons, setRestockCartons] = useState<string>("0");
+  const [restockUnits, setRestockUnits] = useState<string>("0");
+  const [restockPcs, setRestockPcs] = useState<string>("0");
+
+  const [images, setImages] = useState<{ [key: string]: File | null }>({});
+  const [imagePreviews, setImagePreviews] = useState<{ [key: string]: string | null }>({});
+  const [isProcessingImage, setIsProcessingImage] = useState<{ [key: string]: boolean }>({});
+
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
 
-  // Initialize form data based on product type and specifications
   useEffect(() => {
     if (product.specifications) {
       try {
-        const specs = typeof product.specifications === 'string'
-          ? JSON.parse(product.specifications)
-          : product.specifications;
+        const specs =
+          typeof product.specifications === "string"
+            ? JSON.parse(product.specifications)
+            : product.specifications;
 
-        if (product.product_type === 'hardware' && specs.units) {
-          setFormData(prev => ({
+        if (
+          product.product_type === "sheet" ||
+          product.product_type === "wood"
+        ) {
+          const front = specs.front_side || {};
+          const back = specs.back_side || {};
+
+          setExistingImages({
+            main_image_url: product.image_url || "",
+            shiny_finish_image_url:
+              specs.shiny_finish_image_url || specs.front_image_url || "",
+            textured_finish_image_url:
+              specs.textured_finish_image_url || specs.back_image_url || "",
+          });
+
+          setFormData((prev) => ({
             ...prev,
-            primary_unit: specs.units.primary_unit || 'pcs',
-            bulk_unit: specs.units.bulk_unit || '',
-            ratio: specs.units.ratio?.toString() || '1',
+            grading: specs.grading || "A",
+            size: specs.dimensions?.size || "",
+            thickness: specs.dimensions?.thickness || "",
+            width: specs.dimensions?.width || "", // Additional field for wood
+            // For wood products, use the main color field; for others use front_color
+            front_color:
+              product.product_type === "wood"
+                ? specs.color || ""
+                : front.color || specs.color || "",
+            front_treatment:
+              product.product_type === "wood"
+                ? ""
+                : front.treatment ||
+                (specs.lamination === "yes" ? "lamination" : ""),
+            front_finish:
+              product.product_type === "wood"
+                ? ""
+                : front.finish || specs.finish_type || "",
+            front_wood_type:
+              product.product_type === "wood" ? "" : front.wood_type || "",
+            back_color: product.product_type === "wood" ? "" : back.color || "",
+            back_treatment:
+              product.product_type === "wood" ? "" : back.treatment || "",
+            back_finish:
+              product.product_type === "wood" ? "" : back.finish || "",
+            back_wood_type:
+              product.product_type === "wood" ? "" : back.wood_type || "",
           }));
-        } else if (product.product_type === 'wooden_sheet' && specs.dimensions) {
-          setFormData(prev => ({
+        }
+
+        if (
+          (product.product_type === "hardware" ||
+            product.product_type === "pvc") &&
+          specs.units
+        ) {
+          setFormData((prev) => ({
             ...prev,
-            thickness: specs.dimensions.thickness?.toString() || '',
-            size: specs.dimensions.size || '',
-            grading: specs.grading || 'A',
+            primary_unit: specs.units.primary_unit || "pcs",
+            bulk_unit: specs.units.bulk_unit || "",
+            ratio: specs.units.ratio?.toString() || "1",
+            carton_1_pieces: specs.units.carton_1_pieces?.toString() || "0",
+            carton_2_pieces: specs.units.carton_2_pieces?.toString() || "0",
+            carton_3_pieces: specs.units.carton_3_pieces?.toString() || "0",
+            carton_4_pieces: specs.units.carton_4_pieces?.toString() || "0",
+            carton_5_pieces: specs.units.carton_5_pieces?.toString() || "0",
           }));
         }
       } catch (e) {
-        console.error('Error parsing specifications:', e);
+        console.error("Specs error", e);
       }
     }
   }, [product]);
 
-  // Set product type based on the loaded product
-  useEffect(() => {
-    setProductType(product.product_type as 'hardware' | 'wooden_sheet' | null);
-  }, [product]);
-
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    const { name, value, type } = e.target;
-    const checked = (e.target as HTMLInputElement).checked;
-
-    setFormData(prev => ({
-      ...prev,
-      [name]: type === 'checkbox' ? checked : value
-    }));
+  const handleChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
+  ) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, setImageFile: React.Dispatch<React.SetStateAction<File | null>>) => {
+  const handleFileChange = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    key: string,
+  ) => {
     if (e.target.files && e.target.files[0]) {
-      setImageFile(e.target.files[0]);
+      const originalFile = e.target.files[0];
+
+      setIsProcessingImage((prev) => ({ ...prev, [key]: true }));
+      toast.info(`Processing image...`);
+
+      try {
+        const processedFile = await processImageForUpload(originalFile);
+        const validation = validateGRNImageFile(processedFile, 25);
+
+        if (!validation.isValid) {
+          toast.error(validation.error || "Invalid image file");
+          return;
+        }
+
+        const previewUrl = URL.createObjectURL(processedFile);
+
+        setImagePreviews((prev) => ({ ...prev, [key]: previewUrl }));
+        setImages((prev) => ({ ...prev, [key]: processedFile }));
+        toast.success(`Image ready`);
+      } catch (error) {
+        console.error("Image processing error:", error);
+        toast.error("Failed to process image. Try a simpler image.");
+      } finally {
+        setIsProcessingImage((prev) => ({ ...prev, [key]: false }));
+        e.target.value = "";
+      }
     }
+  };
+
+  const removeImage = (key: string) => {
+    setImagePreviews((prev) => ({ ...prev, [key]: null }));
+    setImages((prev) => ({ ...prev, [key]: null }));
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -91,368 +207,391 @@ export default function EditProductForm({ product, onSuccess, onCancel }: EditPr
     setIsLoading(true);
 
     try {
-      // Create FormData to send to the server action
-      const formDataToSend = new FormData();
+      const fd = new FormData();
+      let finalStock = parseInt(formData.current_stock) || 0;
 
-      // Add product ID
-      formDataToSend.append('id', product.id);
+      if (productType === "hardware" || productType === "pvc") {
+        // For the restock functionality, we'll add to the existing stock
+        // The carton configuration remains the same, but we're adding more stock
+        finalStock += parseInt(restockPcs) || 0;
+      } else {
+        finalStock += parseInt(restockPcs) || 0;
+      }
 
-      // Add basic product data
-      formDataToSend.append('name', formData.name);
-      formDataToSend.append('sku', formData.sku);
-      formDataToSend.append('cost_price', formData.cost_price);
-      formDataToSend.append('selling_price', formData.selling_price);
-      formDataToSend.append('current_stock', formData.current_stock);
-      formDataToSend.append('product_type', productType || '');
-      formDataToSend.append('company', formData.company);
-      formDataToSend.append('category', formData.category);
-      formDataToSend.append('warehouse', formData.warehouse);
+      fd.append("id", product.id);
+      fd.append("name", formData.name);
+      fd.append("sku", formData.sku);
+      fd.append("cost_price", formData.cost_price);
+      fd.append("selling_price", formData.selling_price);
+      fd.append("current_stock", finalStock.toString());
+      fd.append("product_type", productType || "");
+      fd.append("company", formData.company);
+      fd.append("company_code", formData.company_code);
+      fd.append("code", formData.code);
+      fd.append("category", formData.category);
+      fd.append("warehouse", formData.warehouse);
 
-      // Add specifications based on product type
-      if (productType === 'hardware') {
-        formDataToSend.append('specifications', JSON.stringify({
+      // --- FIXED IMAGE HANDLING ---
+      if (images["main_image"]) fd.append("main_image", images["main_image"]);
+      if (images["front_image"])
+        fd.append("front_image", images["front_image"]);
+      if (images["back_image"]) fd.append("back_image", images["back_image"]);
+
+      let specs: any = {};
+      if (productType === "hardware" || productType === "pvc") {
+        specs = {
           units: {
             primary_unit: formData.primary_unit,
             bulk_unit: formData.bulk_unit,
             ratio: parseFloat(formData.ratio),
-          }
-        }));
-      } else if (productType === 'wooden_sheet') {
-        formDataToSend.append('specifications', JSON.stringify({
+            carton_1_pieces: parseInt(formData.carton_1_pieces),
+            carton_2_pieces: parseInt(formData.carton_2_pieces),
+            carton_3_pieces: parseInt(formData.carton_3_pieces),
+            carton_4_pieces: parseInt(formData.carton_4_pieces),
+            carton_5_pieces: parseInt(formData.carton_5_pieces),
+            total_pieces: finalStock,
+          },
+        };
+      } else {
+        specs = {
           dimensions: {
-            thickness: parseFloat(formData.thickness),
+            thickness: formData.thickness,
             size: formData.size,
+            length: productType === "wood" ? formData.size : undefined, // Additional size options for wood
+            width: productType === "wood" ? formData.width : undefined, // Additional size options for wood
           },
           grading: formData.grading,
-        }));
-      }
+          // Legacy keys for DB Compatibility
+          color: formData.front_color || "Standard",
+          lamination: formData.front_treatment === "lamination" ? "yes" : "no",
+          finish_type: formData.front_finish || "smooth",
 
-      // Add images if they exist
-      if (frontImageFile) {
-        formDataToSend.append('front_image', frontImageFile);
-      }
-      if (backImageFile) {
-        formDataToSend.append('back_image', backImageFile);
-      }
+          // CRITICAL IMAGE LOGIC: Replace old URLs with undefined if a new file is selected
+          shiny_finish_image_url: images["front_image"]
+            ? undefined
+            : existingImages.shiny_finish_image_url,
+          textured_finish_image_url: images["back_image"]
+            ? undefined
+            : existingImages.textured_finish_image_url,
 
-      // Use the existing server action that handles form data
-      const result = await updateProduct(formDataToSend);
+          // STRUCTURE FOR BOTH WOOD AND SHEET PRODUCTS
+          ...(productType === "wood"
+            ? {
+              // For wood, we keep simplified structure with minimal front/back info, only for image support
+              front_side: {},
+              back_side: {},
+            }
+            : {
+              // For sheets, keep the detailed structure
+              front_side: {
+                color: formData.front_color,
+                treatment: formData.front_treatment,
+                finish:
+                  formData.front_treatment === "lamination"
+                    ? formData.front_finish
+                    : null,
+                wood_type:
+                  formData.front_treatment === "veneering"
+                    ? formData.front_wood_type
+                    : null,
+              },
+              back_side: {
+                color: formData.back_color,
+                treatment: formData.back_treatment,
+                finish:
+                  formData.back_treatment === "lamination"
+                    ? formData.back_finish
+                    : null,
+                wood_type:
+                  formData.back_treatment === "veneering"
+                    ? formData.back_wood_type
+                    : null,
+              },
+            }),
+        };
+      }
+      fd.append("specifications", JSON.stringify(specs));
 
+      const result = await updateProduct(fd);
       if (result.success) {
-        router.push('/store-inventory');
         router.refresh();
-        onSuccess?.(product); // Pass updated product data
-      } else {
-        throw new Error(result.error || 'Failed to update product');
-      }
-    } catch (error: any) {
-      console.error('Error updating product:', error);
-      alert(error.message || 'Failed to update product');
+        onSuccess?.(product);
+      } else throw new Error(result.error);
+    } catch (err: any) {
+      alert(err.message);
     } finally {
       setIsLoading(false);
     }
   };
 
-  return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      {/* Product Type Selection */}
-      <div className="space-y-2">
-        <label className="block text-sm font-extrabold text-black mb-2 uppercase tracking-wider">
-          Product Type
-        </label>
-        <select
-          name="productType"
-          value={productType || ''}
-          onChange={(e) => setProductType(e.target.value as 'hardware' | 'wooden_sheet' | null)}
-          className="w-full border-2 border-gray-300 p-4 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-lg text-black placeholder:text-gray-400 transition-colors"
-          required
-        >
-          <option value="">Select product type</option>
-          <option value="hardware">Hardware Item</option>
-          <option value="wooden_sheet">Wooden Sheet</option>
-        </select>
-      </div>
+  const renderSideSpecs = (side: "front" | "back") => {
+    const prefix = side === "front" ? "front_" : "back_";
+    const treatment = (formData as any)[`${prefix}treatment`];
+    const hasExisting =
+      side === "front"
+        ? existingImages.shiny_finish_image_url
+        : existingImages.textured_finish_image_url;
 
-      {productType && (
-        <div className="space-y-6">
-          {/* Basic Fields */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            <div className="space-y-2">
-              <label className="block text-sm font-extrabold text-black mb-2 uppercase tracking-wider">
-                Product Name *
-              </label>
+    // For wood products, we don't show color and treatment options or image uploads
+    if (productType === "wood") {
+      return null; // Don't render anything for wood items
+    } else {
+      // For other product types (sheet), show the full options
+      return (
+        <div className="space-y-4 p-4 rounded-xl border-2 border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+          <h4 className="text-xs font-black uppercase tracking-wider border-b border-black pb-1 flex justify-between items-center">
+            {side === "front" ? "Front Side" : "Back Side"}
+            {hasExisting && (
+              <span className="text-[8px] bg-green-100 text-green-700 px-1 rounded">
+                IMAGE SAVED
+              </span>
+            )}
+          </h4>
+          <div className="grid grid-cols-1 gap-3">
+            <div className="space-y-1">
+              <label className="text-[10px] font-black uppercase">Color</label>
               <input
-                name="name"
-                value={formData.name}
+                name={`${prefix}color`}
+                value={(formData as any)[`${prefix}color`]}
                 onChange={handleChange}
-                required
-                placeholder="Product Name"
-                className="w-full border-2 border-gray-300 p-4 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-lg text-black placeholder:text-gray-400 transition-colors"
+                className="w-full border-2 border-black p-2 rounded-lg font-bold text-sm"
               />
             </div>
-
-            <div className="space-y-2">
-              <label className="block text-sm font-extrabold text-black mb-2 uppercase tracking-wider">
-                SKU (Optional)
+            <div className="space-y-1">
+              <label className="text-[10px] font-black uppercase">
+                Treatment
               </label>
-              <input
-                name="sku"
-                value={formData.sku}
+              <select
+                name={`${prefix}treatment`}
+                value={treatment}
                 onChange={handleChange}
-                placeholder="SKU"
-                className="w-full border-2 border-gray-300 p-4 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-lg text-black placeholder:text-gray-400 transition-colors"
-              />
+                className="w-full border-2 border-black p-2 rounded-lg font-bold text-sm"
+              >
+                <option value="">Select</option>
+                <option value="lamination">Lamination</option>
+                <option value="veneering">Veneering</option>
+              </select>
             </div>
-
-            <div className="space-y-2">
-              <label className="block text-sm font-extrabold text-black mb-2 uppercase tracking-wider">
-                Cost Price ($)
-              </label>
-              <input
-                name="cost_price"
-                type="number"
-                value={formData.cost_price}
-                onChange={handleChange}
-                step="0.01"
-                placeholder="0.00"
-                className="w-full border-2 border-gray-300 p-4 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-lg text-black placeholder:text-gray-400 transition-colors"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label className="block text-sm font-extrabold text-black mb-2 uppercase tracking-wider">
-                Selling Price (Rs) *
-              </label>
-              <input
-                name="selling_price"
-                type="number"
-                value={formData.selling_price}
-                onChange={handleChange}
-                step="0.01"
-                required
-                placeholder="0.00"
-                className="w-full border-2 border-gray-300 p-4 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-lg text-black placeholder:text-gray-400 transition-colors"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label className="block text-sm font-extrabold text-black mb-2 uppercase tracking-wider">
-                Current Stock *
-              </label>
-              <input
-                name="current_stock"
-                type="number"
-                value={formData.current_stock}
-                onChange={handleChange}
-                required
-                placeholder="0"
-                className="w-full border-2 border-gray-300 p-4 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-lg text-black placeholder:text-gray-400 transition-colors"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label className="block text-sm font-extrabold text-black mb-2 uppercase tracking-wider">
-                Company
-              </label>
-              <input
-                name="company"
-                value={formData.company}
-                onChange={handleChange}
-                placeholder="Company"
-                className="w-full border-2 border-gray-300 p-4 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-lg text-black placeholder:text-gray-400 transition-colors"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label className="block text-sm font-extrabold text-black mb-2 uppercase tracking-wider">
-                Category
-              </label>
-              <input
-                name="category"
-                value={formData.category}
-                onChange={handleChange}
-                placeholder="Category"
-                className="w-full border-2 border-gray-300 p-4 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-lg text-black placeholder:text-gray-400 transition-colors"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label className="block text-sm font-extrabold text-black mb-2 uppercase tracking-wider">
-                Warehouse
-              </label>
-              <input
-                name="warehouse"
-                value={formData.warehouse}
-                onChange={handleChange}
-                placeholder="Warehouse"
-                className="w-full border-2 border-gray-300 p-4 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-lg text-black placeholder:text-gray-400 transition-colors"
-              />
-            </div>
-          </div>
-
-          {/* Hardware-specific fields */}
-          {productType === 'hardware' && (
-            <div className="space-y-4 bg-gray-50 p-6 rounded-xl border-2 border-gray-200">
-              <h3 className="text-lg font-extrabold text-black uppercase tracking-wider">Hardware Specifications</h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="space-y-2">
-                  <label className="block text-sm font-extrabold text-black mb-2 uppercase tracking-wider">
-                    Primary Unit
-                  </label>
-                  <input
-                    name="primary_unit"
-                    value={formData.primary_unit}
-                    onChange={handleChange}
-                    className="w-full border-2 border-gray-300 p-4 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-lg text-black placeholder:text-gray-400 transition-colors"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <label className="block text-sm font-extrabold text-black mb-2 uppercase tracking-wider">
-                    Bulk Unit
-                  </label>
-                  <input
-                    name="bulk_unit"
-                    value={formData.bulk_unit}
-                    onChange={handleChange}
-                    placeholder="Bulk Unit"
-                    className="w-full border-2 border-gray-300 p-4 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-lg text-black placeholder:text-gray-400 transition-colors"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <label className="block text-sm font-extrabold text-black mb-2 uppercase tracking-wider">
-                    Ratio
-                  </label>
-                  <input
-                    name="ratio"
-                    type="number"
-                    value={formData.ratio}
-                    onChange={handleChange}
-                    step="0.01"
-                    placeholder="Ratio"
-                    className="w-full border-2 border-gray-300 p-4 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-lg text-black placeholder:text-gray-400 transition-colors"
-                  />
-                </div>
+            {treatment === "lamination" && (
+              <div className="space-y-1">
+                <label className="text-[10px] font-black uppercase text-blue-600">
+                  Finish
+                </label>
+                <select
+                  name={`${prefix}finish`}
+                  value={(formData as any)[`${prefix}finish`]}
+                  onChange={handleChange}
+                  className="w-full border-2 border-black p-2 rounded-lg font-bold text-sm bg-blue-50"
+                >
+                  <option value="">Select Finish</option>
+                  <option value="smooth">Smooth</option>
+                  <option value="textured">Textured</option>
+                </select>
               </div>
-            </div>
-          )}
-
-          {/* Wooden sheet-specific fields */}
-          {productType === 'wooden_sheet' && (
-            <div className="space-y-4 bg-gray-50 p-6 rounded-xl border-2 border-gray-200">
-              <h3 className="text-lg font-extrabold text-black uppercase tracking-wider">Wooden Sheet Specifications</h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="space-y-2">
-                  <label className="block text-sm font-extrabold text-black mb-2 uppercase tracking-wider">
-                    Thickness (mm)
-                  </label>
-                  <input
-                    name="thickness"
-                    type="number"
-                    value={formData.thickness}
-                    onChange={handleChange}
-                    step="0.1"
-                    placeholder="Thickness"
-                    className="w-full border-2 border-gray-300 p-4 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-lg text-black placeholder:text-gray-400 transition-colors"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <label className="block text-sm font-extrabold text-black mb-2 uppercase tracking-wider">
-                    Size
-                  </label>
-                  <input
-                    name="size"
-                    value={formData.size}
-                    onChange={handleChange}
-                    placeholder="Size (e.g., 4x8 feet)"
-                    className="w-full border-2 border-gray-300 p-4 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-lg text-black placeholder:text-gray-400 transition-colors"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <label className="block text-sm font-extrabold text-black mb-2 uppercase tracking-wider">
-                    Grading
-                  </label>
-                  <select
-                    name="grading"
-                    value={formData.grading}
-                    onChange={handleChange}
-                    className="w-full border-2 border-gray-300 p-4 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-lg text-black placeholder:text-gray-400 transition-colors"
+            )}
+            {treatment === "veneering" && (
+              <div className="space-y-1">
+                <label className="text-[10px] font-black uppercase text-orange-600">
+                  Wood Type
+                </label>
+                <select
+                  name={`${prefix}wood_type`}
+                  value={(formData as any)[`${prefix}wood_type`]}
+                  onChange={handleChange}
+                  className="w-full border-2 border-black p-2 rounded-lg font-bold text-sm bg-orange-50"
+                >
+                  <option value="">Select Wood</option>
+                  <option value="oak">Oak</option>
+                  <option value="ash">Ash</option>
+                  <option value="walnut">Walnut</option>
+                  <option value="teak">Teak</option>
+                </select>
+              </div>
+            )}
+            <div className="pt-2 border-t border-dashed border-black">
+              <label className="block text-[10px] font-black uppercase mb-1">
+                Update {side} Image
+              </label>
+              <div className="relative">
+                {imagePreviews[`${side}_image`] ? (
+                  <div className="border-2 border-dashed border-blue-300 bg-blue-50 rounded-lg p-4 text-center relative h-32">
+                    <img src={imagePreviews[`${side}_image`]!} alt="Side view" className="mx-auto h-full object-contain" />
+                    <button
+                      type="button"
+                      onClick={(e) => { e.preventDefault(); removeImage(`${side}_image`); }}
+                      className="absolute top-1 right-1 bg-red-500 text-white rounded-full p-1 hover:bg-red-600 transition-colors"
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                ) : (
+                  <label
+                    htmlFor={`side-image-upload-${side}`}
+                    className={`flex flex-col items-center justify-center border-2 border-dashed rounded-lg p-4 h-32 cursor-pointer transition-colors
+                              ${isProcessingImage[`${side}_image`] ? 'bg-gray-100 border-gray-300' : 'hover:border-blue-400 hover:bg-gray-50 border-gray-300'}`}
                   >
-                    <option value="A">Grade A</option>
-                    <option value="B">Grade B</option>
-                    <option value="C">Grade C</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Image Uploads - Front and Back images for wooden sheets, main image for hardware */}
-          <div className="bg-gray-50 p-6 rounded-xl border-2 border-dashed border-gray-300 hover:border-gray-400 transition-colors">
-            <label className="block text-sm font-extrabold text-black mb-4 uppercase tracking-wider">
-              Product Images
-            </label>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-2">
-                <label className="block text-sm font-extrabold text-black mb-2 uppercase tracking-wider">
-                  Front Image (Main Image for Hardware)
-                </label>
+                    {isProcessingImage[`${side}_image`] ? (
+                      <div className="flex flex-col items-center text-gray-400 animate-pulse">
+                        <div className="h-6 w-6 bg-gray-300 rounded-full mb-2"></div>
+                        <span className="text-[10px]">Compressing...</span>
+                      </div>
+                    ) : (
+                      <>
+                        <span className="text-xl mb-1">📷</span>
+                        <p className="text-[10px] font-medium text-gray-700 text-center">Tap to Upload</p>
+                      </>
+                    )}
+                  </label>
+                )}
                 <input
-                  id="front-image-upload"
-                  name="front_image"
+                  id={`side-image-upload-${side}`}
                   type="file"
                   accept="image/*"
-                  onChange={(e) => handleFileChange(e, setFrontImageFile)}
-                  className="block w-full text-sm font-bold text-gray-500
-                    file:mr-4 file:py-3 file:px-6
-                    file:rounded-full file:border-0
-                    file:text-sm file:font-extrabold
-                    file:bg-black file:text-white
-                    hover:file:bg-gray-800 cursor-pointer transition-all"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label className="block text-sm font-extrabold text-black mb-2 uppercase tracking-wider">
-                  Back Image (for Wooden Sheets)
-                </label>
-                <input
-                  id="back-image-upload"
-                  name="back_image"
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => handleFileChange(e, setBackImageFile)}
-                  className="block w-full text-sm font-bold text-gray-500
-                    file:mr-4 file:py-3 file:px-6
-                    file:rounded-full file:border-0
-                    file:text-sm file:font-extrabold
-                    file:bg-black file:text-white
-                    hover:file:bg-gray-800 cursor-pointer transition-all"
+                  className="hidden"
+                  onChange={(e) => handleFileChange(e, `${side}_image`)}
+                  disabled={isProcessingImage[`${side}_image`]}
                 />
               </div>
             </div>
           </div>
         </div>
+      );
+    }
+  };
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="space-y-8 text-black max-h-[80vh] overflow-y-auto px-2"
+    >
+      {/* Stock Arrival Section */}
+      <div className="bg-white border-4 border-black p-6 rounded-2xl shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]">
+        <div className="flex items-center gap-2 mb-4 border-b-2 border-black pb-2">
+          <Truck className="w-5 h-5" />
+          <h2 className="text-lg font-black uppercase italic tracking-tighter">
+            Stock Arrival
+          </h2>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="bg-gray-100 p-4 border-2 border-black rounded-xl">
+            <label className="text-[10px] font-black uppercase text-gray-400 italic">
+              Balance
+            </label>
+            <div className="text-2xl font-black">{formData.current_stock}</div>
+          </div>
+          <div className="md:col-span-2">
+            <input
+              type="number"
+              value={restockPcs}
+              onChange={(e) => setRestockPcs(e.target.value)}
+              className="w-full border-2 border-black p-4 rounded-xl font-bold text-xl"
+              placeholder={
+                productType === "hardware" || productType === "pvc"
+                  ? "+ Add Pieces"
+                  : "+ Add Items"
+              }
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Sheet Specific Grid */}
+      {(productType === "sheet" || productType === "wood") && (
+        <div className="space-y-6">
+          <div className="p-4 border-2 border-black rounded-xl bg-gray-50 grid grid-cols-3 gap-4">
+            <div>
+              <label className="text-[10px] font-black uppercase">
+                Grading
+              </label>
+              <select
+                name="grading"
+                value={formData.grading}
+                onChange={handleChange}
+                className="w-full border-2 border-black p-2 rounded-lg font-bold"
+              >
+                <option value="A">Grade A</option>
+                <option value="B">Grade B</option>
+                <option value="C">Grade C</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-[10px] font-black uppercase">Size</label>
+              <input
+                name="size"
+                value={formData.size}
+                onChange={handleChange}
+                className="w-full border-2 border-black p-2 rounded-lg font-bold"
+              />
+            </div>
+            <div>
+              <label className="text-[10px] font-black uppercase">
+                Thickness
+              </label>
+              <input
+                name="thickness"
+                value={formData.thickness}
+                onChange={handleChange}
+                className="w-full border-2 border-black p-2 rounded-lg font-bold"
+              />
+            </div>
+            {productType === "wood" && (
+              <div>
+                <label className="text-[10px] font-black uppercase">
+                  Length
+                </label>
+                <input
+                  name="width"
+                  value={formData.width}
+                  onChange={handleChange}
+                  className="w-full border-2 border-black p-2 rounded-lg font-bold"
+                  placeholder="Additional size"
+                />
+              </div>
+            )}
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {renderSideSpecs("front")}
+            {renderSideSpecs("back")}
+          </div>
+        </div>
       )}
 
-      <div className="flex justify-end space-x-4 pt-4">
+      {/* Basic Info */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {[
+          { field: "name", label: "Product Name" },
+          { field: "sku", label: "SKU" },
+          { field: "code", label: "Product Code" },
+          { field: "company_code", label: "Company Code" },
+          { field: "cost_price", label: "Cost Price ($)" },
+          { field: "selling_price", label: "Selling Price (Rs)" },
+        ].map(({ field, label }) => (
+          <div key={field} className="space-y-1">
+            <label className="text-xs font-black uppercase">{label}</label>
+            <input
+              name={field}
+              value={(formData as any)[field]}
+              onChange={handleChange}
+              className="w-full border-2 border-black p-3 rounded-xl font-bold"
+            />
+          </div>
+        ))}
+      </div>
+
+      <div className="flex justify-end space-x-4 pt-6 border-t-4 border-black">
         <button
           type="button"
           onClick={onCancel}
-          className="px-6 py-4 border-2 border-gray-300 text-black font-bold rounded-xl hover:bg-gray-100 transition-colors uppercase tracking-wide"
-          disabled={isLoading}
+          className="px-6 py-3 border-2 border-black font-black rounded-xl uppercase hover:bg-gray-100 transition-all"
         >
           Cancel
         </button>
         <button
           type="submit"
-          disabled={isLoading || !productType}
-          className="px-8 py-4 bg-blue-600 text-white font-black rounded-xl hover:bg-blue-700 transition-all uppercase tracking-wide disabled:opacity-50"
+          disabled={isLoading}
+          className="px-10 py-3 bg-black text-white font-black rounded-xl uppercase shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:shadow-none transition-all disabled:opacity-50"
         >
-          {isLoading ? 'Saving...' : 'Save Product'}
+          {isLoading ? "Saving..." : "Update Product"}
         </button>
       </div>
     </form>

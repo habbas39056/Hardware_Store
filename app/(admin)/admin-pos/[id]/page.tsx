@@ -13,6 +13,7 @@ import {
   XCircle,
   AlertCircle,
 } from "lucide-react";
+import DownloadReceiptButton from "@/components/DownloadReceiptButton";
 
 export default async function POReviewPage({
   params,
@@ -35,8 +36,17 @@ export default async function POReviewPage({
     .select(
       `
       *,
+      po_number,
+      priority,
       purchase_order_items (
-        *,
+        id,
+        po_id,
+        product_id,
+        product_name,
+        requested_qty,
+        approved_qty,
+        received_qty,
+        vendor_price,
         products ( name, image_url, sku, current_stock )
       ),
       profiles:created_by ( full_name )
@@ -119,16 +129,27 @@ export default async function POReviewPage({
                 </h1>
               </div>
               <p className="text-slate-400 font-bold font-mono text-sm uppercase tracking-wider ml-1">
-                ID: {po.id}
+                PO: {po.po_number || po.id}
               </p>
             </div>
 
-            {/* Status Badge */}
-            <div
-              className={`px-5 py-3 rounded-xl border-2 flex items-center gap-3 font-black uppercase tracking-wide ${statusStyle.bg} ${statusStyle.textCol} ${statusStyle.border}`}
-            >
-              {statusStyle.icon}
-              {statusStyle.text}
+            {/* Download Button and Status Badge */}
+            <div className="flex flex-col sm:flex-row gap-3">
+              <DownloadReceiptButton id={po.id} type="po">
+                <div className="px-5 py-3 rounded-xl border-2 bg-white hover:bg-gray-50 text-slate-900 font-black uppercase tracking-wide cursor-pointer">
+                  <span className="flex items-center gap-3">
+                    <FileText size={18} strokeWidth={2.5} />
+                    Download Receipt
+                  </span>
+                </div>
+              </DownloadReceiptButton>
+
+              <div
+                className={`px-5 py-3 rounded-xl border-2 flex items-center gap-3 font-black uppercase tracking-wide ${statusStyle.bg} ${statusStyle.textCol} ${statusStyle.border}`}
+              >
+                {statusStyle.icon}
+                {statusStyle.text}
+              </div>
             </div>
           </div>
 
@@ -172,6 +193,28 @@ export default async function POReviewPage({
                 </p>
                 <p className="font-bold text-slate-900 font-mono">
                   {po.store_id.substring(0, 8)}...
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-4">
+              <div className={`h-12 w-12 rounded-xl flex items-center justify-center border ${
+                po.priority === "high"
+                  ? "bg-red-100 text-red-800 border-red-200"
+                  : "bg-green-100 text-green-800 border-green-200"
+              }`}>
+                {po.priority === "high" ? "🔥" : "✅"}
+              </div>
+              <div>
+                <p className="text-xs font-black text-slate-400 uppercase tracking-wider">
+                  Priority
+                </p>
+                <p className={`font-bold ${
+                  po.priority === "high"
+                    ? "text-red-600"
+                    : "text-green-600"
+                }`}>
+                  {po.priority.toUpperCase()}
                 </p>
               </div>
             </div>

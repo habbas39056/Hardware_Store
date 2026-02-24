@@ -4,7 +4,7 @@ import { Product } from "@/types/supabase";
 import { Button } from "@/components/ui/button";
 import { Plus, AlertCircle } from "lucide-react";
 import Link from "next/link";
-import InventoryList from "@/components/products/InventoryList";
+import InventoryList from "@/src/components/products/InventoryList";
 
 export default async function InventoryPage() {
   // 1. Initialize Supabase Client (Server-side)
@@ -73,7 +73,7 @@ export default async function InventoryPage() {
 
   // 7. Calculate Stats for the Dashboard
   const productsWithImages = products.filter((p) => {
-    // Check main image_url or nested front_image_url in specifications
+    // Check main image_url or nested image URLs in specifications
     if (p.image_url) return true;
 
     try {
@@ -81,7 +81,15 @@ export default async function InventoryPage() {
         typeof p.specifications === "string"
           ? JSON.parse(p.specifications)
           : p.specifications;
-      return !!specs?.front_image_url;
+
+      // Check for various image URL fields that could exist in specifications
+      return !!(
+        specs?.front_image_url ||
+        specs?.back_image_url ||
+        specs?.shiny_finish_image_url ||
+        specs?.textured_finish_image_url ||
+        specs?.image_url
+      );
     } catch (e) {
       return false;
     }
@@ -91,14 +99,14 @@ export default async function InventoryPage() {
 
   // 8. Render UI
   return (
-    <div className="p-8 max-w-7xl mx-auto min-h-screen bg-gray-50">
+    <div className="p-4 md:p-8 max-w-7xl mx-auto min-h-screen bg-gray-50">
       {/* Header Section */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 border-b-2 border-gray-200 pb-6 gap-4">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 md:mb-10 border-b-2 border-gray-200 pb-4 md:pb-6 gap-4">
         <div>
           <h1 className="text-5xl font-black text-black uppercase tracking-tighter">
             MY INVENTORY
           </h1>
-          <p className="text-gray-500 font-bold mt-2 text-lg">
+          <p className="text-black font-bold mt-2 text-base md:text-lg">
             Manage your store stock and details.
           </p>
         </div>
@@ -118,37 +126,37 @@ export default async function InventoryPage() {
       <InventoryList initialProducts={products} />
 
       {/* Summary / Stats Section */}
-      <div className="mt-12 bg-black rounded-2xl shadow-2xl p-8 text-white">
-        <h2 className="text-2xl font-black uppercase tracking-tight mb-6 border-b border-gray-800 pb-4">
+      <div className="mt-8 md:mt-12 bg-black rounded-2xl shadow-2xl p-4 md:p-8 text-white">
+        <h2 className="text-xl md:text-2xl font-black uppercase tracking-tight mb-4 md:mb-6 border-b border-gray-800 pb-2 md:pb-4">
           Inventory Overview
         </h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
           {/* Total Products Card */}
-          <div className="bg-gray-900 p-6 rounded-xl border border-gray-800">
-            <div className="text-4xl font-black text-blue-400">
+          <div className="bg-gray-900 p-4 md:p-6 rounded-xl border border-gray-800">
+            <div className="text-2xl md:text-4xl font-black text-blue-400">
               {products.length}
             </div>
-            <div className="text-sm font-bold text-gray-400 uppercase tracking-wider mt-1">
+            <div className="text-xs md:text-sm font-bold text-white uppercase tracking-wider mt-1">
               Total Products
             </div>
           </div>
 
           {/* With Images Card */}
-          <div className="bg-gray-900 p-6 rounded-xl border border-gray-800">
-            <div className="text-4xl font-black text-green-400">
+          <div className="bg-gray-900 p-4 md:p-6 rounded-xl border border-gray-800">
+            <div className="text-2xl md:text-4xl font-black text-green-400">
               {productsWithImages}
             </div>
-            <div className="text-sm font-bold text-gray-400 uppercase tracking-wider mt-1">
+            <div className="text-xs md:text-sm font-bold text-white uppercase tracking-wider mt-1">
               With Images
             </div>
           </div>
 
           {/* Missing Images Card */}
-          <div className="bg-gray-900 p-6 rounded-xl border border-gray-800">
-            <div className="text-4xl font-black text-red-400">
+          <div className="bg-gray-900 p-4 md:p-6 rounded-xl border border-gray-800">
+            <div className="text-2xl md:text-4xl font-black text-red-400">
               {productsWithoutImages}
             </div>
-            <div className="text-sm font-bold text-gray-400 uppercase tracking-wider mt-1">
+            <div className="text-xs md:text-sm font-bold text-white uppercase tracking-wider mt-1">
               Missing Images
             </div>
           </div>

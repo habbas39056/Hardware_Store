@@ -3,6 +3,10 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { createPO } from "@/app/actions/po-actions";
+import {
+  createPOWithVendor,
+  CreatePOWithVendorInput,
+} from "@/app/actions/create-po-with-vendor";
 import { ServerActionResponse } from "@/types/supabase";
 import {
   Search,
@@ -47,19 +51,21 @@ export default function CreatePOPage() {
   const [selectedProduct, setSelectedProduct] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [notes, setNotes] = useState("");
+  const [priority, setPriority] = useState("low");
 
-  // Fetch products
+  // Fetch products only
   useEffect(() => {
-    const fetchProducts = async () => {
+    const fetchData = async () => {
+      // Fetch products
       try {
-        const response = await fetch(
-          `/api/products?search=${encodeURIComponent(searchQuery)}`
+        const productResponse = await fetch(
+          `/api/products?search=${encodeURIComponent(searchQuery)}`,
         );
-        const data = await response.json();
-        if (data.success) {
-          setProducts(data.products);
+        const productData = await productResponse.json();
+        if (productData.success) {
+          setProducts(productData.products);
         } else {
-          setError(data.error || "Failed to fetch products");
+          setError(productData.error || "Failed to fetch products");
         }
       } catch (err) {
         setError("Error fetching products");
@@ -67,7 +73,7 @@ export default function CreatePOPage() {
     };
 
     const timeoutId = setTimeout(() => {
-      fetchProducts();
+      fetchData();
     }, 300);
 
     return () => clearTimeout(timeoutId);
@@ -91,7 +97,7 @@ export default function CreatePOPage() {
     }
 
     const existingItemIndex = poItems.findIndex(
-      (item) => item.productId === selectedProduct
+      (item) => item.productId === selectedProduct,
     );
     if (existingItemIndex >= 0) {
       const updatedItems = [...poItems];
@@ -121,16 +127,16 @@ export default function CreatePOPage() {
     if (newQuantity <= 0) return;
     setPoItems(
       poItems.map((item) =>
-        item.id === id ? { ...item, requestedQuantity: newQuantity } : item
-      )
+        item.id === id ? { ...item, requestedQuantity: newQuantity } : item,
+      ),
     );
   };
 
+  // Inside your handleSubmit function
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
-    setSuccess(null);
 
     if (poItems.length === 0) {
       setError("Please add at least one item to the purchase order");
@@ -139,33 +145,35 @@ export default function CreatePOPage() {
     }
 
     try {
-      const formData = new FormData();
-      formData.append("notes", notes);
+      const input: CreatePOWithVendorInput = {
+        notes: notes || undefined,
+        items: poItems.map((item) => ({
+          product_id: item.productId,
+          requested_quantity: item.requestedQuantity,
+        })),
+        priority: priority || "low",
+      };
 
-      poItems.forEach((item, index) => {
-        formData.append(`items[${index}][product_id]`, item.productId);
-        formData.append(
-          `items[${index}][requested_quantity]`,
-          item.requestedQuantity.toString()
-        );
-      });
-
-      const result: ServerActionResponse = await createPO(formData);
+      const result = await createPOWithVendor(input);
 
       if (result.success) {
-        setSuccess(result.message || "Purchase order created successfully");
+        setSuccess("Order placed successfully!");
+
+        // IMPORTANT: Clear local state immediately to prevent duplicate submissions
         setPoItems([]);
         setNotes("");
+        setPriority("low");
+
+        // Small delay so user sees the success message before redirecting
         setTimeout(() => {
           router.push("/pos");
-        }, 2000);
+          router.refresh(); // Refresh to show the new PO number from the DB
+        }, 1500);
       } else {
-        setError(result.error || "Failed to create purchase order");
+        setError(result.error || "Failed to create order");
       }
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "An unknown error occurred"
-      );
+      setError("An unexpected error occurred");
     } finally {
       setLoading(false);
     }
@@ -266,7 +274,7 @@ export default function CreatePOPage() {
                   <option value="">-- CHOOSE ITEM --</option>
                   {products
                     .filter(
-                      (p) => !poItems.some((item) => item.productId === p.id)
+                      (p) => !poItems.some((item) => item.productId === p.id),
                     )
                     .map((product) => (
                       <option
@@ -347,8 +355,45 @@ export default function CreatePOPage() {
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Optional notes for the admin..."
                 rows={4}
-                className="w-full p-4 border-2 border-gray-200 rounded-xl focus:border-black focus:ring-0 outline-none font-medium resize-none"
+                className="w-full p-4 border-2 border-gray-200 text-black rounded-xl focus:border-black focus:ring-0 outline-none font-medium resize-none"
               />
+            </div>
+
+            {/* Priority Selection */}
+            <div className="bg-white p-6 rounded-3xl shadow-sm border-2 border-gray-200">
+              <div className="flex items-center gap-2 mb-4">
+                <Package
+                  className="text-blue-600"
+                  size={24}
+                  strokeWidth={2.5}
+                />
+                <h2 className="text-xl font-black text-slate-900 uppercase">
+                  Priority
+                </h2>
+              </div>
+
+              <div className="mb-4">
+                <label
+                  htmlFor="priority-select"
+                  className="block text-sm font-bold text-slate-700 uppercase tracking-wider mb-2"
+                >
+                  Set Priority
+                </label>
+                <select
+                  id="priority-select"
+                  value={priority}
+                  onChange={(e) => setPriority(e.target.value)}
+                  className="w-full px-4 py-4 border-2 border-gray-200 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-slate-900 bg-white cursor-pointer"
+                >
+                  <option value="low">Low Priority</option>
+                  <option value="high">High Priority</option>
+                </select>
+              </div>
+
+              <div className="text-xs text-slate-500">
+                High priority orders will appear at the top of the admin
+                dashboard
+              </div>
             </div>
           </div>
 
@@ -380,7 +425,7 @@ export default function CreatePOPage() {
                   <div className="space-y-3">
                     {poItems.map((item) => {
                       const product = products.find(
-                        (p) => p.id === item.productId
+                        (p) => p.id === item.productId,
                       );
                       return (
                         <div
@@ -416,7 +461,7 @@ export default function CreatePOPage() {
                               onClick={() =>
                                 handleQuantityChange(
                                   item.id,
-                                  item.requestedQuantity - 1
+                                  item.requestedQuantity - 1,
                                 )
                               }
                               disabled={item.requestedQuantity <= 1}
@@ -432,7 +477,7 @@ export default function CreatePOPage() {
                               onClick={() =>
                                 handleQuantityChange(
                                   item.id,
-                                  item.requestedQuantity + 1
+                                  item.requestedQuantity + 1,
                                 )
                               }
                               className="h-7 w-7 flex items-center justify-center rounded bg-black text-white hover:bg-slate-800 transition-colors"

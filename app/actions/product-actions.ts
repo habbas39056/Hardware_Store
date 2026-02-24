@@ -3,29 +3,47 @@
 import { createClient } from "@/lib/supabase/server";
 import { ServerActionResponse } from "@/types/supabase";
 
-export async function addProduct(formData: FormData): Promise<ServerActionResponse> {
+// Helper function to check if a product already has the required image based on type
+async function getProductImageInfo(
+  product_type: string,
+  parsedSpecs: any,
+  hasNewUpload: boolean
+) {
+  if (hasNewUpload) {
+    return true;
+  }
+
+  if (product_type === "hardware") {
+    return parsedSpecs?.image_url || null;
+  } else if (product_type === "sheet") {
+    return (
+      (parsedSpecs?.shiny_finish_image_url &&
+        parsedSpecs?.textured_finish_image_url) ||
+      null
+    );
+  }
+  return null;
+}
+
+export async function addProduct(
+  formData: FormData
+): Promise<ServerActionResponse> {
   try {
     const supabase = await createClient();
 
-    // 1. Get User & Store ID
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    if (!user) {
-      return { success: false, error: "Not authenticated" };
-    }
+    if (!user) return { success: false, error: "Not authenticated" };
 
-    const { data: profile, error: profileError } = await supabase
+    const { data: profile } = await supabase
       .from("profiles")
       .select("store_id")
       .eq("id", user.id)
       .single();
 
-    if (profileError || !profile?.store_id) {
-      return { success: false, error: "No store linked to user" };
-    }
+    if (!profile?.store_id) return { success: false, error: "No store linked" };
 
-    // 2. Extract Data
     const name = formData.get("name") as string;
     const price = formData.get("price") as string;
     const stock = formData.get("stock") as string;
@@ -34,53 +52,33 @@ export async function addProduct(formData: FormData): Promise<ServerActionRespon
     const frontImageFile = formData.get("front_image") as File | null;
     const backImageFile = formData.get("back_image") as File | null;
 
-    // 3. Upload Images (If they exist)
     let frontImageUrl: string | null = null;
     let backImageUrl: string | null = null;
 
-    // Upload front image if provided
     if (frontImageFile && frontImageFile.size > 0) {
       const fileExt = frontImageFile.name.split(".").pop();
       const filePath = `${Date.now()}_front.${fileExt}`;
-
-      const { error: uploadError } = await supabase.storage
+      await supabase.storage
         .from("product-images")
         .upload(filePath, frontImageFile);
-
-      if (uploadError) {
-        return { success: false, error: "Front image upload failed: " + uploadError.message };
-      }
-
-      // Get Public URL
       const {
         data: { publicUrl },
       } = supabase.storage.from("product-images").getPublicUrl(filePath);
-
       frontImageUrl = publicUrl;
     }
 
-    // Upload back image if provided
     if (backImageFile && backImageFile.size > 0) {
       const fileExt = backImageFile.name.split(".").pop();
       const filePath = `${Date.now()}_back.${fileExt}`;
-
-      const { error: uploadError } = await supabase.storage
+      await supabase.storage
         .from("product-images")
         .upload(filePath, backImageFile);
-
-      if (uploadError) {
-        return { success: false, error: "Back image upload failed: " + uploadError.message };
-      }
-
-      // Get Public URL
       const {
         data: { publicUrl },
       } = supabase.storage.from("product-images").getPublicUrl(filePath);
-
       backImageUrl = publicUrl;
     }
 
-    // 4. Insert into DB
     const { error: dbError } = await supabase.from("products").insert({
       store_id: profile.store_id,
       name,
@@ -92,41 +90,36 @@ export async function addProduct(formData: FormData): Promise<ServerActionRespon
       back_image_url: backImageUrl,
     });
 
-    if (dbError) {
-      return { success: false, error: "Database insert failed: " + dbError.message };
-    }
+    if (dbError)
+      return { success: false, error: "Database error: " + dbError.message };
 
-    // For this action, we want to redirect on success, but since we're returning a response object,
-    // we can't redirect directly. The calling component would need to handle the redirect.
-    // However, for consistency with existing patterns, we could return success and let the UI handle redirect.
     return { success: true, message: "Product added successfully" };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : "Unknown error occurred" };
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Unknown error",
+    };
   }
 }
 
-export async function createProduct(formData: FormData): Promise<ServerActionResponse> {
+export async function createProduct(
+  formData: FormData
+): Promise<ServerActionResponse> {
   try {
     const supabase = await createClient();
 
-    // Get user to verify authentication
-    const { data: { user }, error: userError } = await supabase.auth.getUser();
-    if (userError || !user) {
-      return { success: false, error: "Not authenticated" };
-    }
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return { success: false, error: "Not authenticated" };
 
-    // Get user profile to get store_id
-    const { data: profile, error: profileError } = await supabase
+    const { data: profile } = await supabase
       .from("profiles")
       .select("store_id")
       .eq("id", user.id)
       .single();
+    if (!profile?.store_id) return { success: false, error: "No store linked" };
 
-    if (profileError || !profile?.store_id) {
-      return { success: false, error: "No store linked to user" };
-    }
-
-    // Extract data from FormData
     const name = formData.get("name") as string;
     const sku = formData.get("sku") as string;
     const cost_price = formData.get("cost_price") as string;
@@ -134,70 +127,65 @@ export async function createProduct(formData: FormData): Promise<ServerActionRes
     const current_stock = formData.get("current_stock") as string;
     const product_type = formData.get("product_type") as string;
     const company = formData.get("company") as string;
+    const company_code = formData.get("company_code") as string;
+    const code = formData.get("code") as string;
     const category = formData.get("category") as string;
     const warehouse = formData.get("warehouse") as string;
     const specifications = formData.get("specifications") as string;
 
-    // Handle image uploads
-    let parsedSpecs = null;
-    if (specifications) {
-      try {
-        parsedSpecs = JSON.parse(specifications);
-      } catch (e) {
-        return { success: false, error: "Invalid specifications format: " + (e as Error).message };
-      }
-    }
+    let parsedSpecs = specifications ? JSON.parse(specifications) : {};
 
-    // Handle image uploads
-    let frontImageUrl: string | null = null;
-    let backImageUrl: string | null = null;
-
+    // 1. Image Upload Logic
+    const mainImageFile = formData.get("main_image") as File | null;
     const frontImageFile = formData.get("front_image") as File | null;
     const backImageFile = formData.get("back_image") as File | null;
 
-    // Upload front image if provided
-    if (frontImageFile && frontImageFile.size > 0) {
-      const fileExt = frontImageFile.name.split(".").pop();
-      const filePath = `${Date.now()}_front.${fileExt}`;
+    let mainImageUrl: string | null = null;
 
-      const { error: uploadError } = await supabase.storage
+    if (mainImageFile && mainImageFile.size > 0) {
+      const filePath = `${Date.now()}_main.${mainImageFile.name
+        .split(".")
+        .pop()}`;
+      await supabase.storage
+        .from("product-images")
+        .upload(filePath, mainImageFile);
+      const {
+        data: { publicUrl },
+      } = supabase.storage.from("product-images").getPublicUrl(filePath);
+      mainImageUrl = publicUrl;
+    }
+
+    if (frontImageFile && frontImageFile.size > 0) {
+      const filePath = `${Date.now()}_front.${frontImageFile.name
+        .split(".")
+        .pop()}`;
+      await supabase.storage
         .from("product-images")
         .upload(filePath, frontImageFile);
-
-      if (uploadError) {
-        return { success: false, error: "Front image upload failed: " + uploadError.message };
-      }
-
-      // Get Public URL
       const {
         data: { publicUrl },
       } = supabase.storage.from("product-images").getPublicUrl(filePath);
-
-      frontImageUrl = publicUrl;
+      // For Sheets and Wood, front image is stored in specs as shiny finish
+      if (product_type === "sheet" || product_type === "wood")
+        parsedSpecs.shiny_finish_image_url = publicUrl;
+      else mainImageUrl = publicUrl;
     }
 
-    // Upload back image if provided
     if (backImageFile && backImageFile.size > 0) {
-      const fileExt = backImageFile.name.split(".").pop();
-      const filePath = `${Date.now()}_back.${fileExt}`;
-
-      const { error: uploadError } = await supabase.storage
+      const filePath = `${Date.now()}_back.${backImageFile.name
+        .split(".")
+        .pop()}`;
+      await supabase.storage
         .from("product-images")
         .upload(filePath, backImageFile);
-
-      if (uploadError) {
-        return { success: false, error: "Back image upload failed: " + uploadError.message };
-      }
-
-      // Get Public URL
       const {
         data: { publicUrl },
       } = supabase.storage.from("product-images").getPublicUrl(filePath);
-
-      backImageUrl = publicUrl;
+      // For Sheets and Wood, back image is stored in specs as textured finish
+      if (product_type === "sheet" || product_type === "wood")
+        parsedSpecs.textured_finish_image_url = publicUrl;
     }
 
-    // Create the product data object
     const productData: any = {
       store_id: profile.store_id,
       name,
@@ -205,234 +193,147 @@ export async function createProduct(formData: FormData): Promise<ServerActionRes
       cost_price: cost_price ? parseFloat(cost_price) : null,
       selling_price: parseFloat(selling_price),
       current_stock: parseInt(current_stock),
-      product_type: product_type || null,
-      company: company || null,
-      category: category || null,
-      warehouse: warehouse || null,
+      product_type,
+      company,
+      company_code,
+      code,
+      category,
+      warehouse,
+      image_url: mainImageUrl,
+      specifications: parsedSpecs,
     };
 
-    // Handle image URLs based on product type
-    if (product_type === 'wooden_sheet' && parsedSpecs) {
-      // For wooden sheets, store front/back image URLs inside specifications
-      if (!parsedSpecs) {
-        parsedSpecs = {};
-      }
-      if (frontImageUrl) {
-        parsedSpecs.front_image_url = frontImageUrl;
-      }
-      if (backImageUrl) {
-        parsedSpecs.back_image_url = backImageUrl;
-      }
-      productData.specifications = parsedSpecs;
-    } else {
-      // For hardware items and other products, use regular image_url field
-      if (frontImageUrl) {
-        productData.image_url = frontImageUrl; // Using image_url as main image
-      }
-      if (backImageUrl) {
-        productData.back_image_url = backImageUrl; // Using back_image_url for back image
-      }
-      if (parsedSpecs) {
-        productData.specifications = parsedSpecs;
-      }
-    }
+    const { error: dbError } = await supabase
+      .from("products")
+      .insert([productData]);
+    if (dbError) return { success: false, error: dbError.message };
 
-    // Insert the product
-    const { error: dbError } = await supabase.from("products").insert([productData]);
-
-    if (dbError) {
-      return { success: false, error: "Database insert failed: " + dbError.message };
-    }
-
-    return { success: true, message: "Product added successfully" };
+    return { success: true };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : "Unknown error occurred" };
+    return { success: false, error: "Error creating product" };
   }
 }
 
-export async function updateProduct(formData: FormData): Promise<ServerActionResponse> {
+export async function updateProduct(
+  formData: FormData
+): Promise<ServerActionResponse> {
   try {
     const supabase = await createClient();
 
-    // 1. Get User & Store ID
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    if (!user) {
-      return { success: false, error: "Not authenticated" };
-    }
+    if (!user) return { success: false, error: "Not authenticated" };
 
-    const { data: profile, error: profileError } = await supabase
+    const { data: profile } = await supabase
       .from("profiles")
       .select("role, store_id")
       .eq("id", user.id)
       .single();
+    if (!profile) return { success: false, error: "No profile" };
 
-    if (profileError || !profile) {
-      return { success: false, error: "No profile found for user" };
-    }
-
-    // 2. Extract Data
     const productId = formData.get("id") as string;
     const name = formData.get("name") as string;
     const sku = formData.get("sku") as string;
     const costPrice = formData.get("cost_price") as string;
     const sellingPrice = formData.get("selling_price") as string;
     const currentStock = formData.get("current_stock") as string;
-    const frontImageFile = formData.get("front_image") as File | null;
-    const backImageFile = formData.get("back_image") as File | null;
+    const productType = formData.get("product_type") as string;
+    const specifications = formData.get("specifications") as string;
 
-    // 3. Check if user has permission to update this product
-    // Admins can update any product; store users can only update their own products
-    let hasPermission = false;
-    if (profile.role === "admin") {
-      hasPermission = true;
-    } else if (profile.role === "store_user") {
-      // Check if product belongs to user's store
-      const { data: product, error: productError } = await supabase
-        .from("products")
-        .select("store_id")
-        .eq("id", productId)
-        .single();
+    let parsedSpecs = specifications ? JSON.parse(specifications) : {};
 
-      if (productError || !product) {
-        return { success: false, error: "Product not found" };
-      }
-
-      hasPermission = product.store_id === profile.store_id;
+    // 1. Handle Restock Logic Consistency for Hardware
+    if (productType === "hardware" && parsedSpecs.units) {
+      parsedSpecs.units.total_pieces = parseInt(currentStock);
     }
 
-    if (!hasPermission) {
-      return { success: false, error: "Not authorized to update this product" };
-    }
+    // 2. Handle Image Uploads for Sheets (Front/Back) and Hardware (Main)
+    const mainImage = formData.get("main_image") as File | null;
+    const frontImage = formData.get("front_image") as File | null;
+    const backImage = formData.get("back_image") as File | null;
 
-    // 4. Prepare updates
     const updates: any = {
       name,
       sku: sku || null,
       cost_price: costPrice ? parseFloat(costPrice) : null,
       selling_price: sellingPrice ? parseFloat(sellingPrice) : null,
-      current_stock: currentStock ? parseInt(currentStock) : null,
+      current_stock: parseInt(currentStock),
+      company_code: formData.get("company_code") as string,
+      code: formData.get("code") as string,
     };
 
-    // 5. Upload Front Image (If exists)
-    if (frontImageFile && frontImageFile.size > 0) {
-      const fileExt = frontImageFile.name.split(".").pop();
-      // Use a simpler path to avoid folder issues for now
-      const filePath = `${Date.now()}_front.${fileExt}`;
+    if (mainImage && mainImage.size > 0) {
+      const filePath = `${Date.now()}_main.${mainImage.name.split(".").pop()}`;
+      await supabase.storage.from("product-images").upload(filePath, mainImage);
+      const {
+        data: { publicUrl },
+      } = supabase.storage.from("product-images").getPublicUrl(filePath);
+      updates.image_url = publicUrl;
+    }
 
-      const { error: uploadError } = await supabase.storage
+    if (frontImage && frontImage.size > 0) {
+      const filePath = `${Date.now()}_front.${frontImage.name
+        .split(".")
+        .pop()}`;
+      await supabase.storage
         .from("product-images")
-        .upload(filePath, frontImageFile);
-
-      if (uploadError) {
-        return { success: false, error: "Front image upload failed: " + uploadError.message };
-      }
-
-      // Get Public URL
+        .upload(filePath, frontImage);
       const {
         data: { publicUrl },
       } = supabase.storage.from("product-images").getPublicUrl(filePath);
 
-      updates.front_image_url = publicUrl;
+      if (productType === "sheet" || productType === "wood")
+        parsedSpecs.shiny_finish_image_url = publicUrl;
+      else updates.image_url = publicUrl;
     }
 
-    // 6. Upload Back Image (If exists)
-    if (backImageFile && backImageFile.size > 0) {
-      const fileExt = backImageFile.name.split(".").pop();
-      // Use a simpler path to avoid folder issues for now
-      const filePath = `${Date.now()}_back.${fileExt}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from("product-images")
-        .upload(filePath, backImageFile);
-
-      if (uploadError) {
-        return { success: false, error: "Back image upload failed: " + uploadError.message };
-      }
-
-      // Get Public URL
+    if (backImage && backImage.size > 0) {
+      const filePath = `${Date.now()}_back.${backImage.name.split(".").pop()}`;
+      await supabase.storage.from("product-images").upload(filePath, backImage);
       const {
         data: { publicUrl },
       } = supabase.storage.from("product-images").getPublicUrl(filePath);
 
-      updates.back_image_url = publicUrl;
+      if (productType === "sheet" || productType === "wood")
+        parsedSpecs.textured_finish_image_url = publicUrl;
     }
 
-    // 7. Update in DB
+    // Crucial: Update the specifications column with new image URLs if they were changed
+    updates.specifications = parsedSpecs;
+
     const { error: dbError } = await supabase
       .from("products")
       .update(updates)
       .eq("id", productId);
+    if (dbError)
+      return { success: false, error: "Update failed: " + dbError.message };
 
-    if (dbError) {
-      return { success: false, error: "Database update failed: " + dbError.message };
-    }
-
-    return { success: true, message: "Product updated successfully" };
+    return { success: true };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : "Unknown error occurred" };
+    return { success: false, error: "Unknown error" };
   }
 }
 
-export async function deleteProduct(productId: string): Promise<ServerActionResponse> {
+export async function deleteProduct(
+  productId: string
+): Promise<ServerActionResponse> {
   try {
     const supabase = await createClient();
-
-    // 1. Get User & Store ID
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    if (!user) {
-      return { success: false, error: "Not authenticated" };
-    }
+    if (!user) return { success: false, error: "Not authenticated" };
 
-    const { data: profile, error: profileError } = await supabase
-      .from("profiles")
-      .select("role, store_id")
-      .eq("id", user.id)
-      .single();
-
-    if (profileError || !profile) {
-      return { success: false, error: "No profile found for user" };
-    }
-
-    // 2. Check if user has permission to delete this product
-    // Admins can delete any product; store users can only delete their own products
-    let hasPermission = false;
-    if (profile.role === "admin") {
-      hasPermission = true;
-    } else if (profile.role === "store_user") {
-      // Check if product belongs to user's store
-      const { data: product, error: productError } = await supabase
-        .from("products")
-        .select("store_id")
-        .eq("id", productId)
-        .single();
-
-      if (productError || !product) {
-        return { success: false, error: "Product not found" };
-      }
-
-      hasPermission = product.store_id === profile.store_id;
-    }
-
-    if (!hasPermission) {
-      return { success: false, error: "Not authorized to delete this product" };
-    }
-
-    // 3. Delete the product
     const { error: dbError } = await supabase
       .from("products")
       .delete()
       .eq("id", productId);
+    if (dbError)
+      return { success: false, error: "Delete failed: " + dbError.message };
 
-    if (dbError) {
-      return { success: false, error: "Database delete failed: " + dbError.message };
-    }
-
-    return { success: true, message: "Product deleted successfully" };
+    return { success: true };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : "Unknown error occurred" };
+    return { success: false, error: "Error deleting product" };
   }
 }

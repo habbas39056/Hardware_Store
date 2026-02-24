@@ -1,139 +1,162 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import { Product } from '@/types/supabase';
-import ProductCard from '@/components/products/ProductCard';
+import React, { useState, useEffect } from "react";
+import { Product } from "@/types/supabase";
+import ProductCard from "@/src/components/products/ProductCard";
+import { deleteProduct } from "@/app/actions/product-actions";
+import { Trash2, Search } from "lucide-react";
 
 interface InventoryListProps {
   initialProducts?: Product[];
   onProductUpdate?: (product: Product) => void;
 }
 
-export default function InventoryList({ initialProducts = [], onProductUpdate }: InventoryListProps) {
-  const [activeTab, setActiveTab] = useState<'all' | 'hardware' | 'wooden_sheet'>('all');
+export default function InventoryList({
+  initialProducts = [],
+  onProductUpdate,
+}: InventoryListProps) {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeTab, setActiveTab] = useState<"all" | "hardware" | "sheet" | "pvc" | "wood">(
+    "all"
+  );
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [loading, setLoading] = useState(false);
 
-  // Filter products based on active tab
-  const filteredProducts = products.filter(product => {
-    if (activeTab === 'all') return true;
-    return product.product_type === activeTab;
+  // Filter products based on active tab and search query
+  const filteredProducts = products.filter((product) => {
+    // 1. Filter by Tab
+    if (activeTab !== "all" && product.product_type !== activeTab) return false;
+
+    // 2. Filter by Search Query
+    if (searchQuery) {
+      const query = searchQuery.toLowerCase();
+      const nameMatch = product.name.toLowerCase().includes(query);
+      const codeMatch = product.code?.toLowerCase().includes(query);
+      const companyCodeMatch = product.company_code?.toLowerCase().includes(query);
+
+      return nameMatch || codeMatch || companyCodeMatch;
+    }
+
+    return true;
   });
 
-  // Group products by type for display
-  const hardwareItems = products.filter(product => product.product_type === 'hardware');
-  const woodenSheetItems = products.filter(product => product.product_type === 'wooden_sheet');
+  const hardwareCount = products.filter(
+    (p) => p.product_type === "hardware"
+  ).length;
+  const sheetCount = products.filter((p) => p.product_type === "sheet").length;
+  const pvcCount = products.filter((p) => p.product_type === "pvc").length;
+  const woodCount = products.filter((p) => p.product_type === "wood").length;
 
-  // Load products if initialProducts is empty
+  // Load products
   useEffect(() => {
     if (initialProducts.length === 0) {
       loadProducts();
     } else {
       setProducts(initialProducts);
     }
-  }, [initialProducts, activeTab]);
+  }, [initialProducts]);
 
   const loadProducts = async () => {
     setLoading(true);
     try {
-      // Build query params based on active tab
-      let url = '/api/products';
-      const params = new URLSearchParams();
-
-      if (activeTab !== 'all') {
-        params.set('product_type', activeTab);
-      }
-
-      if (params.toString()) {
-        url += '?' + params.toString();
-      }
-
-      const response = await fetch(url);
+      const response = await fetch("/api/products");
       const data = await response.json();
-
       if (data.success) {
         setProducts(data.products || []);
       }
     } catch (error) {
-      console.error('Error loading products:', error);
+      console.error("Error loading products:", error);
     } finally {
       setLoading(false);
     }
   };
 
   const handleProductUpdated = (updatedProduct: Product) => {
-    setProducts(prev =>
-      prev.map(product =>
+    setProducts((prev) =>
+      prev.map((product) =>
         product.id === updatedProduct.id ? updatedProduct : product
       )
     );
     onProductUpdate?.(updatedProduct);
+    // Refresh to ensure we get latest URLs from DB if needed
+    loadProducts();
+  };
+
+  const handleDeleteProduct = async (productId: string) => {
+    if (!confirm("Confirm Delete?")) return;
+
+    try {
+      const result = await deleteProduct(productId);
+      if (result.success) {
+        setProducts((prev) => prev.filter((p) => p.id !== productId));
+      } else {
+        alert("Cannot delete product with existing sales.");
+      }
+    } catch (error) {
+      alert("Error deleting product.");
+    }
   };
 
   return (
-    <div className="w-full">
-      {/* Tab Navigation */}
-      <div className="flex border-b border-gray-200 mb-6">
-        <button
-          className={`px-4 py-3 font-bold text-lg capitalize ${
-            activeTab === 'all'
-              ? 'text-black border-b-2 border-black'
-              : 'text-gray-500 hover:text-black'
-          }`}
-          onClick={() => setActiveTab('all')}
-        >
-          All Products ({products.length})
-        </button>
-        <button
-          className={`px-4 py-3 font-bold text-lg capitalize ${
-            activeTab === 'hardware'
-              ? 'text-black border-b-2 border-black'
-              : 'text-gray-500 hover:text-black'
-          }`}
-          onClick={() => setActiveTab('hardware')}
-        >
-          Hardware Items ({hardwareItems.length})
-        </button>
-        <button
-          className={`px-4 py-3 font-bold text-lg capitalize ${
-            activeTab === 'wooden_sheet'
-              ? 'text-black border-b-2 border-black'
-              : 'text-gray-500 hover:text-black'
-          }`}
-          onClick={() => setActiveTab('wooden_sheet')}
-        >
-          Wooden Sheets ({woodenSheetItems.length})
-        </button>
+    <div className="w-full space-y-8">
+      {/* Tabs */}
+      <div className="flex border-4 border-black p-1 bg-white rounded-2xl w-fit">
+        {[
+          { id: "all", label: "All Items", count: products.length },
+          { id: "hardware", label: "Hardware", count: hardwareCount },
+          { id: "pvc", label: "PVC", count: pvcCount },
+          { id: "sheet", label: "Sheets", count: sheetCount },
+          { id: "wood", label: "Wood", count: woodCount },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id as any)}
+            className={`px-6 py-3 rounded-xl font-black text-xs uppercase tracking-widest transition-all ${activeTab === tab.id
+              ? "bg-black text-white"
+              : "text-black hover:bg-gray-100"
+              }`}
+          >
+            {tab.label} ({tab.count})
+          </button>
+        ))}
       </div>
 
-      {/* Loading State */}
-      {loading && (
-        <div className="flex justify-center items-center py-12">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black"></div>
-        </div>
-      )}
+      {/* Search Bar */}
+      <div className="relative">
+        <Search
+          className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+          size={20}
+        />
+        <input
+          type="text"
+          placeholder="SEARCH BY NAME, CODE, OR COMPANY CODE..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="w-full pl-12 pr-4 py-4 border-2 border-gray-200 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-lg uppercase tracking-wide placeholder:text-gray-400 text-black"
+        />
+      </div>
 
-      {/* Product Grid */}
-      {!loading && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+      {loading ? (
+        <div className="flex justify-center py-20">
+          <div className="h-12 w-12 border-8 border-black border-t-transparent rounded-full animate-spin"></div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-8">
           {filteredProducts.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              onProductUpdate={handleProductUpdated}
-            />
-          ))}
-        </div>
-      )}
+            <div key={product.id} className="relative group">
+              <button
+                onClick={() => handleDeleteProduct(product.id)}
+                className="absolute -top-3 -right-3 z-20 bg-white text-black border-2 border-black p-2 rounded-full shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] opacity-0 group-hover:opacity-100 transition-all hover:bg-red-500 hover:text-white"
+              >
+                <Trash2 size={20} strokeWidth={3} />
+              </button>
 
-      {/* Empty State */}
-      {!loading && filteredProducts.length === 0 && (
-        <div className="text-center py-12">
-          <p className="text-gray-500 text-lg">
-            {activeTab === 'all'
-              ? 'No products found'
-              : `No ${activeTab.replace('_', ' ')} items found`}
-          </p>
+              <ProductCard
+                product={product}
+                onProductUpdate={handleProductUpdated}
+              />
+            </div>
+          ))}
         </div>
       )}
     </div>

@@ -17,16 +17,23 @@ interface RawSale {
   created_at: string;
   is_admin_sale: boolean;
   is_credit_sale: boolean;
+  is_online_sale: boolean;
+  online_sale_image_url: string | null;
   credit_customer_name: string;
   credit_paid: boolean;
   credit_amount_paid: number;
+  store_id: string;
   // Supabase might return an object OR an array depending on query
   customer: { name: string } | Array<{ name: string }> | null;
   store: { name: string } | Array<{ name: string }> | null;
   items: Array<{
     quantity: number;
     unit_price: number;
-    product: { name: string } | Array<{ name: string }> | null;
+    item_size: string;
+    item_length: string;
+    item_width: string;
+    item_thickness: string;
+    product: { name: string; product_type: string | null } | Array<{ name: string; product_type: string | null }> | null;
   }> | null;
 }
 
@@ -41,15 +48,22 @@ interface Sale {
   created_at: string;
   is_admin_sale: boolean;
   is_credit_sale: boolean;
+  is_online_sale: boolean;
+  online_sale_image_url: string | null;
   credit_customer_name: string;
   credit_paid: boolean;
   credit_amount_paid: number;
+  store_id: string;
   customer: { name: string } | null;
   store: { name: string } | null;
   items: Array<{
     quantity: number;
     unit_price: number;
-    product: { name: string };
+    item_size: string;
+    item_length: string;
+    item_width: string;
+    item_thickness: string;
+    product: { name: string; product_type: string | null };
   }> | null;
 }
 
@@ -104,15 +118,22 @@ export default async function AdminSalesPage({
       created_at,
       is_admin_sale,
       is_credit_sale,
+      is_online_sale,
+      online_sale_image_url,
       credit_customer_name,
       credit_paid,
       credit_amount_paid,
+      store_id,
       customer:customers ( name ),
       store:stores ( name ),
       items:sale_items (
         quantity,
         unit_price,
-        product:products ( name )
+        item_size,
+        item_length,
+        item_width,
+        item_thickness,
+        product:products ( name, product_type )
       )
     `
     )
@@ -133,15 +154,19 @@ export default async function AdminSalesPage({
   }
 
   /* ================= TRANSFORM DATA ================= */
-  // Helper to safely extract name from Object OR Array
+  // Helper to safely extract name and product_type from Object OR Array
   const extractName = (
-    entity: { name: string } | Array<{ name: string }> | null
-  ): { name: string } | null => {
+    entity: { name: string; product_type?: string | null } | Array<{ name: string; product_type?: string | null }> | null
+  ): { name: string; product_type: string | null } | null => {
     if (!entity) return null;
     if (Array.isArray(entity)) {
-      return entity.length > 0 ? { name: entity[0].name } : null;
+      if (entity.length > 0) {
+        const item = entity[0];
+        return { name: item.name, product_type: item.product_type ?? null };
+      }
+      return null;
     }
-    return { name: entity.name };
+    return { name: entity.name, product_type: entity.product_type ?? null };
   };
 
   const allSales: Sale[] = (rawSales as unknown as RawSale[]).map((sale) => ({
@@ -154,9 +179,12 @@ export default async function AdminSalesPage({
     created_at: sale.created_at,
     is_admin_sale: sale.is_admin_sale,
     is_credit_sale: sale.is_credit_sale,
+    is_online_sale: sale.is_online_sale,
+    online_sale_image_url: sale.online_sale_image_url,
     credit_customer_name: sale.credit_customer_name,
     credit_paid: sale.credit_paid,
     credit_amount_paid: sale.credit_amount_paid,
+    store_id: sale.store_id,
     // Use helper to fix array/object issues
     customer: extractName(sale.customer),
     store: extractName(sale.store),
@@ -165,7 +193,11 @@ export default async function AdminSalesPage({
         ? sale.items.map((item) => ({
             quantity: item.quantity,
             unit_price: item.unit_price,
-            product: extractName(item.product) || { name: "Unknown Product" },
+            item_size: item.item_size,
+            item_length: item.item_length,
+            item_width: item.item_width,
+            item_thickness: item.item_thickness,
+            product: extractName(item.product) || { name: "Unknown Product", product_type: null },
           }))
         : null,
   }));

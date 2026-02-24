@@ -150,7 +150,7 @@ export default async function AdminDashboard() {
           <h1 className="text-5xl font-black text-slate-900 uppercase tracking-tighter leading-none">
             Admin Dashboard
           </h1>
-          <p className="text-slate-500 font-bold text-lg mt-2">
+          <p className="text-slate-900 font-bold text-base md:text-lg mt-2">
             System Overview & Management
           </p>
         </div>
@@ -178,7 +178,7 @@ export default async function AdminDashboard() {
           </div>
           <div>
             <div className="text-3xl font-black text-slate-900">Active</div>
-            <p className="text-slate-400 font-bold text-xs uppercase tracking-widest mt-1">
+            <p className="text-slate-900 font-bold text-xs uppercase tracking-widest mt-1">
               System Status
             </p>
           </div>
@@ -195,7 +195,7 @@ export default async function AdminDashboard() {
             <div className="text-4xl font-black text-slate-900">
               {totalStores || 0}
             </div>
-            <p className="text-slate-400 font-bold text-xs uppercase tracking-widest mt-1">
+            <p className="text-slate-900 font-bold text-xs uppercase tracking-widest mt-1">
               Total Stores
             </p>
           </div>
@@ -212,7 +212,7 @@ export default async function AdminDashboard() {
             <div className="text-4xl font-black text-slate-900">
               {totalProducts || 0}
             </div>
-            <p className="text-slate-400 font-bold text-xs uppercase tracking-widest mt-1">
+            <p className="text-slate-900 font-bold text-xs uppercase tracking-widest mt-1">
               Total Products
             </p>
           </div>
@@ -234,7 +234,7 @@ export default async function AdminDashboard() {
             <div className="text-4xl font-black text-slate-900">
               {pendingPOs || 0}
             </div>
-            <p className="text-slate-400 font-bold text-xs uppercase tracking-widest mt-1">
+            <p className="text-slate-900 font-bold text-xs uppercase tracking-widest mt-1">
               Pending Approvals
             </p>
           </div>
@@ -268,7 +268,7 @@ export default async function AdminDashboard() {
                       <div className="flex justify-between items-center">
                         <div>
                           <div className="font-bold text-white">{sale.receipt_number}</div>
-                          <div className="text-xs text-slate-400">
+                          <div className="text-xs text-slate-900">
                             {new Date(sale.created_at).toLocaleDateString()}
                           </div>
                         </div>
@@ -276,7 +276,7 @@ export default async function AdminDashboard() {
                           <div className="font-black text-green-400">
                             Rs {sale.final_amount?.toFixed(2)}
                           </div>
-                          <div className="text-xs text-slate-400 truncate max-w-[100px]">
+                          <div className="text-xs text-slate-900 truncate max-w-[100px]">
                             {sale.customer?.name || 'Cash Sale'}
                           </div>
                         </div>

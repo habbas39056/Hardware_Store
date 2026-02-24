@@ -20,6 +20,8 @@ export default function AddProductForm({ onSuccess, onCancel }: AddProductFormPr
     selling_price: '',
     current_stock: '',
     company: '',
+    company_code: '',
+    code: '',
     category: '',
     warehouse: '',
     // Hardware specific
@@ -68,6 +70,8 @@ export default function AddProductForm({ onSuccess, onCancel }: AddProductFormPr
       formDataToSend.append('current_stock', formData.current_stock);
       formDataToSend.append('product_type', productType);
       formDataToSend.append('company', formData.company);
+      formDataToSend.append('company_code', formData.company_code);
+      formDataToSend.append('code', formData.code);
       formDataToSend.append('category', formData.category);
       formDataToSend.append('warehouse', formData.warehouse);
 
@@ -169,7 +173,7 @@ export default function AddProductForm({ onSuccess, onCancel }: AddProductFormPr
 
             <div className="space-y-2">
               <label className="block text-sm font-extrabold text-black mb-2 uppercase tracking-wider">
-                Cost Price ($)
+                Cost Price (Rs)
               </label>
               <input
                 name="cost_price"
@@ -222,6 +226,32 @@ export default function AddProductForm({ onSuccess, onCancel }: AddProductFormPr
                 value={formData.company}
                 onChange={handleChange}
                 placeholder="Company"
+                className="w-full border-2 border-gray-300 p-4 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-lg text-black placeholder:text-gray-400 transition-colors"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="block text-sm font-extrabold text-black mb-2 uppercase tracking-wider">
+                Company Code
+              </label>
+              <input
+                name="company_code"
+                value={formData.company_code}
+                onChange={handleChange}
+                placeholder="Company Code"
+                className="w-full border-2 border-gray-300 p-4 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-lg text-black placeholder:text-gray-400 transition-colors"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="block text-sm font-extrabold text-black mb-2 uppercase tracking-wider">
+                Code
+              </label>
+              <input
+                name="code"
+                value={formData.code}
+                onChange={handleChange}
+                placeholder="Product Code"
                 className="w-full border-2 border-gray-300 p-4 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-lg text-black placeholder:text-gray-400 transition-colors"
               />
             </div>

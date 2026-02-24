@@ -5,7 +5,7 @@ import { createProductSchema, updateProductSchema } from '@/lib/validations/prod
 const supabase = createClient();
 
 export interface ProductFilter {
-  product_type?: 'hardware' | 'wooden_sheet';
+  product_type?: 'hardware' | 'sheet' | 'wooden_sheet' | 'pvc' | 'wood';
   store_id?: string;
   limit?: number;
   offset?: number;
@@ -133,7 +133,7 @@ export class ProductService {
   /**
    * Get products by type
    */
-  static async getByType(productType: 'hardware' | 'wooden_sheet', storeId: string): Promise<Product[]> {
+  static async getByType(productType: 'hardware' | 'sheet' | 'wooden_sheet' | 'pvc' | 'wood', storeId: string): Promise<Product[]> {
     const { data, error } = await supabase
       .from('products')
       .select('*')

@@ -1,0 +1,362 @@
+import { createClient } from "@/lib/supabase/server";
+import { notFound, redirect } from "next/navigation";
+
+interface SaleWithItems {
+  id: string;
+  receipt_number: string;
+  total_amount: number;
+  discount: number;
+  final_amount: number;
+  payment_type: string;
+  created_at: string;
+  is_admin_sale: boolean;
+  is_credit_sale: boolean;
+  is_online_sale: boolean;
+  online_sale_image_url: string | null;
+  credit_customer_name: string;
+  credit_paid: boolean;
+  credit_amount_paid: number;
+  store_id: string;
+  customer: { name: string } | null;
+  store: { name: string } | null;
+  items: Array<{
+    quantity: number;
+    unit_price: number;
+    item_size: string;
+    item_length: string;
+    item_width: string;
+    item_thickness: string;
+    product: { name: string; product_type: string | null } | null;
+  }> | null;
+}
+
+export default async function PrintAdminReceiptPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role, store_id")
+    .eq("id", user.id)
+    .single();
+
+  if (!profile || profile.role !== "admin") {
+    notFound();
+  }
+
+  const { data: rawSale, error } = await supabase
+    .from("sales")
+    .select(
+      `
+      id, receipt_number, total_amount, discount, final_amount, payment_type, created_at,
+      is_admin_sale, is_credit_sale, is_online_sale, online_sale_image_url, credit_customer_name, credit_paid,
+      credit_amount_paid, store_id,
+      customer:customers (name),
+      store:stores (name),
+      items:sale_items (
+        quantity, unit_price, item_size, item_length, item_width, item_thickness,
+        product:products (name, product_type)
+      )
+    `
+    )
+    .eq("id", id)
+    .single();
+
+  if (error || !rawSale) notFound();
+
+  const sale: SaleWithItems = {
+    ...rawSale,
+    customer: Array.isArray(rawSale.customer)
+      ? rawSale.customer[0]
+      : rawSale.customer,
+    store: Array.isArray(rawSale.store) ? rawSale.store[0] : rawSale.store,
+    items:
+      rawSale.items?.map((item) => ({
+        ...item,
+        product: Array.isArray(item.product) ? item.product[0] : item.product,
+      })) || null,
+  };
+
+  if (profile.role !== "admin" && sale.store_id !== profile.store_id)
+    notFound();
+
+  const receiptHTML = `
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <title>RECEIPT_${sale.receipt_number}</title>
+        <style>
+            * {
+                color: #000 !important;
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
+                -webkit-print-color-adjust: exact;
+            }
+
+            body {
+                font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+                background: #fff;
+                line-height: 1.4;
+            }
+
+            @page {
+                size: 80mm auto;
+                margin: 0;
+            }
+
+            .receipt-box {
+                width: 76mm;
+                margin: 0 auto;
+                padding: 15px;
+                background: white;
+            }
+
+            /* Header Section */
+            .header {
+                text-align: center;
+                margin-bottom: 20px;
+                padding-bottom: 15px;
+                border-bottom: 2px solid #000;
+            }
+
+            .store-name {
+                font-size: 24px;
+                font-weight: 900;
+                text-transform: uppercase;
+                letter-spacing: -1px;
+                margin-bottom: 4px;
+            }
+
+            .store-sub {
+                font-size: 10px;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 2px;
+            }
+
+            /* Meta Info */
+            .meta-section {
+                margin-bottom: 15px;
+                font-size: 11px;
+                text-transform: uppercase;
+            }
+
+            .meta-row {
+                display: flex;
+                justify-content: space-between;
+                margin-bottom: 2px;
+            }
+
+            .label { font-weight: 400; }
+            .value { font-weight: 800; }
+
+            /* Items Table */
+            .items-container {
+                border-top: 1px solid #000;
+                border-bottom: 1px solid #000;
+                padding: 10px 0;
+                margin-bottom: 15px;
+            }
+
+            .item-entry {
+                margin-bottom: 10px;
+                font-size: 12px;
+            }
+
+            .item-main {
+                display: flex;
+                justify-content: space-between;
+                font-weight: 800;
+                text-transform: uppercase;
+            }
+
+            .item-sub {
+                display: flex;
+                justify-content: space-between;
+                font-size: 10px;
+                font-weight: 500;
+                margin-top: 2px;
+            }
+
+            /* Calculations Section */
+            .totals-section {
+                font-size: 12px;
+                margin-bottom: 20px;
+            }
+
+            .total-row {
+                display: flex;
+                justify-content: space-between;
+                margin-bottom: 4px;
+            }
+
+            .grand-total-row {
+                display: flex;
+                justify-content: space-between;
+                margin-top: 8px;
+                padding-top: 8px;
+                border-top: 2px solid #000;
+                font-size: 18px;
+                font-weight: 900;
+            }
+
+            /* Footer Section */
+            .footer {
+                text-align: center;
+                margin-top: 30px;
+            }
+
+            .barcode {
+                font-family: 'Libre Barcode 39', cursive;
+                font-size: 30px;
+                margin-bottom: 5px;
+            }
+
+            .thanks {
+                font-size: 11px;
+                font-weight: 800;
+                text-transform: uppercase;
+                letter-spacing: 1px;
+            }
+
+            .timestamp {
+                font-size: 8px;
+                margin-top: 5px;
+                opacity: 0.8;
+            }
+
+            @media print {
+                .no-print { display: none; }
+                .receipt-box { width: 100%; border: none; }
+            }
+        </style>
+        <link href="https://fonts.googleapis.com/css2?family=Libre+Barcode+39&display=swap" rel="stylesheet">
+    </head>
+    <body>
+        <div class="no-print" style="text-align:center; padding: 20px; background: #f4f4f4; border-bottom: 1px solid #ddd;">
+            <button onclick="window.print()" style="padding: 12px 24px; font-weight: bold; background: #000; color: #fff !important; border: none; cursor: pointer; border-radius: 4px; text-transform: uppercase; letter-spacing: 1px;">
+                Download / Print Receipt
+            </button>
+        </div>
+
+        <div class="receipt-box">
+            <div class="header">
+                <h1 class="store-name">${
+                  sale.store?.name || "HARDWARE STORE"
+                }</h1>
+                <p class="store-sub">Official Sales Receipt</p>
+            </div>
+
+            <div class="meta-section">
+                <div class="meta-row">
+                    <span class="label">Invoice No</span>
+                    <span class="value">#${sale.receipt_number}</span>
+                </div>
+                <div class="meta-row">
+                    <span class="label">Date</span>
+                    <span class="value">${new Date(
+                      sale.created_at
+                    ).toLocaleDateString()}</span>
+                </div>
+                <div class="meta-row">
+                    <span class="label">Time</span>
+                    <span class="value">${new Date(
+                      sale.created_at
+                    ).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}</span>
+                </div>
+                <div class="meta-row">
+                    <span class="label">Customer</span>
+                    <span class="value">${(
+                      sale.credit_customer_name ||
+                      sale.customer?.name ||
+                      "Walk-In"
+                    ).toUpperCase()}</span>
+                </div>
+            </div>
+
+            <div class="items-container">
+                ${sale.items
+                  ?.map(
+                    (item) => `
+                    <div class="item-entry">
+                        <div class="item-main">
+                            <span>${item.product?.name || "UNKNOWN ITEM"}</span>
+                            <span>Rs ${(
+                              item.quantity * item.unit_price
+                            ).toFixed(2)}</span>
+                        </div>
+                        <div class="item-sub">
+                            <span>${
+                              item.quantity
+                            } x Rs ${item.unit_price.toFixed(2)}</span>
+                            <span>${
+                              item.item_size ? `SIZE: ${item.item_size}` : ""
+                            }</span>
+                        </div>
+                    </div>
+                `
+                  )
+                  .join("")}
+            </div>
+
+            <div class="totals-section">
+                <div class="total-row">
+                    <span>Subtotal</span>
+                    <span>Rs ${sale.total_amount.toFixed(2)}</span>
+                </div>
+                ${
+                  sale.discount > 0
+                    ? `
+                <div class="total-row">
+                    <span>Discount</span>
+                    <span>-Rs ${sale.discount.toFixed(2)}</span>
+                </div>
+                `
+                    : ""
+                }
+                <div class="total-row">
+                    <span>Payment Method</span>
+                    <span class="value">${(
+                      sale.payment_type || "CASH"
+                    ).toUpperCase()}</span>
+                </div>
+                
+                <div class="grand-total-row">
+                    <span>TOTAL</span>
+                    <span>Rs ${sale.final_amount.toFixed(2)}</span>
+                </div>
+            </div>
+
+            <div class="footer">
+                <div class="barcode">${sale.receipt_number}</div>
+                <p class="thanks">Thank you for your visit</p>
+                <p class="timestamp">Generated: ${new Date().toLocaleString()}</p>
+            </div>
+        </div>
+
+        <script>
+            window.onload = function() {
+                document.title = "RECEIPT_${sale.receipt_number}";
+                setTimeout(() => { window.print(); }, 500);
+            };
+        </script>
+    </body>
+    </html>
+  `;
+
+  return <div dangerouslySetInnerHTML={{ __html: receiptHTML }} />;
+}

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
 import { Loader2, AlertCircle, ArrowLeft } from "lucide-react";
-import EditProductForm from "@/components/products/EditProductForm";
+import EditProductForm from "@/src/components/products/EditProductForm";
 
 export default function EditProductPage({
   params,
