@@ -34,9 +34,6 @@ const PaymentOutPage = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
-  const [selectedDate, setSelectedDate] = useState<string>(
-    new Date().toLocaleDateString("en-CA") // Format YYYY-MM-DD
-  );
 
   useEffect(() => {
     fetchPaymentLogs();
@@ -44,7 +41,7 @@ const PaymentOutPage = () => {
 
   useEffect(() => {
     filterPayments();
-  }, [searchTerm, payments, selectedDate]);
+  }, [searchTerm, payments]);
 
   const fetchPaymentLogs = async () => {
     try {
@@ -212,7 +209,7 @@ const PaymentOutPage = () => {
         cash_amount: expense.payment_method === 'cash' ? parseFloat(expense.amount) || 0 : 0,
         bank_amount: expense.payment_method !== 'cash' ? parseFloat(expense.amount) || 0 : 0,
         status: "paid", // Expenses are typically paid immediately
-        payment_ref: Expense: ${expense.description || ''}.trim(),
+        payment_ref: `Expense: ${expense.description || ''}`.trim(),
         expected_payment_date: expense.date_spent,
         actual_payment_date: expense.date_spent,
         created_at: expense.created_at,
@@ -238,23 +235,17 @@ const PaymentOutPage = () => {
   };
 
   const filterPayments = () => {
-    let filtered = payments;
-
-    if (selectedDate) {
-      filtered = filtered.filter((p) => {
-        const pDateStr = new Date(p.created_at).toLocaleDateString("en-CA");
-        return pDateStr === selectedDate;
-      });
+    if (!searchTerm) {
+      setFilteredPayments(payments);
+      return;
     }
 
-    if (searchTerm) {
-      filtered = filtered.filter(
-        (payment) =>
-          payment.status.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          payment.payment_ref?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          false,
-      );
-    }
+    const filtered = payments.filter(
+      (payment) =>
+        payment.status.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        payment.payment_ref?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        false,
+    );
 
     setFilteredPayments(filtered);
   };
@@ -316,7 +307,7 @@ const PaymentOutPage = () => {
       header: "Status",
       cell: ({ row }: { row: any }) => (
         <Badge
-          className={${getStatusBadgeVariant(row.original.status)} text-white capitalize}
+          className={`${getStatusBadgeVariant(row.original.status)} text-white capitalize`}
         >
           {row.original.status}
         </Badge>
@@ -351,7 +342,7 @@ const PaymentOutPage = () => {
           variant="outline"
           size="sm"
           onClick={() =>
-            router.push(/store-receive-purchase/${row.original.grn_id})
+            router.push(`/store-receive-purchase/${row.original.grn_id}`)
           }
         >
           <Eye className="h-4 w-4" />
@@ -379,17 +370,16 @@ const PaymentOutPage = () => {
               </CardTitle>
               <div className="mt-2 flex gap-4">
                 <Badge variant="secondary" className="px-3 py-1 text-sm bg-red-50 text-red-700 border-red-200 shadow-sm font-bold">
-                  Total Paid Out{selectedDate ? ` (${new Date(selectedDate).toLocaleDateString()})` : " (All Time)"}: Rs {filteredPayments.reduce((sum, p) => sum + (p.amount_paid || 0), 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  Total Paid Out (Last 24h): Rs {filteredPayments.filter(p => {
+                    const paymentDate = new Date(p.created_at);
+                    const now = new Date();
+                    const hours24 = 24 * 60 * 60 * 1000;
+                    return (now.getTime() - paymentDate.getTime()) <= hours24;
+                  }).reduce((sum, p) => sum + (p.amount_paid || 0), 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </Badge>
               </div>
             </div>
             <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
-              <Input
-                type="date"
-                value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-                className="w-full sm:w-40"
-              />
               <div className="relative">
                 <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
                 <Input
@@ -473,7 +463,7 @@ const PaymentOutPage = () => {
                       <tr key={index}>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                           <span
-                            className={px-2 py-1 rounded-full text-xs font-medium ${badgeColor}}
+                            className={`px-2 py-1 rounded-full text-xs font-medium ${badgeColor}`}
                           >
                             {paymentType}
                           </span>
@@ -493,7 +483,7 @@ const PaymentOutPage = () => {
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm">
                           <Badge
-                            className={${getStatusBadgeVariant(payment.status)} text-white capitalize}
+                            className={`${getStatusBadgeVariant(payment.status)} text-white capitalize`}
                           >
                             {payment.status}
                           </Badge>
@@ -501,14 +491,14 @@ const PaymentOutPage = () => {
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                           {payment.payment_ref ||
                             (payment.grn_return_id
-                              ? GRN Return #${payment.grn_return_id.substring(0, 8)}...
+                              ? `GRN Return #${payment.grn_return_id.substring(0, 8)}...`
                               : payment.sales_return_id
-                                ? Return #${payment.sales_return_id.substring(0, 8)}...
+                                ? `Return #${payment.sales_return_id.substring(0, 8)}...`
                                 : payment.po_id
-                                  ? PO #${payment.po_id.substring(0, 8)}...
+                                  ? `PO #${payment.po_id.substring(0, 8)}...`
                                   : payment.grn_id
-                                    ? GRN #${payment.grn_id.substring(0, 8)}...
-                                    : -)}
+                                    ? `GRN #${payment.grn_id.substring(0, 8)}...`
+                                    : `-`)}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                           {new Date(payment.created_at).toLocaleDateString()}
@@ -532,7 +522,7 @@ const PaymentOutPage = () => {
                                     if (error) throw error;
                                     if (data?.grn_id) {
                                       router.push(
-                                        /store-grn/${data.grn_id},
+                                        `/store-grn/${data.grn_id}`,
                                       );
                                     }
                                   } catch (err) {
@@ -557,7 +547,7 @@ const PaymentOutPage = () => {
                                     if (error) throw error;
                                     if (data?.sale_id) {
                                       router.push(
-                                        /store-sales/view/${data.sale_id},
+                                        `/store-sales/view/${data.sale_id}`,
                                       );
                                     }
                                   } catch (err) {
@@ -573,7 +563,7 @@ const PaymentOutPage = () => {
                                 router.push('/expense-cashbook');
                               } else {
                                 router.push(
-                                  /store-grn/${payment.grn_id},
+                                  `/store-grn/${payment.grn_id}`,
                                 );
                               }
                             }}
