@@ -208,7 +208,7 @@ export function CreditManagementForm({ storeId }: { storeId: string }) {
   return (
     <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" className="text-black border-black">
+        <Button className="bg-black text-white border-2 border-black rounded-none hover:bg-gray-800 font-bold shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] active:translate-y-0.5 active:shadow-none transition-all">
           <Plus className="h-4 w-4 mr-2" />
           Manage Credit
         </Button>

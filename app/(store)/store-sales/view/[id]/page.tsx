@@ -33,6 +33,8 @@ interface SaleWithItems {
   credit_customer_name: string;
   credit_paid: boolean;
   credit_amount_paid: number;
+  cash_amount: number | null;
+  bank_amount: number | null;
   store_id: string;
   customer: { name: string } | null;
   store: { name: string } | null;
@@ -121,6 +123,8 @@ export default async function ViewSalePage({
       credit_customer_name,
       credit_paid,
       credit_amount_paid,
+      cash_amount,
+      bank_amount,
       store_id,
       customer:customers (name),
       store:stores (name),
@@ -362,6 +366,18 @@ export default async function ViewSalePage({
                       </span>
                     </div>
                   )}
+                  <div className="flex justify-between">
+                    <span className="font-bold text-black uppercase">
+                      Payment Method:
+                    </span>
+                    <span className="font-black text-black">
+                      {sale.payment_type === 'split' 
+                        ? `SPLIT (CASH: Rs ${(sale.cash_amount || 0).toFixed(2)} | BANK: Rs ${(sale.bank_amount || 0).toFixed(2)})`
+                        : sale.is_online_sale || sale.payment_type === 'full_bank' 
+                          ? 'BANK/ONLINE' 
+                          : (sale.payment_type || "CASH").toUpperCase()}
+                    </span>
+                  </div>
                   <div className="flex justify-between">
                     <span className="font-bold text-black uppercase">
                       Sale Type:

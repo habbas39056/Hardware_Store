@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, Eye, Banknote, Landmark, Wallet, User } from "lucide-react";
+import { Search, Eye, Banknote, Landmark, Wallet, User, Calendar, Download } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 interface PaymentInLog {
@@ -15,15 +15,20 @@ interface PaymentInLog {
   bank_amount: number;
   total_amount: number; // This is the SPECIFIC payment made in this transaction
   created_at: string;
-  sales: {
-    customer_name: string;
-    final_amount: number; // Total bill after discount
-    credit_amount_paid: number; // Total money received for this sale across all history
-    is_advance_sale: boolean;
-    is_credit_sale: boolean;
-    advance_remaining_balance: number;
-  } | null;
-}
+    sales: {
+      customer_name: string;
+      final_amount: number; // Total bill after discount
+      credit_amount_paid: number; // Total money received for this sale across all history
+      is_advance_sale: boolean;
+      is_credit_sale: boolean;
+      advance_remaining_balance: number;
+      cash_amount: number;
+      bank_amount: number;
+      stores: {
+        name: string;
+      } | null;
+    } | null;
+  }
 
 const PaymentInPage = () => {
   const router = useRouter();
@@ -31,6 +36,7 @@ const PaymentInPage = () => {
   const [filteredPayments, setFilteredPayments] = useState<PaymentInLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
+  const [dateFilter, setDateFilter] = useState("");
 
   useEffect(() => {
     fetchPaymentLogs();
@@ -38,19 +44,25 @@ const PaymentInPage = () => {
 
   useEffect(() => {
     filterPayments();
-  }, [searchTerm, payments]);
+  }, [searchTerm, dateFilter, payments]);
 
   // 1. CALCULATE TODAY'S STATS (Only sums money received TODAY)
   // 1. CALCULATE TODAY'S ACTUAL COLLECTION (Only sums money received TODAY)
   const stats = useMemo(() => {
-    // Standardized local date for comparison
-    const todayStr = new Date().toLocaleDateString("en-PK");
+    const today = new Date();
+    const todayYear = today.getFullYear();
+    const todayMonth = today.getMonth();
+    const todayDate = today.getDate();
 
     return payments.reduce(
       (acc, curr) => {
-        const logDate = new Date(curr.created_at).toLocaleDateString("en-PK");
+        const logDate = new Date(curr.created_at);
 
-        if (logDate === todayStr) {
+        if (
+          logDate.getFullYear() === todayYear &&
+          logDate.getMonth() === todayMonth &&
+          logDate.getDate() === todayDate
+        ) {
           // IMPORTANT: We sum the "Received Now" column (total_amount from the log)
           // This ensures that if you add 2 Rs in edit, ONLY 2 Rs is added to the Grand Total.
           const amountReceivedInThisEntry = Number(curr.total_amount || 0);
@@ -103,7 +115,10 @@ const PaymentInPage = () => {
             is_advance_sale,
             is_credit_sale,
             advance_remaining_balance,
-            store_id
+            cash_amount,
+            bank_amount,
+            store_id,
+            stores (name)
           )
         `,
         )
@@ -120,14 +135,25 @@ const PaymentInPage = () => {
   };
 
   const filterPayments = () => {
-    const filtered = payments.filter(
-      (p) =>
+    const filtered = payments.filter((p) => {
+      const matchesSearch =
         p.receipt_number.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        p.sales?.customer_name
+        (p.sales?.customer_name
           ?.toLowerCase()
-          .includes(searchTerm.toLowerCase()),
-    );
+          .includes(searchTerm.toLowerCase()) ??
+          false);
+
+      const matchesDate = !dateFilter
+        ? true
+        : new Date(p.created_at).toLocaleDateString("en-CA") === dateFilter;
+
+      return matchesSearch && matchesDate;
+    });
     setFilteredPayments(filtered);
+  };
+
+  const handleDownloadPDF = () => {
+    window.print();
   };
 
   if (loading)
@@ -139,6 +165,24 @@ const PaymentInPage = () => {
 
   return (
     <div className="container mx-auto py-8 px-4 space-y-6 bg-white min-h-screen text-black font-sans">
+      {/* PRINT ONLY HEADER */}
+      <div className="hidden print:block mb-8 border-b-4 border-black pb-4">
+        <div className="flex justify-between items-end">
+          <div>
+            <h1 className="text-4xl font-black uppercase tracking-tighter">
+              {payments[0]?.sales?.stores?.name || "HARDWARE STORE"}
+            </h1>
+            <p className="text-xl font-bold uppercase italic text-gray-600">
+              Payment Collection Ledger
+            </p>
+          </div>
+          <div className="text-right font-black uppercase text-xs">
+            <p>Generated: {new Date().toLocaleString("en-PK")}</p>
+            {dateFilter && <p>Filter Date: {dateFilter}</p>}
+            {searchTerm && <p>Search: {searchTerm}</p>}
+          </div>
+        </div>
+      </div>
       {/* SUMMARY CARDS */}
       <div className="grid grid-cols-1 md:grid-cols-6 gap-0 border-2 border-black divide-y-2 md:divide-y-0 md:divide-x-2 divide-black shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] mb-4">
         <div className="p-6 bg-black text-white">
@@ -191,15 +235,38 @@ const PaymentInPage = () => {
         </div>
       </div>
 
-      {/* SEARCH BOX */}
-      <div className="relative">
-        <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-white h-5 w-5" />
-        <Input
-          className="w-full pl-12 py-7 text-white border-2 border-black rounded-none font-black uppercase text-lg focus:ring-0 outline-none"
-          placeholder="SEARCH CUSTOMER OR RECEIPT..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-        />
+      {/* CONTROLS */}
+      <div className="flex flex-col md:flex-row gap-4 print:hidden">
+        {/* SEARCH BOX */}
+        <div className="relative flex-1">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-white h-5 w-5" />
+          <Input
+            className="w-full pl-12 py-7 text-black border-2 border-black rounded-none font-black uppercase text-lg focus:ring-0 outline-none bg-white placeholder:text-gray-400"
+            placeholder="SEARCH CUSTOMER OR RECEIPT..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+        </div>
+
+        {/* DATE FILTER */}
+        <div className="relative">
+          <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 text-black h-5 w-5 pointer-events-none" />
+          <input
+            type="date"
+            className="h-full pl-12 pr-4 py-4 border-2 border-black rounded-none font-black uppercase text-sm focus:ring-0 outline-none bg-white min-w-[200px]"
+            value={dateFilter}
+            onChange={(e) => setDateFilter(e.target.value)}
+          />
+        </div>
+
+        {/* DOWNLOAD BUTTON */}
+        <Button
+          onClick={handleDownloadPDF}
+          className="h-full py-4 px-8 bg-black text-white border-2 border-black rounded-none font-black uppercase text-sm hover:bg-gray-800 flex items-center gap-2 shadow-[4px_4px_0px_0px_rgba(0,0,0,0.3)] active:translate-y-0.5 active:shadow-none transition-all"
+        >
+          <Download size={18} />
+          Download PDF
+        </Button>
       </div>
 
       {/* THE TABLE */}
@@ -215,13 +282,19 @@ const PaymentInPage = () => {
                 <th className="p-4 text-right border-r border-white/20">
                   Total Bill
                 </th>
+                <th className="p-4 text-right border-r border-white/20 bg-gray-800">
+                  Cash Part
+                </th>
+                <th className="p-4 text-right border-r border-white/20 bg-gray-700">
+                  Bank Part
+                </th>
                 <th className="p-4 text-right border-r border-white/20 bg-green-900">
                   Received Now
                 </th>
                 <th className="p-4 text-right bg-red-600 text-white font-black">
                   Balance Due
                 </th>
-                <th className="p-4 text-center">Action</th>
+                <th className="p-4 text-center print:hidden">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y-2 divide-black">
@@ -233,14 +306,15 @@ const PaymentInPage = () => {
                 if (p.sales?.is_advance_sale) {
                   // For advance sales, use the remaining balance field
                   balanceDue = Number(p.sales?.advance_remaining_balance || 0);
-                } else if (p.sales?.is_credit_sale) {
-                  // For credit sales, balance is final_amount minus total amount paid
-                  const totalPaidSoFar = Number(p.sales?.credit_amount_paid || 0);
-                  balanceDue = Math.max(0, finalAmount - totalPaidSoFar);
                 } else {
-                  // For regular sales, balance is final_amount minus total paid (cash + bank)
-                  const totalPaidSoFar = Number(p.cash_amount || 0) + Number(p.bank_amount || 0);
-                  balanceDue = Math.max(0, finalAmount - totalPaidSoFar);
+                  // For regular and credit sales, we calculate the balance based on the cumulative 
+                  // credit_amount_paid which is updated every time a payment is made.
+                  // We also consider the initial cash+bank just in case.
+                  const totalReceivedOnSale = Math.max(
+                    Number(p.sales?.credit_amount_paid || 0),
+                    (Number(p.sales?.cash_amount || 0) + Number(p.sales?.bank_amount || 0))
+                  );
+                  balanceDue = Math.max(0, finalAmount - totalReceivedOnSale);
                 }
 
                 // Determine sale type for display
@@ -252,6 +326,9 @@ const PaymentInPage = () => {
                 } else if (p.sales?.is_credit_sale) {
                   saleType = "Credit";
                   typeColor = "bg-orange-200 text-orange-800";
+                } else if (Number(p.cash_amount) > 0 && Number(p.bank_amount) > 0) {
+                  saleType = "Split";
+                  typeColor = "bg-yellow-200 text-yellow-800 font-black border-2 border-black";
                 }
 
                 return (
@@ -282,13 +359,19 @@ const PaymentInPage = () => {
                     <td className="p-4 text-right text-xs font-bold text-gray-400 border-r border-black/10">
                       Rs {finalAmount.toLocaleString()}
                     </td>
+                    <td className="p-4 text-right text-xs font-black text-gray-600 border-r border-black/10 bg-gray-50/50">
+                      Rs {Number(p.cash_amount || 0).toLocaleString()}
+                    </td>
+                    <td className="p-4 text-right text-xs font-black text-gray-500 border-r border-black/10 bg-gray-50/50">
+                      Rs {Number(p.bank_amount || 0).toLocaleString()}
+                    </td>
                     <td className="p-4 text-right font-black text-sm text-green-600 bg-green-50 border-r border-black/10">
                       + Rs {p.total_amount.toLocaleString()}
                     </td>
                     <td className="p-4 text-right font-black text-base bg-red-50 text-red-600 border-r border-black italic">
                       Rs {balanceDue.toLocaleString()}
                     </td>
-                    <td className="p-4 text-center">
+                    <td className="p-4 text-center print:hidden">
                       <button
                         onClick={() =>
                           router.push(`/store-sales/view/${p.sale_id}`)
@@ -305,6 +388,60 @@ const PaymentInPage = () => {
           </table>
         </div>
       </div>
+
+      <style jsx global>{`
+        @media print {
+          @page {
+            size: A4 landscape;
+            margin: 10mm;
+          }
+          body {
+            background: white !important;
+            color: black !important;
+          }
+          nav, footer, .print\\:hidden {
+            display: none !important;
+          }
+          .container {
+            max-width: 100% !important;
+            padding: 0 !important;
+            margin: 0 !important;
+          }
+          .shadow-\\[8px_8px_0px_0px_rgba\\(0\\,0\\,0\\,1\\)\\] {
+            shadow: none !important;
+            border: 1px solid black !important;
+          }
+          table {
+            border-collapse: collapse !important;
+            width: 100% !important;
+          }
+          th, td {
+            border: 1px solid black !important;
+            padding: 8px !important;
+            font-size: 10px !important;
+          }
+          th {
+            background-color: #000 !important;
+            color: white !important;
+            -webkit-print-color-adjust: exact;
+          }
+          .bg-green-600, .bg-green-50, .bg-red-600, .bg-red-50, .bg-gray-800, .bg-gray-700 {
+            -webkit-print-color-adjust: exact;
+          }
+          /* Ensure full content prints */
+          .overflow-x-auto, .overflow-hidden {
+            overflow: visible !important;
+            height: auto !important;
+          }
+          table {
+            page-break-inside: auto;
+          }
+          tr {
+            page-break-inside: avoid;
+            page-break-after: auto;
+          }
+        }
+      `}</style>
 
       {filteredPayments.length === 0 && (
         <div className="py-20 text-center border-2 border-dashed border-black">

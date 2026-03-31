@@ -259,11 +259,7 @@ export async function getWarehouseInventoryLogs(warehouseId?: string, limit: num
 
     let query = supabase
       .from('warehouse_inventory_logs')
-      .select(`
-        *,
-        products (name),
-        grns (rp_number)
-      `)
+      .select('*')
       .order('created_at', { ascending: false })
       .limit(limit);
 
@@ -293,7 +289,35 @@ export async function getWarehouseInventoryLogs(warehouseId?: string, limit: num
       return { success: false, error: error.message };
     }
 
-    return { success: true, logs: data };
+    // Fetch details for each log entry manually
+    const logsWithDetails = [];
+    for (const log of data) {
+      // Fetch product name
+      const { data: productData } = await supabase
+        .from('products')
+        .select('name')
+        .eq('id', log.product_id)
+        .maybeSingle();
+
+      // Fetch GRN details if grn_id exists
+      let grnData = null;
+      if (log.grn_id) {
+        const { data: grnResponse } = await supabase
+          .from('grns')
+          .select('rp_number')
+          .eq('id', log.grn_id)
+          .maybeSingle();
+        grnData = grnResponse;
+      }
+
+      logsWithDetails.push({
+        ...log,
+        products: productData,
+        grns: grnData,
+      });
+    }
+
+    return { success: true, logs: logsWithDetails };
   } catch (error) {
     return {
       success: false,

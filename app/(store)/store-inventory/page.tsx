@@ -99,24 +99,24 @@ export default async function InventoryPage() {
 
   // 8. Render UI
   return (
-    <div className="p-4 md:p-8 max-w-7xl mx-auto min-h-screen bg-gray-50">
+    <div className="p-4 md:p-8 max-w-7xl mx-auto min-h-screen bg-gray-50 uppercase">
       {/* Header Section */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 md:mb-10 border-b-2 border-gray-200 pb-4 md:pb-6 gap-4">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 md:mb-10 border-b-2 border-gray-200 pb-4 md:pb-6 gap-6">
         <div>
-          <h1 className="text-5xl font-black text-black uppercase tracking-tighter">
+          <h1 className="text-3xl md:text-5xl font-black text-black uppercase tracking-tighter">
             MY INVENTORY
           </h1>
-          <p className="text-black font-bold mt-2 text-base md:text-lg">
+          <p className="text-black font-bold mt-1 md:mt-2 text-sm md:text-lg">
             Manage your store stock and details.
           </p>
         </div>
-
+        
         <Button
           asChild
-          className="bg-blue-600 hover:bg-blue-700 text-white font-black uppercase tracking-wide px-8 py-6 rounded-xl shadow-lg transition-all active:scale-95 text-lg"
+          className="w-full md:w-auto bg-blue-600 hover:bg-blue-700 text-white font-black uppercase tracking-wide px-6 md:px-8 py-4 md:py-6 rounded-xl shadow-lg transition-all active:scale-95 text-base md:text-lg"
         >
           <Link href="/store-inventory/add">
-            <Plus className="mr-2 h-6 w-6" strokeWidth={3} />
+            <Plus className="mr-2 h-5 w-5 md:h-6 md:w-6" strokeWidth={3} />
             ADD PRODUCT
           </Link>
         </Button>

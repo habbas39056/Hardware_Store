@@ -167,231 +167,188 @@ export default async function AdminPOPage({
   ).length;
 
   return (
-    <div className="p-8 max-w-[1600px] mx-auto min-h-screen bg-gray-50">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-10 border-b-2 border-gray-200 pb-8 gap-4">
-        <div>
-          <h1 className="text-5xl font-black text-slate-900 uppercase tracking-tighter leading-none">
-            PO Review
-          </h1>
-          <p className="text-slate-500 font-bold text-lg mt-2">
-            Manage Incoming Stock Requests
-          </p>
-        </div>
+    <div className="min-h-screen bg-gray-50 p-4 md:p-8 pb-20 font-sans">
+      <div className="max-w-7xl mx-auto">
+        {/* Header */}
+        <div className="mb-6 md:mb-10 border-b-2 md:border-b-4 border-black pb-4 md:pb-8">
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
+            <div>
+              <div className="flex items-center gap-3 md:gap-4 mb-2">
+                <div className="bg-black text-white p-1.5 md:p-2 rounded-none shrink-0">
+                  <FileText size={24} className="md:size-10" strokeWidth={3} />
+                </div>
+                <h1 className="text-2xl md:text-5xl font-black text-black uppercase tracking-tighter">
+                  PO Review
+                </h1>
+              </div>
+              <p className="text-black font-black text-[10px] md:text-lg ml-1 md:ml-16 uppercase tracking-wide">
+                Manage Incoming Stock Requests
+              </p>
+            </div>
 
-        {/* Summary Stats */}
-        <div className="flex gap-4">
-          <div className="bg-white p-4 rounded-2xl border-2 border-amber-100 shadow-sm flex items-center gap-4 pr-8">
-            <div className="p-3 bg-amber-100 text-amber-700 rounded-xl">
-              <Clock size={24} strokeWidth={3} />
-            </div>
-            <div>
-              <div className="text-2xl font-black text-slate-900">
-                {pendingCount}
-              </div>
-              <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                Pending
-              </div>
-            </div>
-          </div>
-          <div className="bg-white p-4 rounded-2xl border-2 border-blue-100 shadow-sm flex items-center gap-4 pr-8">
-            <div className="p-3 bg-blue-100 text-blue-700 rounded-xl">
-              <CheckCircle2 size={24} strokeWidth={3} />
-            </div>
-            <div>
-              <div className="text-2xl font-black text-slate-900">
-                {reviewedCount}
-              </div>
-              <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                Reviewed
-              </div>
+            {/* Summary Stats */}
+            <div className="grid grid-cols-2 gap-3 md:gap-4 w-full md:w-auto">
+              <StatCard
+                title="Pending"
+                value={pendingCount}
+                icon={<Clock size={16} className="md:size-6" />}
+              />
+              <StatCard
+                title="Reviewed"
+                value={reviewedCount}
+                icon={<CheckCircle2 size={16} className="md:size-6" />}
+              />
             </div>
           </div>
         </div>
-      </div>
 
-      {/* Filter Controls */}
-      <div className="flex flex-wrap gap-4 mb-6">
-        <Link
-          href="/admin-pos"
-          className={`px-4 py-2 rounded-lg font-bold uppercase tracking-wide text-sm ${!priorityFilter || priorityFilter === "all"
-              ? "bg-slate-900 text-white"
-              : "bg-white text-slate-900 border-2 border-slate-200 hover:border-slate-900"
-            }`}
-        >
-          All Orders
-        </Link>
-        <Link
-          href="/admin-pos?priority=high"
-          className={`px-4 py-2 rounded-lg font-bold uppercase tracking-wide text-sm ${priorityFilter === "high"
-              ? "bg-red-600 text-white"
-              : "bg-white text-slate-900 border-2 border-slate-200 hover:border-slate-900"
-            }`}
-        >
-          High Priority
-        </Link>
-        <Link
-          href="/admin-pos?priority=low"
-          className={`px-4 py-2 rounded-lg font-bold uppercase tracking-wide text-sm ${priorityFilter === "low"
-              ? "bg-blue-600 text-white"
-              : "bg-white text-slate-900 border-2 border-slate-200 hover:border-slate-900"
-            }`}
-        >
-          Low Priority
-        </Link>
-        <Link
-          href="/admin-pos?priority=unreviewed"
-          className={`px-4 py-2 rounded-lg font-bold uppercase tracking-wide text-sm ${priorityFilter === "unreviewed"
-              ? "bg-amber-600 text-white"
-              : "bg-white text-slate-900 border-2 border-slate-200 hover:border-slate-900"
-            }`}
-        >
-          Unreviewed
-        </Link>
-      </div>
+        {/* Filter Controls */}
+        <div className="flex overflow-x-auto scrollbar-hide gap-2 mb-8 -mx-4 px-4 md:mx-0 md:px-0">
+          <FilterLink
+            href="/admin-pos"
+            active={!priorityFilter || priorityFilter === "all"}
+            label="All Orders"
+          />
+          <FilterLink
+            href="/admin-pos?priority=high"
+            active={priorityFilter === "high"}
+            label="High"
+            activeColor="bg-red-500"
+          />
+          <FilterLink
+            href="/admin-pos?priority=low"
+            active={priorityFilter === "low"}
+            label="Low"
+            activeColor="bg-blue-500"
+          />
+          <FilterLink
+            href="/admin-pos?priority=unreviewed"
+            active={priorityFilter === "unreviewed"}
+            label="Drafts"
+            activeColor="bg-orange-500"
+          />
+        </div>
 
-      {/* Orders Grid */}
-      <div className="bg-white rounded-3xl shadow-sm border-2 border-slate-100 overflow-hidden">
-        {purchaseOrdersWithImages && purchaseOrdersWithImages.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="min-w-full">
-              <thead className="bg-slate-50 border-b-2 border-slate-100">
+        {/* Orders Table */}
+        <div className="border-2 md:border-4 border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] md:shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] overflow-hidden">
+          <div className="overflow-x-auto scrollbar-hide">
+            <table className="w-full text-left border-collapse">
+              <thead className="bg-black text-white">
                 <tr>
-                  <th className="px-8 py-5 text-left text-xs font-black text-slate-400 uppercase tracking-widest">
-                    Order Details
+                  <th className="py-4 px-4 md:px-6 font-black uppercase text-[10px] md:text-xs whitespace-nowrap">
+                    Order
                   </th>
-                  <th className="px-8 py-5 text-left text-xs font-black text-slate-400 uppercase tracking-widest">
-                    Requested By
+                  <th className="py-4 px-4 md:px-6 font-black uppercase text-[10px] md:text-xs whitespace-nowrap hidden sm:table-cell">
+                    Requester
                   </th>
-                  <th className="px-8 py-5 text-left text-xs font-black text-slate-400 uppercase tracking-widest">
+                  <th className="py-4 px-4 md:px-6 font-black uppercase text-[10px] md:text-xs whitespace-nowrap">
                     Status
                   </th>
-                  <th className="px-8 py-5 text-left text-xs font-black text-slate-400 uppercase tracking-widest">
+                  <th className="py-4 px-4 md:px-6 font-black uppercase text-[10px] md:text-xs whitespace-nowrap hidden md:table-cell">
                     Priority
                   </th>
-                  <th className="px-8 py-5 text-left text-xs font-black text-slate-400 uppercase tracking-widest">
-                    Preview Items
-                  </th>
-                  <th className="px-8 py-5 text-right text-xs font-black text-slate-400 uppercase tracking-widest">
+                  <th className="py-4 px-4 md:px-6 font-black uppercase text-[10px] md:text-xs whitespace-nowrap text-right">
                     Action
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {purchaseOrdersWithImages.map((po: PurchaseOrderWithItems) => {
-                  const statusDisplay = getStatusDisplay(po.status);
-                  return (
-                    <tr
-                      key={po.id}
-                      className="group hover:bg-blue-50/50 transition-colors"
-                    >
-                      {/* Order Details */}
-                      <td className="px-8 py-6">
-                        <div className="flex items-center gap-4">
-                          <div className="h-12 w-12 bg-slate-100 rounded-xl flex items-center justify-center text-slate-400 border border-slate-200">
-                            <FileText size={24} />
-                          </div>
-                          <div>
-                            <div className="font-black text-slate-900 uppercase">
+              <tbody className="divide-y-2 md:divide-y-4 divide-black">
+                {purchaseOrdersWithImages && purchaseOrdersWithImages.length > 0 ? (
+                  purchaseOrdersWithImages.map((po: PurchaseOrderWithItems) => {
+                    const statusDisplay = getStatusDisplay(po.status);
+                    return (
+                      <tr key={po.id} className="hover:bg-slate-50 transition-colors">
+                        <td className="py-4 px-4 md:px-6">
+                           <div className="flex flex-col">
+                            <span className="font-black text-black text-[11px] md:text-sm uppercase tracking-tight">
                               {po.po_number || `#${po.id.substring(0, 8)}`}
-                            </div>
-                            <div className="flex items-center gap-2 text-xs font-bold text-slate-400 mt-1">
-                              <Calendar size={12} />
+                            </span>
+                            <span className="text-[8px] md:text-[10px] font-bold text-slate-400 mt-0.5">
                               {new Date(po.created_at).toLocaleDateString()}
-                            </div>
+                            </span>
                           </div>
-                        </div>
-                      </td>
-
-                      {/* Requested By */}
-                      <td className="px-8 py-6">
-                        <div className="font-bold text-slate-700">
-                          {po.profiles?.full_name || "Unknown User"}
-                        </div>
-                        <div className="flex items-center gap-1 text-xs font-bold text-slate-400 mt-1 uppercase">
-                          <Store size={12} />
-                          Store ID: {po.store_id.substring(0, 4)}...
-                        </div>
-                      </td>
-
-                      {/* Status */}
-                      <td className="px-8 py-6">
-                        <span
-                          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border-2 text-xs font-black ${statusDisplay.bg} ${statusDisplay.textCol} ${statusDisplay.border}`}
-                        >
-                          {statusDisplay.icon}
-                          {statusDisplay.text}
-                        </span>
-                      </td>
-
-                      {/* Priority */}
-                      <td className="px-8 py-6">
-                        <span
-                          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border-2 text-xs font-black ${po.priority === "high"
-                              ? "bg-red-100 text-red-800 border-red-200"
-                              : "bg-green-100 text-green-800 border-green-200"
-                            }`}
-                        >
-                          {(po.priority || "low").toUpperCase()}
-                        </span>
-                      </td>
-
-                      {/* Item Preview */}
-                      <td className="px-8 py-6">
-                        <div className="flex -space-x-3">
-                          {po.purchase_order_items.slice(0, 4).map((item) => (
-                            <div
-                              key={item.id}
-                              className="relative h-10 w-10 rounded-full border-2 border-white shadow-sm overflow-hidden bg-gray-100 hover:scale-110 hover:z-10 transition-transform"
-                            >
-                              <ProductImage
-                                src={item.image_url || null}
-                                alt="Item"
-                              />
-                            </div>
-                          ))}
-                          {po.purchase_order_items.length > 4 && (
-                            <div className="h-10 w-10 rounded-full border-2 border-white bg-slate-900 text-white flex items-center justify-center text-xs font-bold z-10">
-                              +{po.purchase_order_items.length - 4}
-                            </div>
-                          )}
-                        </div>
-                        <div className="text-xs font-bold text-slate-400 mt-2 pl-1">
-                          {po.purchase_order_items.length} Total Items
-                        </div>
-                      </td>
-
-                      {/* Action */}
-                      <td className="px-8 py-6 text-right">
-                        <Link
-                          href={`/admin-pos/${po.id}`}
-                          className="inline-flex items-center gap-2 bg-white border-2 border-slate-200 hover:border-slate-900 text-slate-900 font-black uppercase text-xs tracking-wide px-5 py-3 rounded-xl transition-all shadow-sm hover:shadow-md active:scale-95"
-                        >
-                          Review Order
-                          <ArrowRight size={16} />
-                        </Link>
-                      </td>
-                    </tr>
-                  );
-                })}
+                        </td>
+                        <td className="py-4 px-4 md:px-6 hidden sm:table-cell">
+                          <div className="flex flex-col">
+                            <span className="font-black text-black text-xs uppercase">
+                              {po.profiles?.full_name || "N/A"}
+                            </span>
+                            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-tighter">
+                               {po.store_id.substring(0, 8)}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-4 px-4 md:px-6">
+                           <span className={`inline-flex items-center gap-1.5 px-2 py-1 border-2 border-black font-black text-[8px] md:text-[10px] uppercase tracking-tighter shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] ${statusDisplay.bg} ${statusDisplay.textCol}`}>
+                            {statusDisplay.icon}
+                            {statusDisplay.text}
+                          </span>
+                        </td>
+                        <td className="py-4 px-4 md:px-6 hidden md:table-cell">
+                          <span className={`font-black text-[10px] uppercase border-b-2 ${po.priority === 'high' ? 'border-red-500 text-red-500' : 'border-green-500 text-green-500'}`}>
+                            {po.priority || 'LOW'}
+                          </span>
+                        </td>
+                        <td className="py-4 px-4 md:px-6 text-right">
+                          <Link
+                            href={`/admin-pos/${po.id}`}
+                            className="bg-black text-white text-[10px] md:text-xs font-black py-2 px-3 md:px-4 uppercase border-2 border-black hover:bg-white hover:text-black transition-all active:translate-y-0.5 inline-flex items-center gap-2"
+                          >
+                            Review
+                            <ArrowRight size={12} strokeWidth={3} />
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })
+                ) : (
+                   <tr>
+                    <td colSpan={5} className="py-12 md:py-20 text-center">
+                      <div className="flex flex-col items-center justify-center opacity-20">
+                        <CheckCircle2 size={48} className="md:size-16 mb-2" strokeWidth={3} />
+                        <p className="text-sm md:text-xl font-black uppercase tracking-widest">
+                          Inbox Clear
+                        </p>
+                      </div>
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
-        ) : (
-          <div className="p-20 text-center flex flex-col items-center justify-center">
-            <div className="bg-slate-50 p-6 rounded-full mb-6">
-              <CheckCircle2 className="text-slate-300" size={64} />
-            </div>
-            <h3 className="text-2xl font-black text-slate-900 uppercase">
-              All Caught Up!
-            </h3>
-            <p className="text-slate-500 font-medium mt-2 max-w-md">
-              There are no pending purchase orders waiting for your review at
-              this moment.
-            </p>
-          </div>
-        )}
+        </div>
       </div>
     </div>
+  );
+}
+
+function StatCard({ title, value, icon }: { title: string; value: string | number; icon: React.ReactNode }) {
+  return (
+    <div className="bg-white p-3 md:p-5 border-2 md:border-4 border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] md:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-[8px] md:text-[10px] font-black uppercase text-slate-400 tracking-widest leading-none mb-1 md:mb-2 italic">
+            {title}
+          </p>
+          <p className="text-sm md:text-2xl font-black text-black tracking-tight leading-none truncate">{value}</p>
+        </div>
+        <div className="bg-black text-white p-1.5 md:p-3 shrink-0 rounded-none">{icon}</div>
+      </div>
+    </div>
+  );
+}
+
+function FilterLink({ href, active, label, activeColor = "bg-black" }: { href: string; active: boolean; label: string; activeColor?: string }) {
+  return (
+    <Link
+      href={href}
+      className={`px-4 py-2 flex-shrink-0 text-[10px] md:text-xs font-black uppercase tracking-widest border-2 border-black transition-all ${
+        active 
+          ? `${activeColor} text-white shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] -translate-y-0.5` 
+          : "bg-white text-black hover:bg-slate-50"
+      }`}
+    >
+      {label}
+    </Link>
   );
 }

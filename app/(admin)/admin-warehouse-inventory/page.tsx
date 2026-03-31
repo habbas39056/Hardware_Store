@@ -293,142 +293,92 @@ export default async function AdminWarehouseInventoryPage({
     }, 0) || 0;
 
   return (
-    <div className="min-h-screen bg-gray-50 p-8 pb-20">
+    <div className="min-h-screen bg-gray-50 p-4 md:p-8 pb-20 font-sans">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
-        <div className="mb-10">
-          <div className="flex items-center gap-3 mb-2">
-            <Package className="text-black" size={36} strokeWidth={3} />
-            <h1 className="text-4xl font-black text-slate-900 uppercase tracking-tight leading-none">
-              Admin Warehouse Inventory
+        <div className="mb-6 md:mb-10 border-b-2 md:border-b-4 border-black pb-4 md:pb-8">
+          <div className="flex items-center gap-3 md:gap-4 mb-2">
+            <div className="bg-black text-white p-1.5 md:p-2 rounded-none shrink-0">
+              <Package size={24} className="md:size-10" strokeWidth={3} />
+            </div>
+            <h1 className="text-2xl md:text-5xl font-black text-black uppercase tracking-tighter">
+              Warehouse Stock
             </h1>
           </div>
-          <p className="text-black font-bold ml-12">
-            Manage inventory for specific warehouses
+          <p className="text-black font-black text-[10px] md:text-lg ml-1 md:ml-16 uppercase tracking-wide">
+            Detailed Warehouse Inventory Management
           </p>
         </div>
 
         {/* Warehouse Selection */}
-        <div className="bg-white p-6 rounded-2xl shadow-sm border-2 border-gray-200 mb-8">
+        <div className="bg-white p-4 md:p-6 border-2 md:border-4 border-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] md:shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] mb-8 md:mb-12">
           <form
             action="/admin-warehouse-inventory"
             method="get"
-            className="flex flex-col md:flex-row gap-4"
+            className="flex flex-col md:flex-row gap-4 items-stretch md:items-end"
           >
             <div className="flex-1">
-              <label className="block text-sm font-bold uppercase text-black mb-2">
-                Select Warehouse
+              <label className="block text-[10px] md:text-xs font-black uppercase text-slate-400 mb-2 tracking-widest leading-none">
+                Source Warehouse
               </label>
-              <select
-                name="warehouseId"
-                defaultValue={targetWarehouseId || ""}
-                className="w-full px-4 py-4 border-2 border-gray-200 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-black bg-white cursor-pointer"
-              >
-                <option value="">Select a warehouse...</option>
-                {warehouses?.map((warehouse) => (
-                  <option key={warehouse.id} value={warehouse.id}>
-                    {warehouse.full_name || warehouse.email} (Warehouse)
-                  </option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  name="warehouseId"
+                  defaultValue={targetWarehouseId || ""}
+                  className="w-full px-4 py-3 md:py-4 border-2 md:border-4 border-black text-black font-black uppercase focus:outline-none appearance-none bg-white text-sm md:text-base cursor-pointer"
+                >
+                  <option value="">SELECT A WAREHOUSE...</option>
+                  {warehouses?.map((warehouse) => (
+                    <option key={warehouse.id} value={warehouse.id}>
+                      {warehouse.full_name || warehouse.email}
+                    </option>
+                  ))}
+                </select>
+                <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none">
+                   <Package size={16} className="md:size-5" />
+                </div>
+              </div>
             </div>
             <input
               type="hidden"
               name="order"
               value={`${orderBy}.${orderDirection}`}
             />
-            <div className="flex items-end">
-              <button
-                type="submit"
-                className="bg-black hover:bg-gray-800 text-white font-bold py-4 px-6 rounded-xl uppercase tracking-wider transition-colors"
-              >
-                Select
-              </button>
-            </div>
+            <button
+              type="submit"
+              className="bg-black text-white text-base md:text-xl font-black py-3 md:py-4 px-8 uppercase border-2 md:border-4 border-black hover:bg-white hover:text-black transition-all active:translate-y-1"
+            >
+              Filter
+            </button>
           </form>
         </div>
 
         {/* Stats Overview */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-          <div className="bg-white p-6 rounded-2xl shadow-sm border-2 border-gray-200">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-black font-bold uppercase text-sm">
-                  Total Products
-                </p>
-                <p className="text-3xl font-black text-black mt-1">
-                  {totalProducts}
-                </p>
-              </div>
-              <div className="bg-blue-100 p-3 rounded-lg">
-                <Package className="text-blue-600" size={24} strokeWidth={3} />
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white p-6 rounded-2xl shadow-sm border-2 border-gray-200">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-black font-bold uppercase text-sm">
-                  Regular Stock
-                </p>
-                <p className="text-3xl font-black text-black mt-1">
-                  {totalStock}
-                </p>
-              </div>
-              <div className="bg-green-100 p-3 rounded-lg">
-                <TrendingUp
-                  className="text-green-600"
-                  size={24}
-                  strokeWidth={3}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white p-6 rounded-2xl shadow-sm border-2 border-gray-200">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-black font-bold uppercase text-sm">
-                  Extra Stock
-                </p>
-                <p className="text-3xl font-black text-black mt-1">
-                  {totalExtraStock}
-                </p>
-              </div>
-              <div className="bg-yellow-100 p-3 rounded-lg">
-                <TrendingUp
-                  className="text-yellow-600"
-                  size={24}
-                  strokeWidth={3}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white p-6 rounded-2xl shadow-sm border-2 border-gray-200">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-black font-bold uppercase text-sm">
-                  Inventory Value
-                </p>
-                <p className="text-3xl font-black text-black mt-1">
-                  Rs {totalInventoryValue.toFixed(2)}
-                </p>
-              </div>
-              <div className="bg-purple-100 p-3 rounded-lg">
-                <DollarSign
-                  className="text-purple-600"
-                  size={24}
-                  strokeWidth={3}
-                />
-              </div>
-            </div>
-          </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-6 mb-8 md:mb-12">
+          <StatCard
+            title="Items"
+            value={totalProducts}
+            icon={<Package size={16} className="md:size-6" />}
+          />
+          <StatCard
+            title="Regular"
+            value={totalStock}
+            icon={<TrendingUp size={16} className="md:size-6" />}
+          />
+          <StatCard
+            title="Extra"
+            value={totalExtraStock}
+            icon={<TrendingUp size={16} className="md:size-6" />}
+          />
+           <StatCard
+            title="Value"
+            value={`Rs ${totalInventoryValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}
+            icon={<DollarSign size={16} className="md:size-6" />}
+          />
         </div>
 
-        {/* Search and Filters */}
-        <div className="bg-white p-6 rounded-2xl shadow-sm border-2 border-gray-200 mb-8">
+        {/* Search */}
+        <div className="bg-white p-4 md:p-6 border-2 md:border-4 border-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] md:shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] mb-8 md:mb-12">
           <form action="/admin-warehouse-inventory" method="get">
             {targetWarehouseId && <input type="hidden" name="warehouseId" value={targetWarehouseId} />}
             <input
@@ -439,19 +389,20 @@ export default async function AdminWarehouseInventoryPage({
             <div className="flex flex-col md:flex-row gap-4">
               <div className="relative flex-1">
                 <Search
-                  className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-black md:size-6"
                   size={20}
+                  strokeWidth={3}
                 />
                 <input
                   type="text"
                   name="query"
-                  placeholder="SEARCH WAREHOUSE PRODUCTS..."
-                  className="w-full pl-12 pr-4 py-4 border-2 border-gray-200 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-lg uppercase tracking-wide placeholder:text-gray-400 text-black"
+                  placeholder="SEARCH PRODUCTS..."
+                  className="w-full pl-12 md:pl-14 pr-4 py-3 md:py-4 border-2 md:border-4 border-black text-black font-black placeholder:text-gray-400 uppercase focus:outline-none text-sm md:text-base"
                 />
               </div>
               <button
                 type="submit"
-                className="bg-black hover:bg-slate-800 text-white font-black py-4 px-6 rounded-xl uppercase tracking-wider transition-colors"
+                 className="bg-black text-white text-base md:text-xl font-black py-3 md:py-4 px-8 uppercase border-2 md:border-4 border-black hover:bg-white hover:text-black transition-all active:translate-y-1"
               >
                 Search
               </button>
@@ -459,168 +410,103 @@ export default async function AdminWarehouseInventoryPage({
           </form>
         </div>
 
-        {/* Warehouse Inventory Table */}
-        <div className="bg-white rounded-2xl shadow-sm border-2 border-gray-200 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50 border-b-2 border-gray-200">
+        {/* Inventory Table */}
+        <div className="border-2 md:border-4 border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] md:shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] overflow-hidden">
+          <div className="overflow-x-auto scrollbar-hide">
+            <table className="w-full text-left border-collapse">
+              <thead className="bg-black text-white">
                 <tr>
-                  <th className="py-4 px-6 text-left font-black text-sm uppercase text-black tracking-wider">
+                  <th className="py-4 px-3 md:px-6 font-black uppercase text-[10px] md:text-xs whitespace-nowrap">
                     <a
-                      href={buildSortUrl(
-                        "products.name",
-                        orderBy,
-                        orderDirection,
-                        targetWarehouseId,
-                      )}
-                      className="hover:underline"
+                      href={buildSortUrl("products.name", orderBy, orderDirection, targetWarehouseId)}
+                      className="hover:text-gray-300 transition-colors flex items-center gap-1"
                     >
-                      Product{" "}
-                      {orderBy === "products.name" && (
-                        <span className="ml-1">
-                          {orderDirection === "asc" ? "↑" : "↓"}
-                        </span>
-                      )}
+                      Product {orderBy === "products.name" && (orderDirection === "asc" ? "↑" : "↓")}
                     </a>
                   </th>
-                  <th className="py-4 px-6 text-left font-black text-sm uppercase text-black tracking-wider">
-                    <a
-                      href={buildSortUrl(
-                        "qty",
-                        orderBy,
-                        orderDirection,
-                        targetWarehouseId,
-                      )}
-                      className="hover:underline"
+                  <th className="py-4 px-3 md:px-6 font-black uppercase text-[10px] md:text-xs whitespace-nowrap">
+                     <a
+                      href={buildSortUrl("qty", orderBy, orderDirection, targetWarehouseId)}
+                      className="hover:text-gray-300 transition-colors flex items-center gap-1"
                     >
-                      Regular Stock{" "}
-                      {orderBy === "qty" && (
-                        <span className="ml-1">
-                          {orderDirection === "asc" ? "↑" : "↓"}
-                        </span>
-                      )}
+                      Stock {orderBy === "qty" && (orderDirection === "asc" ? "↑" : "↓")}
                     </a>
                   </th>
-                  <th className="py-4 px-6 text-left font-black text-sm uppercase text-sm uppercase text-black tracking-wider">
-                    <a
-                      href={buildSortUrl(
-                        "extra_qty",
-                        orderBy,
-                        orderDirection,
-                        targetWarehouseId,
-                      )}
-                      className="hover:underline"
+                  <th className="py-4 px-3 md:px-6 font-black uppercase text-[10px] md:text-xs whitespace-nowrap hidden sm:table-cell">
+                     <a
+                      href={buildSortUrl("extra_qty", orderBy, orderDirection, targetWarehouseId)}
+                      className="hover:text-gray-300 transition-colors flex items-center gap-1"
                     >
-                      Extra Stock{" "}
-                      {orderBy === "extra_qty" && (
-                        <span className="ml-1">
-                          {orderDirection === "asc" ? "↑" : "↓"}
-                        </span>
-                      )}
+                      Extra {orderBy === "extra_qty" && (orderDirection === "asc" ? "↑" : "↓")}
                     </a>
                   </th>
-                  <th className="py-4 px-6 text-left font-black text-sm uppercase text-black tracking-wider">
-                    <a
-                      href={buildSortUrl(
-                        "item_type",
-                        orderBy,
-                        orderDirection,
-                        targetWarehouseId,
-                      )}
-                      className="hover:underline"
+                  <th className="py-4 px-3 md:px-6 font-black uppercase text-[10px] md:text-xs whitespace-nowrap hidden md:table-cell">
+                     <a
+                      href={buildSortUrl("item_type", orderBy, orderDirection, targetWarehouseId)}
+                      className="hover:text-gray-300 transition-colors flex items-center gap-1"
                     >
-                      Item Type{" "}
-                      {orderBy === "item_type" && (
-                        <span className="ml-1">
-                          {orderDirection === "asc" ? "↑" : "↓"}
-                        </span>
-                      )}
+                      Type {orderBy === "item_type" && (orderDirection === "asc" ? "↑" : "↓")}
                     </a>
                   </th>
-                  <th className="py-4 px-6 text-left font-black text-sm uppercase text-black tracking-wider">
-                    <a
-                      href={buildSortUrl(
-                        "products.cost_price",
-                        orderBy,
-                        orderDirection,
-                        targetWarehouseId,
-                      )}
-                      className="hover:underline"
+                  <th className="py-4 px-3 md:px-6 font-black uppercase text-[10px] md:text-xs whitespace-nowrap">
+                     <a
+                      href={buildSortUrl("products.cost_price", orderBy, orderDirection, targetWarehouseId)}
+                      className="hover:text-gray-300 transition-colors flex items-center gap-1"
                     >
-                      Cost Price{" "}
-                      {orderBy === "products.cost_price" && (
-                        <span className="ml-1">
-                          {orderDirection === "asc" ? "↑" : "↓"}
-                        </span>
-                      )}
+                      Cost {orderBy === "products.cost_price" && (orderDirection === "asc" ? "↑" : "↓")}
                     </a>
                   </th>
-                  <th className="py-4 px-6 text-left font-black text-sm uppercase text-black tracking-wider">
-                    <a
-                      href={buildSortUrl(
-                        "updated_at",
-                        orderBy,
-                        orderDirection,
-                        targetWarehouseId,
-                      )}
-                      className="hover:underline"
+                  <th className="py-4 px-3 md:px-6 font-black uppercase text-[10px] md:text-xs whitespace-nowrap hidden lg:table-cell">
+                     <a
+                      href={buildSortUrl("updated_at", orderBy, orderDirection, targetWarehouseId)}
+                      className="hover:text-gray-300 transition-colors flex items-center gap-1"
                     >
-                      Last Updated{" "}
-                      {orderBy === "updated_at" && (
-                        <span className="ml-1">
-                          {orderDirection === "asc" ? "↑" : "↓"}
-                        </span>
-                      )}
+                      Updated {orderBy === "updated_at" && (orderDirection === "asc" ? "↑" : "↓")}
                     </a>
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200">
+              <tbody className="divide-y-2 md:divide-y-4 divide-black">
                 {inventory && inventory.length > 0 ? (
                   inventory.map((item) => (
                     <tr
                       key={`${item.warehouse_id}-${item.product_id}`}
-                      className="hover:bg-gray-50 transition-colors"
+                      className="hover:bg-slate-50 transition-colors"
                     >
-                      <td className="py-4 px-6 font-bold text-black uppercase">
-                        {item.products?.name || "Unknown Product"}
+                      <td className="py-4 px-3 md:px-6 font-black text-black text-[11px] md:text-sm uppercase tracking-tight max-w-[120px] md:max-w-none truncate">
+                        {item.products?.name || "N/A"}
                       </td>
-                      <td className="py-4 px-6">
-                        <span
-                          className={`font-black text-lg ${item.qty && item.qty < 5 ? "text-red-600" : "text-black"}`}
-                        >
-                          {item.qty || 0}
-                        </span>
-                        {item.qty && item.qty < 5 && (
-                          <span className="ml-2 bg-red-100 text-red-800 px-2 py-1 rounded-full text-xs font-bold uppercase">
-                            Low Stock
+                      <td className="py-4 px-3 md:px-6">
+                        <div className="flex flex-col">
+                          <span className={`font-black text-sm md:text-xl ${item.qty && item.qty < 5 ? "text-red-500" : "text-black"}`}>
+                            {item.qty || 0}
                           </span>
-                        )}
+                          {item.qty && item.qty < 5 && (
+                            <span className="text-[8px] font-black uppercase text-red-500 tracking-tighter">LOW</span>
+                          )}
+                        </div>
                       </td>
-                      <td className="py-4 px-6 font-black text-lg text-black">
+                      <td className="py-4 px-3 md:px-6 font-black text-black text-sm md:text-xl hidden sm:table-cell">
                         {item.extra_qty || 0}
                       </td>
-                      <td className="py-4 px-6 font-bold text-black">
-                        {item.item_type || "Standard"}
+                      <td className="py-4 px-3 md:px-6 font-black text-slate-400 text-[10px] md:text-xs uppercase hidden md:table-cell">
+                        {item.item_type || "STD"}
                       </td>
-                      <td className="py-4 px-6 font-bold text-black">
-                        Rs {(item.products?.cost_price || 0).toFixed(2)}
+                      <td className="py-4 px-3 md:px-6 font-black text-black text-xs md:text-base">
+                        Rs {(item.products?.cost_price || 0).toLocaleString()}
                       </td>
-                      <td className="py-4 px-6 font-bold text-black">
+                      <td className="py-4 px-3 md:px-6 font-bold text-slate-400 text-[10px] md:text-sm hidden lg:table-cell whitespace-nowrap">
                         {new Date(item.updated_at).toLocaleDateString()}
                       </td>
                     </tr>
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={6} className="py-12 text-center text-gray-500">
-                      <div className="flex flex-col items-center justify-center">
-                        <Package size={48} className="text-gray-300 mb-4" />
-                        <p className="text-xl font-bold uppercase">
-                          No Warehouse Inventory Found
-                        </p>
-                        <p className="font-medium">
-                          No products have been added to this warehouse yet.
+                    <td colSpan={6} className="py-12 md:py-20 text-center">
+                      <div className="flex flex-col items-center justify-center opacity-20">
+                        <Package size={48} className="md:size-16 mb-2" strokeWidth={3} />
+                        <p className="text-sm md:text-xl font-black uppercase tracking-widest">
+                          Storage Empty
                         </p>
                       </div>
                     </td>
@@ -630,6 +516,22 @@ export default async function AdminWarehouseInventoryPage({
             </table>
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function StatCard({ title, value, icon }: { title: string; value: string | number; icon: React.ReactNode }) {
+  return (
+    <div className="bg-white p-3 md:p-5 border-2 md:border-4 border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] md:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-[8px] md:text-[10px] font-black uppercase text-slate-400 tracking-widest leading-none mb-1 md:mb-2 italic">
+            {title}
+          </p>
+          <p className="text-sm md:text-2xl font-black text-black tracking-tight leading-none truncate">{value}</p>
+        </div>
+        <div className="bg-black text-white p-1.5 md:p-3 shrink-0 rounded-none">{icon}</div>
       </div>
     </div>
   );

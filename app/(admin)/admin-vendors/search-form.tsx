@@ -27,7 +27,7 @@ export function SearchVendors({ query }: { query: string }) {
   };
 
   return (
-    <form onSubmit={handleSearch} className="relative mb-4">
+    <form onSubmit={handleSearch} className="relative mb-4 md:mb-6">
       <label htmlFor="search" className="sr-only">
         Search
       </label>
@@ -36,10 +36,10 @@ export function SearchVendors({ query }: { query: string }) {
         name="query"
         value={searchQuery}
         onChange={(e) => setSearchQuery(e.target.value)}
-        placeholder="Search vendors..."
-        className="w-full rounded-md border border-gray-200 bg-white py-2 pl-10 pr-4 text-sm focus:border-blue-500 focus:ring-blue-500"
+        placeholder="SEARCH VENDORS..."
+        className="w-full rounded-xl border-2 border-slate-100 bg-white py-3 md:py-4 pl-12 md:pl-14 pr-4 text-sm md:text-base font-black uppercase tracking-wide focus:border-black outline-none transition-all placeholder:text-slate-400"
       />
-      <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+      <Search className="absolute left-4 md:left-5 top-1/2 md:size-6 size-5 -translate-y-1/2 text-slate-400" strokeWidth={3} />
     </form>
   );
 }

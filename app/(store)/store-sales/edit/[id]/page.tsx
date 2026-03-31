@@ -20,6 +20,8 @@ interface SaleWithItems {
   discount: number;
   final_amount: number;
   payment_type: string;
+  cash_amount: number;
+  bank_amount: number;
   created_at: string;
   is_admin_sale: boolean;
   is_credit_sale: boolean;
@@ -85,6 +87,8 @@ export default async function EditSalePage({
       discount,
       final_amount,
       payment_type,
+      cash_amount,
+      bank_amount,
       created_at,
       is_admin_sale,
       is_credit_sale,
@@ -403,19 +407,45 @@ export default async function EditSalePage({
 
                 {/* Dynamic Status Badge */}
                 <div
-                  className={`px-4 py-1 rounded-full border-2 ${(sale.is_advance_sale ? sale.advance_remaining_balance : (sale.final_amount - sale.credit_amount_paid)) > 0
+                  className={`px-4 py-1 rounded-full border-2 ${
+                    (sale.is_advance_sale 
+                      ? (sale.advance_remaining_balance || 0) 
+                      : (sale.is_credit_sale 
+                          ? (sale.final_amount - (sale.credit_amount_paid || 0))
+                          : (sale.final_amount - (sale.cash_amount || 0) - (sale.bank_amount || 0))
+                        )
+                    ) > 0.1
                     ? "bg-red-50 border-red-600"
                     : "bg-green-50 border-green-600"
-                    }`}
+                  }`}
                 >
                   <span
-                    className={`font-black text-sm uppercase ${(sale.is_advance_sale ? sale.advance_remaining_balance : (sale.final_amount - sale.credit_amount_paid)) > 0
+                    className={`font-black text-sm uppercase ${
+                      (sale.is_advance_sale 
+                        ? (sale.advance_remaining_balance || 0) 
+                        : (sale.is_credit_sale 
+                            ? (sale.final_amount - (sale.credit_amount_paid || 0))
+                            : (sale.final_amount - (sale.cash_amount || 0) - (sale.bank_amount || 0))
+                          )
+                      ) > 0.1
                       ? "text-red-600"
                       : "text-green-600"
-                      }`}
+                    }`}
                   >
-                    {(sale.is_advance_sale ? sale.advance_remaining_balance : (sale.final_amount - sale.credit_amount_paid)) > 0
-                      ? `Balance Due: Rs ${(sale.is_advance_sale ? sale.advance_remaining_balance : (sale.final_amount - Math.min(sale.final_amount, sale.credit_amount_paid))).toFixed(2)}`
+                    {(sale.is_advance_sale 
+                      ? (sale.advance_remaining_balance || 0) 
+                      : (sale.is_credit_sale 
+                          ? (sale.final_amount - (sale.credit_amount_paid || 0))
+                          : (sale.final_amount - (sale.cash_amount || 0) - (sale.bank_amount || 0))
+                        )
+                    ) > 0.1
+                      ? `Balance Due: Rs ${Math.max(0, (sale.is_advance_sale 
+                          ? (sale.advance_remaining_balance || 0) 
+                          : (sale.is_credit_sale 
+                              ? (sale.final_amount - (sale.credit_amount_paid || 0))
+                              : (sale.final_amount - (sale.cash_amount || 0) - (sale.bank_amount || 0))
+                            )
+                        )).toFixed(2)}`
                       : "Invoice Fully Settled"}
                   </span>
                 </div>
@@ -454,7 +484,7 @@ export default async function EditSalePage({
                       />
                       <div className="flex justify-between mt-1 px-1">
                         <p className="text-[10px] font-bold text-gray-500 uppercase">
-                          Total Received: Rs {sale.credit_amount_paid.toFixed(2)}
+                          Total Received: Rs {((sale.cash_amount || 0) + (sale.bank_amount || 0) + (sale.credit_amount_paid || 0)).toFixed(2)}
                         </p>
                       </div>
                     </div>

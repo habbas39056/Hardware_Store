@@ -34,11 +34,17 @@ export interface Product {
   warehouse?: string;
   specifications?: {
     // For hardware items
-    units?: {
-      cartons?: number;
-      pieces_per_carton?: number;
-      total_pieces?: number;
-    };
+  units?: {
+    primary_unit?: string;
+    secondary_unit?: string;
+    conversion_rate?: number;
+    opening_stock_primary?: number;
+    opening_stock_secondary?: number;
+    total_pieces?: number;
+    // Legacy fields
+    cartons?: number;
+    pieces_per_carton?: number;
+  };
     // For sheet items
     finish_type?: string;
     color?: string;

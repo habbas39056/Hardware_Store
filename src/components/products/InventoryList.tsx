@@ -98,50 +98,52 @@ export default function InventoryList({
   };
 
   return (
-    <div className="w-full space-y-8">
+    <div className="w-full space-y-6 md:space-y-8">
       {/* Tabs */}
-      <div className="flex border-4 border-black p-1 bg-white rounded-2xl w-fit">
-        {[
-          { id: "all", label: "All Items", count: products.length },
-          { id: "hardware", label: "Hardware", count: hardwareCount },
-          { id: "pvc", label: "PVC", count: pvcCount },
-          { id: "sheet", label: "Sheets", count: sheetCount },
-          { id: "wood", label: "Wood", count: woodCount },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id as any)}
-            className={`px-6 py-3 rounded-xl font-black text-xs uppercase tracking-widest transition-all ${activeTab === tab.id
-              ? "bg-black text-white"
-              : "text-black hover:bg-gray-100"
-              }`}
-          >
-            {tab.label} ({tab.count})
-          </button>
-        ))}
+      <div className="flex border-4 border-black p-1 bg-white rounded-2xl w-full md:w-fit overflow-x-auto no-scrollbar">
+        <div className="flex min-w-max gap-1">
+          {[
+            { id: "all", label: "All Items", count: products.length },
+            { id: "hardware", label: "Hardware", count: hardwareCount },
+            { id: "pvc", label: "PVC", count: pvcCount },
+            { id: "sheet", label: "Sheets", count: sheetCount },
+            { id: "wood", label: "Wood", count: woodCount },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id as any)}
+              className={`px-4 md:px-6 py-2 md:py-3 rounded-xl font-black text-[10px] md:text-xs uppercase tracking-widest transition-all whitespace-nowrap ${activeTab === tab.id
+                ? "bg-black text-white"
+                : "text-black hover:bg-gray-100"
+                }`}
+            >
+              {tab.label} ({tab.count})
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Search Bar */}
       <div className="relative">
         <Search
           className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
-          size={20}
+          size={18}
         />
         <input
           type="text"
-          placeholder="SEARCH BY NAME, CODE, OR COMPANY CODE..."
+          placeholder="SEARCH..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="w-full pl-12 pr-4 py-4 border-2 border-gray-200 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-lg uppercase tracking-wide placeholder:text-gray-400 text-black"
+          className="w-full pl-12 pr-4 py-3 md:py-4 border-2 border-gray-200 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-sm md:text-lg uppercase tracking-wide placeholder:text-gray-400 text-black"
         />
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-20">
-          <div className="h-12 w-12 border-8 border-black border-t-transparent rounded-full animate-spin"></div>
+        <div className="flex justify-center py-10 md:py-20">
+          <div className="h-10 w-10 md:h-12 md:w-12 border-4 md:border-8 border-black border-t-transparent rounded-full animate-spin"></div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-8">
           {filteredProducts.map((product) => (
             <div key={product.id} className="relative group">
               <button

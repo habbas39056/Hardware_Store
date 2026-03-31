@@ -25,6 +25,11 @@ interface SaleWithItems {
   credit_customer_name: string;
   credit_paid: boolean;
   credit_amount_paid: number;
+  cash_amount: number | null;
+  bank_amount: number | null;
+  is_advance_sale?: boolean;
+  advance_remaining_balance?: number;
+  advance_completed?: boolean;
   store_id: string;
   customer: { name: string } | null;
   store: { name: string } | null;
@@ -83,6 +88,11 @@ export default async function ViewAdminSalePage({
       credit_customer_name,
       credit_paid,
       credit_amount_paid,
+      cash_amount,
+      bank_amount,
+      is_advance_sale,
+      advance_remaining_balance,
+      advance_completed,
       store_id,
       customer:customers (name),
       store:stores (name),
@@ -237,12 +247,52 @@ export default async function ViewAdminSalePage({
                   </div>
                   <div className="flex justify-between">
                     <span className="font-bold text-black uppercase">
-                      Payment Type:
+                      Payment Method:
                     </span>
                     <span className="font-black text-black">
-                      {sale.payment_type}
+                      {sale.payment_type === 'split' 
+                        ? `SPLIT (CASH: Rs ${(sale.cash_amount || 0).toFixed(2)} | BANK: Rs ${(sale.bank_amount || 0).toFixed(2)})`
+                        : sale.is_online_sale || sale.payment_type === 'full_bank' 
+                          ? 'BANK/ONLINE' 
+                          : (sale.payment_type || "CASH").toUpperCase()}
                     </span>
                   </div>
+                  <div className="flex justify-between">
+                    <span className="font-bold text-black uppercase">
+                      Sale Type:
+                    </span>
+                    <span className="font-black text-black">
+                      {sale.is_advance_sale
+                        ? "ADVANCE ORDER"
+                        : sale.is_credit_sale
+                          ? "CREDIT SALE"
+                          : sale.payment_type === "full_bank" || sale.payment_type === "split"
+                            ? "BANK PAYMENT"
+                            : sale.is_online_sale
+                              ? "ONLINE SALE"
+                              : "REGULAR SALE"}
+                    </span>
+                  </div>
+                  {sale.is_advance_sale && (
+                    <>
+                      <div className="flex justify-between">
+                        <span className="font-bold text-black uppercase">
+                          Remaining Balance:
+                        </span>
+                        <span className="font-black text-red-600">
+                          Rs {(sale.advance_remaining_balance || 0).toFixed(2)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="font-bold text-black uppercase">
+                          Delivery Status:
+                        </span>
+                        <span className={`font-black ${sale.advance_completed ? 'text-green-600' : 'text-orange-600'}`}>
+                          {sale.advance_completed ? 'COMPLETED' : 'PENDING'}
+                        </span>
+                      </div>
+                    </>
+                  )}
 
                   {sale.is_credit_sale && (
                     <div className="flex justify-between">

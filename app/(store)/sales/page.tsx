@@ -245,25 +245,25 @@ export default async function SalesPage({
   });
 
   return (
-    <div className="min-h-screen bg-gray-50 p-8">
+    <div className="min-h-screen bg-gray-50 p-4 md:p-8 uppercase">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
-        <div className="mb-10">
-          <div className="flex items-center gap-4 mb-2">
+        <div className="mb-6 md:mb-10">
+          <div className="flex items-center gap-3 md:gap-4 mb-2">
             <div className="bg-black text-white p-2 rounded-none">
-              <ReceiptText size={40} strokeWidth={3} />
+              <ReceiptText size={32} className="md:w-10 md:h-10 text-white" strokeWidth={3} />
             </div>
-            <h1 className="text-5xl font-black text-slate-900 uppercase tracking-tighter">
-              Sales Dashboard
+            <h1 className="text-3xl md:text-5xl font-black text-slate-900 uppercase tracking-tighter">
+              Sales History
             </h1>
           </div>
-          <p className="text-slate-700 font-black text-lg ml-16 uppercase tracking-wide">
-            View all sales history
+          <p className="text-slate-700 font-black text-sm md:text-lg md:ml-16 uppercase tracking-wide">
+            View all transactions
           </p>
         </div>
 
         {/* Controls */}
-        <div className="mb-8 flex flex-col md:flex-row gap-4 items-start md:items-center justify-between">
+        <div className="mb-6 flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between">
           <form className="max-w-md w-full">
             <div className="relative">
               <Search
@@ -273,47 +273,32 @@ export default async function SalesPage({
               <input
                 name="query"
                 defaultValue={searchQuery}
-                placeholder="Search receipt # or customer..."
-                className="w-full pl-12 pr-4 py-4 border-2 border-gray-200 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-black bg-white"
+                placeholder="RECEIPT # OR CUSTOMER..."
+                className="w-full pl-12 pr-4 py-3 md:py-4 border-2 border-gray-200 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-sm md:text-lg bg-white placeholder:text-gray-400"
               />
               <input type="hidden" name="status" value={statusFilter} />
             </div>
           </form>
 
           {/* Filter Buttons */}
-          <div className="flex gap-2 bg-white p-1 rounded-xl border-2 border-gray-200">
-            <Link
-              href={`?status=all${searchQuery ? `&query=${searchQuery}` : ""}`}
-              className={`px-4 py-2 rounded-lg font-black text-sm uppercase transition-all flex items-center gap-2 ${
-                statusFilter === "all"
-                  ? "bg-black text-white"
-                  : "text-gray-500 hover:bg-gray-100"
-              }`}
-            >
-              <Filter size={16} /> All
-            </Link>
-            <Link
-              href={`?status=paid${searchQuery ? `&query=${searchQuery}` : ""}`}
-              className={`px-4 py-2 rounded-lg font-black text-sm uppercase transition-all flex items-center gap-2 ${
-                statusFilter === "paid"
-                  ? "bg-green-600 text-white"
-                  : "text-gray-500 hover:bg-gray-100"
-              }`}
-            >
-              <CheckCircle2 size={16} /> Paid
-            </Link>
-            <Link
-              href={`?status=unpaid${
-                searchQuery ? `&query=${searchQuery}` : ""
-              }`}
-              className={`px-4 py-2 rounded-lg font-black text-sm uppercase transition-all flex items-center gap-2 ${
-                statusFilter === "unpaid"
-                  ? "bg-red-600 text-white"
-                  : "text-gray-500 hover:bg-gray-100"
-              }`}
-            >
-              <XCircle size={16} /> Unpaid
-            </Link>
+          <div className="flex gap-1 overflow-x-auto no-scrollbar bg-white p-1 rounded-xl border-2 border-gray-200">
+            {[
+              { id: "all", label: "All", icon: Filter, activeColor: "bg-black" },
+              { id: "paid", label: "Paid", icon: CheckCircle2, activeColor: "bg-green-600" },
+              { id: "unpaid", label: "Unpaid", icon: XCircle, activeColor: "bg-red-600" },
+            ].map((filter) => (
+              <Link
+                key={filter.id}
+                href={`?status=${filter.id}${searchQuery ? `&query=${searchQuery}` : ""}`}
+                className={`px-3 md:px-4 py-2 rounded-lg font-black text-[10px] md:text-sm uppercase transition-all flex items-center gap-2 whitespace-nowrap ${
+                  statusFilter === filter.id
+                    ? `${filter.activeColor} text-white`
+                    : "text-gray-500 hover:bg-gray-100"
+                }`}
+              >
+                <filter.icon size={14} /> {filter.label}
+              </Link>
+            ))}
           </div>
         </div>
 
@@ -366,19 +351,17 @@ export default async function SalesPage({
                     let totalMoneyReceived = 0;
                     let balanceDue = 0;
 
-                    if (sale.is_credit_sale) {
-                      // For credit sales, only credit_amount_paid counts towards the total paid
-                      totalMoneyReceived = Number(sale.credit_amount_paid || 0);
-                      balanceDue = Math.max(0, bill - totalMoneyReceived);
-                    } else if (sale.is_advance_sale) {
+                    if (sale.is_advance_sale) {
                       // For advance sales, use advance_remaining_balance to calculate due
                       totalMoneyReceived = bill - Number(sale.advance_remaining_balance || 0);
                       balanceDue = Number(sale.advance_remaining_balance || 0);
                     } else {
-                      // For regular sales, sum cash and bank amounts
-                      totalMoneyReceived =
-                        Number(sale.cash_amount || 0) +
-                        Number(sale.bank_amount || 0);
+                      // For regular and credit sales, we take the maximum of (initial cash + bank) 
+                      // and the cumulative credit_amount_paid (which includes installments).
+                      totalMoneyReceived = Math.max(
+                        Number(sale.cash_amount || 0) + Number(sale.bank_amount || 0),
+                        Number(sale.credit_amount_paid || 0)
+                      );
                       balanceDue = Math.max(0, bill - totalMoneyReceived);
                     }
 
@@ -457,6 +440,10 @@ export default async function SalesPage({
                             ) : sale.is_credit_sale ? (
                               <div className="flex items-center gap-1 text-blue-600 font-black text-[10px] uppercase border border-blue-200 bg-blue-50 px-2 py-0.5">
                                 <CreditCard size={12} /> Credit
+                              </div>
+                            ) : sale.payment_type === 'split' ? (
+                              <div className="flex items-center gap-1 text-orange-600 font-black text-[10px] uppercase border border-orange-200 bg-orange-50 px-2 py-0.5">
+                                <Banknote size={12} /> Split
                               </div>
                             ) : (
                               <div className="flex items-center gap-1 text-slate-600 font-black text-[10px] uppercase border border-slate-200 bg-slate-50 px-2 py-0.5">

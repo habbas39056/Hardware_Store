@@ -98,36 +98,36 @@ export default async function AdminInventoryPage({
     }, 0) || 0;
 
   return (
-    <div className="min-h-screen bg-gray-50 p-8 pb-20">
+    <div className="min-h-screen bg-gray-50 p-4 md:p-8 pb-20">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
-        <div className="mb-10">
+        <div className="mb-6 md:mb-10">
           <div className="flex items-center gap-3 mb-2">
-            <Package className="text-black" size={36} strokeWidth={3} />
-            <h1 className="text-4xl font-black text-slate-900 uppercase tracking-tight leading-none">
+            <Package className="text-black size-8 md:size-9" strokeWidth={3} />
+            <h1 className="text-2xl md:text-4xl font-black text-slate-900 uppercase tracking-tight leading-none">
               Admin Inventory
             </h1>
           </div>
-          <p className="text-black font-bold ml-12">
+          <p className="text-black font-bold text-sm md:text-base ml-1 md:ml-12">
             Manage inventory for specific stores
           </p>
         </div>
 
         {/* Store Selection */}
-        <div className="bg-white p-6 rounded-2xl shadow-sm border-2 border-gray-200 mb-8">
+        <div className="bg-white p-4 md:p-6 rounded-2xl shadow-sm border-2 border-gray-200 mb-6 md:mb-8">
           <form
             action="/admin-inventory"
             method="get"
             className="flex flex-col md:flex-row gap-4"
           >
             <div className="flex-1">
-              <label className="block text-sm font-bold uppercase text-black mb-2">
+              <label className="block text-[10px] md:text-xs font-black uppercase text-slate-500 mb-2 tracking-widest leading-none">
                 Select Store
               </label>
               <select
                 name="storeId"
                 defaultValue={targetStoreId || ""}
-                className="w-full px-4 py-4 border-2 border-gray-200 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-black bg-white cursor-pointer"
+                className="w-full px-3 md:px-4 py-3 md:py-4 border-2 border-gray-200 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-black bg-white cursor-pointer text-sm md:text-base"
               >
                 <option value="">Select a store...</option>
                 {stores?.map((store) => (
@@ -140,7 +140,7 @@ export default async function AdminInventoryPage({
             <div className="flex items-end">
               <button
                 type="submit"
-                className="bg-black hover:bg-gray-800 text-white font-bold py-4 px-6 rounded-xl uppercase tracking-wider transition-colors"
+                className="w-full md:w-auto bg-black hover:bg-gray-800 text-white font-bold py-3 md:py-4 px-6 rounded-xl uppercase tracking-wider transition-colors text-sm"
               >
                 Select
               </button>
@@ -149,86 +149,33 @@ export default async function AdminInventoryPage({
         </div>
 
         {/* Stats Overview */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-          <div className="bg-white p-6 rounded-2xl shadow-sm border-2 border-gray-200">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-black font-bold uppercase text-sm">
-                  Total Products
-                </p>
-                <p className="text-3xl font-black text-black mt-1">
-                  {totalProducts}
-                </p>
-              </div>
-              <div className="bg-blue-100 p-3 rounded-lg">
-                <Package className="text-blue-600" size={24} strokeWidth={3} />
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white p-6 rounded-2xl shadow-sm border-2 border-gray-200">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-black font-bold uppercase text-sm">
-                  Total Stock
-                </p>
-                <p className="text-3xl font-black text-black mt-1">
-                  {totalStock}
-                </p>
-              </div>
-              <div className="bg-green-100 p-3 rounded-lg">
-                <TrendingUp
-                  className="text-green-600"
-                  size={24}
-                  strokeWidth={3}
-                />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-6 md:mb-8">
+          {[
+            { label: 'Total Products', val: totalProducts, icon: Package, color: 'text-blue-600', bgColor: 'bg-blue-100' },
+            { label: 'Total Stock', val: totalStock.toLocaleString(), icon: TrendingUp, color: 'text-green-600', bgColor: 'bg-green-100' },
+            { label: 'Low Stock Items', val: lowStockProducts, icon: TrendingDown, color: 'text-red-600', bgColor: 'bg-red-100' },
+            { label: 'Inventory Value', val: `Rs ${totalInventoryValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`, icon: DollarSign, color: 'text-purple-600', bgColor: 'bg-purple-100' }
+          ].map((stat, idx) => (
+            <div key={idx} className="bg-white p-4 md:p-6 rounded-2xl shadow-sm border-2 border-gray-200">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-slate-400 font-bold uppercase text-[10px] tracking-widest">
+                    {stat.label}
+                  </p>
+                  <p className="text-xl md:text-2xl font-black text-black mt-1">
+                    {stat.val}
+                  </p>
+                </div>
+                <div className={`${stat.bgColor} p-2 md:p-3 rounded-xl`}>
+                  <stat.icon className={stat.color} size={20} strokeWidth={3} />
+                </div>
               </div>
             </div>
-          </div>
-
-          <div className="bg-white p-6 rounded-2xl shadow-sm border-2 border-gray-200">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-black font-bold uppercase text-sm">
-                  Low Stock Items
-                </p>
-                <p className="text-3xl font-black text-black mt-1">
-                  {lowStockProducts}
-                </p>
-              </div>
-              <div className="bg-red-100 p-3 rounded-lg">
-                <TrendingDown
-                  className="text-red-600"
-                  size={24}
-                  strokeWidth={3}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white p-6 rounded-2xl shadow-sm border-2 border-gray-200">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-black font-bold uppercase text-sm">
-                  Inventory Value
-                </p>
-                <p className="text-3xl font-black text-black mt-1">
-                  Rs {totalInventoryValue.toFixed(2)}
-                </p>
-              </div>
-              <div className="bg-purple-100 p-3 rounded-lg">
-                <DollarSign
-                  className="text-purple-600"
-                  size={24}
-                  strokeWidth={3}
-                />
-              </div>
-            </div>
-          </div>
+          ))}
         </div>
 
         {/* Search and Filters */}
-        <div className="bg-white p-6 rounded-2xl shadow-sm border-2 border-gray-200 mb-8">
+        <div className="bg-white p-4 md:p-6 rounded-2xl shadow-sm border-2 border-gray-200 mb-6 md:mb-8">
           <form action="/admin-inventory" method="get">
             <input type="hidden" name="storeId" value={targetStoreId} />
             <div className="flex flex-col md:flex-row gap-4">
@@ -241,12 +188,12 @@ export default async function AdminInventoryPage({
                   type="text"
                   name="query"
                   placeholder="SEARCH PRODUCTS..."
-                  className="w-full pl-12 pr-4 py-4 border-2 border-gray-200 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-lg uppercase tracking-wide placeholder:text-gray-400 text-black"
+                  className="w-full pl-12 pr-4 py-3 md:py-4 border-2 border-gray-200 rounded-xl focus:border-black focus:ring-0 outline-none font-black text-base md:text-lg uppercase tracking-wide placeholder:text-gray-400 text-black"
                 />
               </div>
               <button
                 type="submit"
-                className="bg-black hover:bg-slate-800 text-white font-black py-4 px-6 rounded-xl uppercase tracking-wider transition-colors"
+                className="w-full md:w-auto bg-black hover:bg-slate-800 text-white font-black py-3 md:py-4 px-8 rounded-xl uppercase tracking-wider transition-colors text-sm"
               >
                 Search
               </button>
@@ -256,76 +203,78 @@ export default async function AdminInventoryPage({
 
         {/* Products Table */}
         <div className="bg-white rounded-2xl shadow-sm border-2 border-gray-200 overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto scrollbar-hide">
             <table className="w-full">
-              <thead className="bg-gray-50 border-b-2 border-gray-200">
+              <thead className="bg-slate-50 border-b-2 border-gray-100">
                 <tr>
-                  <th className="py-4 px-6 text-left font-black text-sm uppercase text-black tracking-wider">
+                  <th className="py-4 px-4 md:px-6 text-left font-black text-[10px] md:text-xs uppercase text-slate-500 tracking-widest whitespace-nowrap">
                     Product
                   </th>
-                  <th className="py-4 px-6 text-left font-black text-sm uppercase text-black tracking-wider">
+                  <th className="py-4 px-4 md:px-6 text-left font-black text-[10px] md:text-xs uppercase text-slate-500 tracking-widest whitespace-nowrap">
                     Stock
                   </th>
-                  <th className="py-4 px-6 text-left font-black text-sm uppercase text-black tracking-wider">
-                    Cost Price
+                  <th className="py-4 px-4 md:px-6 text-left font-black text-[10px] md:text-xs uppercase text-slate-500 tracking-widest whitespace-nowrap">
+                    Cost
                   </th>
-                  <th className="py-4 px-6 text-left font-black text-sm uppercase text-black tracking-wider">
-                    Selling Price
+                  <th className="py-4 px-4 md:px-6 text-left font-black text-[10px] md:text-xs uppercase text-slate-500 tracking-widest whitespace-nowrap">
+                    Price
                   </th>
-                  <th className="py-4 px-6 text-left font-black text-sm uppercase text-black tracking-wider">
+                  <th className="py-4 px-4 md:px-6 text-left font-black text-[10px] md:text-xs uppercase text-slate-500 tracking-widest whitespace-nowrap">
                     Actions
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200">
+              <tbody className="divide-y divide-gray-100">
                 {products && products.length > 0 ? (
                   products.map((product) => (
                     <tr
                       key={product.id}
-                      className="hover:bg-gray-50 transition-colors"
+                      className="hover:bg-slate-50/50 transition-colors group"
                     >
-                      <td className="py-4 px-6 font-bold text-black uppercase">
+                      <td className="py-4 px-4 md:px-6 font-bold text-slate-900 uppercase text-xs md:text-sm">
                         {product.name}
                       </td>
-                      <td className="py-4 px-6">
-                        <span
-                          className={`font-black text-lg ${product.current_stock && product.current_stock < 5 ? "text-red-600" : "text-black"}`}
-                        >
-                          {product.current_stock || 0}
-                        </span>
-                        {product.current_stock && product.current_stock < 5 && (
-                          <span className="ml-2 bg-red-100 text-red-800 px-2 py-1 rounded-full text-xs font-bold uppercase">
-                            Low Stock
+                      <td className="py-4 px-4 md:px-6">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`font-black text-sm md:text-lg ${product.current_stock && product.current_stock < 5 ? "text-red-600" : "text-slate-900"}`}
+                          >
+                            {product.current_stock || 0}
                           </span>
-                        )}
+                          {product.current_stock && product.current_stock < 5 && (
+                            <span className="hidden sm:inline-block bg-red-100 text-red-800 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-tighter">
+                              Low
+                            </span>
+                          )}
+                        </div>
                       </td>
-                      <td className="py-4 px-6 font-bold text-black">
-                        Rs {(product.cost_price || 0).toFixed(2)}
+                      <td className="py-4 px-4 md:px-6 font-bold text-slate-600 text-xs md:text-sm whitespace-nowrap">
+                        Rs {(product.cost_price || 0).toLocaleString('en-IN')}
                       </td>
-                      <td className="py-4 px-6 font-bold text-black">
-                        Rs {(product.selling_price || 0).toFixed(2)}
+                      <td className="py-4 px-4 md:px-6 font-black text-slate-900 text-xs md:text-sm whitespace-nowrap">
+                        Rs {(product.selling_price || 0).toLocaleString('en-IN')}
                       </td>
-                      <td className="py-4 px-6">
+                      <td className="py-4 px-4 md:px-6">
                         <a
                           href={`/store-inventory/edit/${product.id}`}
-                          className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition-colors inline-flex items-center gap-2"
+                          className="bg-slate-100 hover:bg-black hover:text-white text-black font-black py-2 px-3 md:px-4 rounded-lg transition-all inline-flex items-center gap-2 text-[10px] md:text-xs uppercase"
                         >
-                          <ShoppingCart size={16} />
-                          Edit
+                          <ShoppingCart size={14} className="md:size-4" />
+                          <span className="hidden md:inline">Edit</span>
                         </a>
                       </td>
                     </tr>
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={5} className="py-12 text-center text-gray-500">
+                    <td colSpan={5} className="py-12 md:py-20 text-center text-slate-400">
                       <div className="flex flex-col items-center justify-center">
-                        <Package size={48} className="text-gray-300 mb-4" />
-                        <p className="text-xl font-bold uppercase">
-                          No Products Found
+                        <Package size={48} className="text-slate-200 mb-4" />
+                        <p className="text-lg font-black uppercase tracking-widest">
+                          No Products
                         </p>
-                        <p className="font-medium">
-                          No products have been added yet for this store.
+                        <p className="font-bold text-sm">
+                          Try adjusting your search or store filter.
                         </p>
                       </div>
                     </td>

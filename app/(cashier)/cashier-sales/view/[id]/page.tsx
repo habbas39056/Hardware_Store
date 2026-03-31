@@ -12,6 +12,8 @@ interface SaleWithDetails extends Sale {
   customer: { name: string; phone?: string } | null;
   sale_items: (SaleItem & { product: Product | null })[];
   sale_approvals: SaleApproval[];
+  cash_amount?: number;
+  bank_amount?: number;
 }
 
 export default function CashierSaleDetail() {
@@ -370,12 +372,29 @@ export default function CashierSaleDetail() {
           <div className="space-y-2 text-sm">
             <div className="flex justify-between">
               <span className="text-slate-600">Payment Type:</span>
-              <span className="font-medium">{sale.payment_type || 'Cash'}</span>
+              <span className="font-medium">
+                {sale.payment_type === 'split' ? 'SPLIT PAYMENT' : (sale.payment_type || 'Cash').toUpperCase()}
+              </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-slate-600">Amount Paid:</span>
-              <span className="font-medium">Rs {(sale.amount_paid || (sale.final_amount || sale.total_amount - (sale.discount || 0))).toFixed(2)}</span>
-            </div>
+            {sale.payment_type === 'split' ? (
+              <>
+                <div className="flex justify-between">
+                  <span className="text-slate-600 pl-4">Cash Part:</span>
+                  <span className="font-medium">Rs {(sale.cash_amount || 0).toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-600 pl-4">Bank Part:</span>
+                  <span className="font-medium">Rs {(sale.bank_amount || 0).toFixed(2)}</span>
+                </div>
+              </>
+            ) : (
+              <div className="flex justify-between">
+                <span className="text-slate-600">Amount Paid:</span>
+                <span className="font-medium">
+                  Rs {(sale.cash_amount || sale.bank_amount || (sale.amount_paid || (sale.final_amount || sale.total_amount - (sale.discount || 0)))).toFixed(2)}
+                </span>
+              </div>
+            )}
           </div>
         </div>
       </div>

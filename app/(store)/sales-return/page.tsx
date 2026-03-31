@@ -25,6 +25,7 @@ import {
   History,
   Receipt,
   Trash2,
+  Printer,
 } from "lucide-react";
 
 interface Sale {
@@ -57,6 +58,8 @@ const SalesReturnPage = () => {
     returnReason: "",
     returnNotes: "",
     returnItems: [] as any[],
+    refundMethod: "cash" as "cash" | "bank" | "split",
+    bankRefundAmount: 0,
   });
 
   useEffect(() => {
@@ -112,7 +115,7 @@ const SalesReturnPage = () => {
       // Transform items to match the expected interface
       const transformedItems = items.map((item) => ({
         ...item,
-        products: item.products?.[0] || null, // Take the first product or null
+        products: Array.isArray(item.products) ? (item.products[0] || null) : (item.products || null),
         sale_id: undefined, // Remove sale_id since it's not in the interface
       }));
 
@@ -141,7 +144,7 @@ const SalesReturnPage = () => {
     const { data } = await supabase
       .from("sales_returns")
       .select(
-        `id, receipt_number, customer_name, total_return_amount, return_reason, created_at, sales!inner(store_id)`,
+        `id, receipt_number, customer_name, total_return_amount, return_reason, created_at, sales!inner(store_id), sales_return_items(product_name)`,
       )
       .eq("sales.store_id", profile?.store_id)
       .order("created_at", { ascending: false });
@@ -198,6 +201,8 @@ const SalesReturnPage = () => {
       returnReason: "",
       returnNotes: "",
       returnItems: itemsToReturn,
+      refundMethod: "cash",
+      bankRefundAmount: 0,
     });
     setIsDialogOpen(true);
   };
@@ -255,7 +260,21 @@ const SalesReturnPage = () => {
       totalPaid = (currentSale.cash_amount || 0) + (currentSale.bank_amount || 0);
     }
 
-    const cashRefund = Math.max(0, totalPaid - newFinalAmount);
+    const totalRefund = Math.max(0, totalPaid - newFinalAmount);
+    let actualCashRefund = 0;
+    let actualBankRefund = 0;
+
+    if (totalRefund > 0) {
+      if (returnData.refundMethod === "cash") {
+        actualCashRefund = totalRefund;
+      } else if (returnData.refundMethod === "bank") {
+        actualBankRefund = totalRefund;
+      } else {
+        // Split
+        actualBankRefund = Math.min(totalRefund, returnData.bankRefundAmount);
+        actualCashRefund = Math.max(0, totalRefund - actualBankRefund);
+      }
+    }
 
     // 2. Insert the main return record
     const { data: retRec, error: returnError } = await supabase
@@ -307,17 +326,17 @@ const SalesReturnPage = () => {
     }
 
     // 4. Create payment-out log entry only if cash is actually refunded
-    if (cashRefund > 0) {
+    if (totalRefund > 0) {
       await supabase.from("payment_out_log").insert({
         sales_return_id: retRec.id,
         vendor_name: selectedSale?.credit_customer_name || "Customer",
-        total_payable: cashRefund,
-        amount_paid: cashRefund,
+        total_payable: totalRefund,
+        amount_paid: totalRefund,
         remaining_balance: 0,
-        cash_amount: cashRefund, // Assuming cash refund
-        bank_amount: 0,
+        cash_amount: actualCashRefund,
+        bank_amount: actualBankRefund,
         status: "paid",
-        payment_ref: `Return Refund for Sale #${returnData.receiptNumber}`,
+        payment_ref: `Return Refund (${returnData.refundMethod.toUpperCase()}) for Sale #${returnData.receiptNumber}`,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       });
@@ -349,20 +368,22 @@ const SalesReturnPage = () => {
     };
 
     if (currentSale.is_credit_sale) {
-      updatePayload.credit_amount_paid = Math.max(0, totalPaid - cashRefund);
+      updatePayload.credit_amount_paid = Math.max(0, totalPaid - totalRefund);
       updatePayload.credit_paid = updatePayload.credit_amount_paid >= newFinalAmount;
       if (updatePayload.credit_paid && newFinalAmount === 0) {
         updatePayload.is_credit_sale = false; // Cannot be a credit sale if total is 0
       }
     } else if (currentSale.is_advance_sale) {
-      updatePayload.advance_remaining_balance = Math.max(0, newFinalAmount - (totalPaid - cashRefund));
+      updatePayload.advance_remaining_balance = Math.max(0, newFinalAmount - (totalPaid - totalRefund));
       if (newFinalAmount === 0) {
         updatePayload.advance_completed = true;
         updatePayload.is_advance_sale = false;
       }
     } else {
-      // Regular sale, reduce cash_amount proportionally
-      updatePayload.cash_amount = Math.max(0, (currentSale.cash_amount || 0) - cashRefund);
+      // Regular sale, reduce amounts proportionally based on refund logic
+      // This is a simplified reduction
+      updatePayload.cash_amount = Math.max(0, (currentSale.cash_amount || 0) - actualCashRefund);
+      updatePayload.bank_amount = Math.max(0, (currentSale.bank_amount || 0) - actualBankRefund);
     }
 
     const { error: saleUpdateError } = await supabase
@@ -379,6 +400,10 @@ const SalesReturnPage = () => {
     fetchSales(); // This re-fetches and triggers your filteredSales memo
     fetchReturns();
     alert("Success: Inventory updated and return logged.");
+    // Optionally open the print receipt
+    if (confirm("Proceed to print return receipt?")) {
+      window.open(`/sales-return/print/${retRec.id}`, '_blank');
+    }
   };
   return (
     <div className="container mx-auto py-10 px-4 bg-white min-h-screen text-black">
@@ -465,10 +490,20 @@ const SalesReturnPage = () => {
                   <span className="text-blue-600">
                     Rs {r.total_return_amount}
                   </span>
+                  <button 
+                    onClick={() => window.open(`/sales-return/print/${r.id}`, '_blank')}
+                    className="ml-2 p-1 hover:bg-gray-200 rounded transition-colors text-gray-700"
+                    title="Print Receipt"
+                  >
+                    <Printer size={14} />
+                  </button>
                 </div>
                 <div className="flex justify-between text-[10px] font-bold text-gray-500 uppercase">
                   <span>{r.customer_name}</span>
                   <span>{new Date(r.created_at).toLocaleDateString()}</span>
+                </div>
+                <div className="text-[9px] font-medium text-gray-400 uppercase italic truncate">
+                  {r.sales_return_items?.map((i: any) => i.product_name).join(", ")}
                 </div>
               </div>
             ))}
@@ -480,7 +515,7 @@ const SalesReturnPage = () => {
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="max-w-3xl border-2 border-black rounded-lg bg-white p-0 shadow-2xl">
           <div className="p-4 bg-black text-white flex justify-between items-center">
-            <h2 className="text-xl font-bold uppercase">Process Return</h2>
+            <DialogTitle className="text-xl font-bold uppercase">Process Return</DialogTitle>
             <span className="bg-white text-black px-2 py-1 font-bold text-sm">
               #{returnData.receiptNumber}
             </span>
@@ -529,6 +564,55 @@ const SalesReturnPage = () => {
                 />
               </div>
             </div>
+
+            {/* Refund Payment Selection - Only if there is a refund value */}
+            {(() => {
+              const totalRefundValue = returnData.returnItems.reduce((sum, item) => {
+                const original = selectedSale?.sale_items.find(si => si.id === item.saleItemId);
+                return sum + (original?.unit_price || 0) * item.quantityReturned;
+              }, 0);
+
+              if (totalRefundValue <= 0) return null;
+
+              return (
+                <div className="bg-gray-100 p-4 rounded border-2 border-dashed border-gray-300 space-y-4">
+                  <p className="font-black uppercase text-sm text-black">Refund Payment Method</p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {["cash", "bank", "split"].map((m) => (
+                      <button
+                        key={m}
+                        onClick={() => setReturnData({ ...returnData, refundMethod: m as any })}
+                        className={`py-2 px-1 font-black text-[10px] uppercase border-2 ${
+                          returnData.refundMethod === m ? "bg-black text-white border-black" : "bg-white text-black border-gray-300"
+                        }`}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+
+                  {returnData.refundMethod === "split" && (
+                    <div className="space-y-2">
+                       <Label className="text-[10px] font-bold text-gray-500 uppercase flex justify-between">
+                         <span>Bank Refund Amount</span>
+                         <span className="text-blue-600">Max: Rs {totalRefundValue.toFixed(2)}</span>
+                       </Label>
+                       <Input 
+                         type="number"
+                         value={returnData.bankRefundAmount}
+                         onChange={(e) => setReturnData({ ...returnData, bankRefundAmount: parseFloat(e.target.value) || 0 })}
+                         className="h-8 text-black font-bold uppercase"
+                       />
+                       <p className="text-[9px] font-bold text-gray-400 uppercase italic">
+                         Remaining (Rs {(totalRefundValue - returnData.bankRefundAmount).toFixed(2)}) will be cash.
+                       </p>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
+
 
             <div className="space-y-4">
               <p className="font-bold uppercase text-sm border-b border-gray-300 pb-1 text-black">

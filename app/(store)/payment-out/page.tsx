@@ -1,12 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, Download, Eye } from "lucide-react";
+import { Search, Download, Eye, Calendar, FileText } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 interface PaymentOutLog {
@@ -33,7 +32,9 @@ const PaymentOutPage = () => {
   const [filteredPayments, setFilteredPayments] = useState<PaymentOutLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
+  const [dateFilter, setDateFilter] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
+  const [storeName, setStoreName] = useState("HARDWARE STORE");
 
   useEffect(() => {
     fetchPaymentLogs();
@@ -41,7 +42,37 @@ const PaymentOutPage = () => {
 
   useEffect(() => {
     filterPayments();
-  }, [searchTerm, payments]);
+  }, [searchTerm, dateFilter, payments]);
+
+  // 1. CALCULATE TOTALS
+  const stats = useMemo(() => {
+    return payments.reduce(
+      (acc, curr) => {
+        const amount = Number(curr.amount_paid || 0);
+        const cash = Number(curr.cash_amount || 0);
+        const bank = Number(curr.bank_amount || 0);
+
+        acc.total += amount;
+        acc.cash += cash;
+        acc.bank += bank;
+
+        const isReturn = curr.sales_return_id !== null;
+        const isGRNReturn = curr.grn_return_id !== null;
+        const isExpense = curr.po_id === null && curr.grn_id === null && curr.sales_return_id === null && curr.grn_return_id === null;
+
+        if (isReturn || isGRNReturn) {
+          acc.refunds += amount;
+        } else if (isExpense) {
+          acc.expenses += amount;
+        } else {
+          acc.grnPayments += amount;
+        }
+
+        return acc;
+      },
+      { total: 0, cash: 0, bank: 0, grnPayments: 0, refunds: 0, expenses: 0 }
+    );
+  }, [payments]);
 
   const fetchPaymentLogs = async () => {
     try {
@@ -60,6 +91,14 @@ const PaymentOutPage = () => {
 
       if (!profile) return;
       if (profile.role === "admin") setIsAdmin(true);
+
+      // Fetch store name
+      const { data: storeData } = await supabase
+        .from("stores")
+        .select("name")
+        .eq("id", profile.store_id)
+        .single();
+      if (storeData) setStoreName(storeData.name);
 
       // Get GRN IDs for the store first
       const { data: grnIds, error: grnIdError } = await supabase
@@ -235,19 +274,24 @@ const PaymentOutPage = () => {
   };
 
   const filterPayments = () => {
-    if (!searchTerm) {
-      setFilteredPayments(payments);
-      return;
-    }
+    const filtered = payments.filter((payment) => {
+      const matchesSearch = !searchTerm
+        ? true
+        : payment.status.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          payment.payment_ref?.toLowerCase().includes(searchTerm.toLowerCase());
 
-    const filtered = payments.filter(
-      (payment) =>
-        payment.status.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        payment.payment_ref?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        false,
-    );
+      const matchesDate = !dateFilter
+        ? true
+        : new Date(payment.created_at).toLocaleDateString("en-CA") === dateFilter;
+
+      return matchesSearch && matchesDate;
+    });
 
     setFilteredPayments(filtered);
+  };
+
+  const handleDownloadPDF = () => {
+    window.print();
   };
 
   const getStatusBadgeVariant = (status: string) => {
@@ -265,91 +309,7 @@ const PaymentOutPage = () => {
     }
   };
 
-  const columns = [
 
-    {
-      accessorKey: "total_payable",
-      header: "Total Payable",
-      cell: ({ row }: { row: any }) => (
-        <div>Rs{row.original.total_payable.toLocaleString("en-IN")}</div>
-      ),
-    },
-    {
-      accessorKey: "amount_paid",
-      header: "Amount Paid",
-      cell: ({ row }: { row: any }) => (
-        <div>Rs{row.original.amount_paid.toLocaleString("en-IN")}</div>
-      ),
-    },
-    {
-      accessorKey: "remaining_balance",
-      header: "Remaining Balance",
-      cell: ({ row }: { row: any }) => (
-        <div>Rs{row.original.remaining_balance.toLocaleString("en-IN")}</div>
-      ),
-    },
-    {
-      accessorKey: "cash_amount",
-      header: "Cash Amount",
-      cell: ({ row }: { row: any }) => (
-        <div>Rs{row.original.cash_amount.toLocaleString("en-IN")}</div>
-      ),
-    },
-    {
-      accessorKey: "bank_amount",
-      header: "Bank Amount",
-      cell: ({ row }: { row: any }) => (
-        <div>Rs{row.original.bank_amount.toLocaleString("en-IN")}</div>
-      ),
-    },
-    {
-      accessorKey: "status",
-      header: "Status",
-      cell: ({ row }: { row: any }) => (
-        <Badge
-          className={`${getStatusBadgeVariant(row.original.status)} text-white capitalize`}
-        >
-          {row.original.status}
-        </Badge>
-      ),
-    },
-    {
-      accessorKey: "expected_payment_date",
-      header: "Expected Date",
-      cell: ({ row }: { row: any }) => (
-        <div>
-          {row.original.expected_payment_date
-            ? new Date(row.original.expected_payment_date).toLocaleDateString()
-            : "-"}
-        </div>
-      ),
-    },
-    {
-      accessorKey: "actual_payment_date",
-      header: "Actual Payment Date",
-      cell: ({ row }: { row: any }) => (
-        <div>
-          {row.original.actual_payment_date
-            ? new Date(row.original.actual_payment_date).toLocaleDateString()
-            : "-"}
-        </div>
-      ),
-    },
-    {
-      header: "Actions",
-      cell: ({ row }: { row: any }) => (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() =>
-            router.push(`/store-receive-purchase/${row.original.grn_id}`)
-          }
-        >
-          <Eye className="h-4 w-4" />
-        </Button>
-      ),
-    },
-  ];
 
   if (loading) {
     return (
@@ -360,226 +320,287 @@ const PaymentOutPage = () => {
   }
 
   return (
-    <div className="container mx-auto py-6 px-4 sm:px-6 lg:px-8">
-      <Card className="shadow-lg">
-        <CardHeader className="border-b">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-            <div className="flex flex-col">
-              <CardTitle className="text-2xl font-bold text-gray-800">
-                Payment Out Log
-              </CardTitle>
-              <div className="mt-2 flex gap-4">
-                <Badge variant="secondary" className="px-3 py-1 text-sm bg-red-50 text-red-700 border-red-200 shadow-sm font-bold">
-                  Total Paid Out (Last 24h): Rs {filteredPayments.filter(p => {
-                    const paymentDate = new Date(p.created_at);
-                    const now = new Date();
-                    const hours24 = 24 * 60 * 60 * 1000;
-                    return (now.getTime() - paymentDate.getTime()) <= hours24;
-                  }).reduce((sum, p) => sum + (p.amount_paid || 0), 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </Badge>
-              </div>
-            </div>
-            <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
-              <div className="relative">
-                <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
-                <Input
-                  placeholder="Search payments..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-8 w-full sm:w-64"
-                />
-              </div>
-              <Button variant="outline" size="sm">
-                <Download className="h-4 w-4 mr-2" />
-                Export
-              </Button>
-            </div>
+    <div className="container mx-auto py-8 px-4 space-y-6 bg-white min-h-screen text-black font-sans">
+      {/* PRINT ONLY HEADER */}
+      <div className="hidden print:block mb-8 border-b-4 border-black pb-4">
+        <div className="flex justify-between items-end">
+          <div>
+            <h1 className="text-4xl font-black uppercase tracking-tighter">
+              {storeName}
+            </h1>
+            <p className="text-xl font-bold uppercase italic text-gray-600">
+              Payment Disbursement Ledger
+            </p>
           </div>
-          <p className="text-sm text-gray-600 mt-2">
-            Automated log of all outgoing payments
+          <div className="text-right font-black uppercase text-xs">
+            <p>Generated: {new Date().toLocaleString("en-PK")}</p>
+            {dateFilter && <p>Filter Date: {dateFilter}</p>}
+            {searchTerm && <p>Search: {searchTerm}</p>}
+          </div>
+        </div>
+      </div>
+
+      {/* SUMMARY CARDS */}
+      <div className="grid grid-cols-1 md:grid-cols-6 gap-0 border-2 border-black divide-y-2 md:divide-y-0 md:divide-x-2 divide-black shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] mb-4 print:hidden">
+        <div className="p-6 bg-black text-white">
+          <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+            Total Paid Out
           </p>
-        </CardHeader>
-        <CardContent className="p-6">
-          <div className="rounded-md border">
-            <div className="overflow-auto max-h-[65vh]">
-              <table className="min-w-full divide-y divide-gray-200 relative">
-                <thead className="bg-gray-50 sticky top-0 z-10 shadow-sm">
-                  <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Type
-                    </th>
+          <p className="text-2xl font-black italic">
+            Rs {stats.total.toLocaleString()}
+          </p>
+        </div>
+        <div className="p-6 bg-white border-black">
+          <p className="text-[10px] font-black uppercase tracking-widest text-gray-500">
+            Total Cash Out
+          </p>
+          <p className="text-2xl font-black italic">
+            Rs {stats.cash.toLocaleString()}
+          </p>
+        </div>
+        <div className="p-6 bg-white border-black">
+          <p className="text-[10px] font-black uppercase tracking-widest text-gray-500">
+            Total Bank Out
+          </p>
+          <p className="text-2xl font-black italic">
+            Rs {stats.bank.toLocaleString()}
+          </p>
+        </div>
+        <div className="p-6 bg-blue-600 text-white">
+          <p className="text-[10px] font-black uppercase tracking-widest text-blue-200">
+            GRN Payments
+          </p>
+          <p className="text-2xl font-black italic">
+            Rs {stats.grnPayments.toLocaleString()}
+          </p>
+        </div>
+        <div className="p-6 bg-orange-600 text-white">
+          <p className="text-[10px] font-black uppercase tracking-widest text-orange-200">
+            Refunds Given
+          </p>
+          <p className="text-2xl font-black italic">
+            Rs {stats.refunds.toLocaleString()}
+          </p>
+        </div>
+        <div className="p-6 bg-purple-600 text-white">
+          <p className="text-[10px] font-black uppercase tracking-widest text-purple-200">
+            Expenses
+          </p>
+          <p className="text-2xl font-black italic">
+            Rs {stats.expenses.toLocaleString()}
+          </p>
+        </div>
+      </div>
 
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Total Amount
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Amount Paid
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Cash Amount
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Bank Amount
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Status
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Reference
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Date
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Actions
-                    </th>
+      {/* CONTROLS */}
+      <div className="flex flex-col md:flex-row gap-4 print:hidden">
+        <div className="relative flex-1">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-black h-5 w-5" />
+          <Input
+            className="w-full pl-12 py-7 text-black border-2 border-black rounded-none font-black uppercase text-lg focus:ring-0 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] outline-none placeholder:text-gray-400 bg-white"
+            placeholder="SEARCH STATUS OR REFERENCE..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+        </div>
+
+        <div className="relative">
+          <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 text-black h-5 w-5 pointer-events-none" />
+          <input
+            type="date"
+            className="h-full pl-12 pr-4 py-4 border-2 border-black rounded-none font-black uppercase text-sm focus:ring-0 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] outline-none bg-white min-w-[200px]"
+            value={dateFilter}
+            onChange={(e) => setDateFilter(e.target.value)}
+          />
+        </div>
+
+        <Button
+          onClick={handleDownloadPDF}
+          className="h-full py-7 px-8 bg-black text-white border-2 border-black rounded-none font-black uppercase text-lg hover:bg-gray-800 flex items-center gap-2 shadow-[4px_4px_0px_0px_rgba(0,0,0,0.5)] active:translate-y-0.5 active:shadow-none transition-all"
+        >
+          <Download size={24} strokeWidth={3} />
+          PDF
+        </Button>
+      </div>
+
+      {/* THE TABLE */}
+      <div className="border-2 border-black bg-white shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-black text-white uppercase text-[10px] tracking-widest font-black">
+                <th className="p-4 border-r border-white/20 whitespace-nowrap">Type</th>
+                <th className="p-4 border-r border-white/20 text-right">Total Payable</th>
+                <th className="p-4 border-r border-white/20 text-right bg-red-600/20">Amount Paid</th>
+                <th className="p-4 border-r border-white/20 text-right bg-gray-800">Cash Part</th>
+                <th className="p-4 border-r border-white/20 text-right bg-gray-700">Bank Part</th>
+                <th className="p-4 border-r border-white/20 text-center">Status</th>
+                <th className="p-4 border-r border-white/20">Reference</th>
+                <th className="p-4 border-r border-white/20">Date</th>
+                <th className="p-4 text-center print:hidden">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y-2 divide-black">
+              {filteredPayments.map((payment, index) => {
+                const isReturn = payment.sales_return_id !== null;
+                const isGRNReturn = payment.grn_return_id !== null;
+                const isExpense = payment.po_id === null && payment.grn_id === null && payment.sales_return_id === null && payment.grn_return_id === null;
+                
+                let paymentType = "GRN Payment";
+                let badgeColor = "bg-blue-200 text-blue-900";
+
+                if (isReturn) {
+                  paymentType = "Refund";
+                  badgeColor = "bg-red-200 text-red-900";
+                } else if (isGRNReturn) {
+                  paymentType = "GRN-R";
+                  badgeColor = "bg-orange-200 text-orange-900";
+                } else if (isExpense) {
+                  paymentType = "Expense";
+                  badgeColor = "bg-purple-200 text-purple-900";
+                }
+
+                return (
+                  <tr key={index} className="hover:bg-gray-100 transition-colors">
+                    <td className="p-4 whitespace-nowrap text-[10px] font-black uppercase">
+                      <span className={`px-2 py-1 border border-black/10 rounded-none ${badgeColor}`}>
+                        {paymentType}
+                      </span>
+                    </td>
+                    <td className="p-4 text-right text-xs font-bold text-gray-400 border-r border-black/10">
+                      Rs {payment.total_payable.toLocaleString()}
+                    </td>
+                    <td className="p-4 text-right font-black text-sm text-red-600 bg-red-50 border-r border-black/10">
+                      - Rs {payment.amount_paid.toLocaleString()}
+                    </td>
+                    <td className="p-4 text-right text-[10px] font-black text-gray-600 border-r border-black/10 bg-gray-50/50">
+                      Rs {payment.cash_amount.toLocaleString()}
+                    </td>
+                    <td className="p-4 text-right text-[10px] font-black text-gray-500 border-r border-black/10 bg-gray-50/50">
+                      Rs {payment.bank_amount.toLocaleString()}
+                    </td>
+                    <td className="p-4 text-center">
+                      <Badge className={`${getStatusBadgeVariant(payment.status)} text-white font-black uppercase text-[8px] rounded-none border border-black/20`}>
+                        {payment.status}
+                      </Badge>
+                    </td>
+                    <td className="p-4 text-xs font-black uppercase max-w-[150px] truncate border-r border-black/10">
+                      {payment.payment_ref || "-"}
+                    </td>
+                    <td className="p-4 whitespace-nowrap text-[10px] font-black border-r border-black/10 uppercase italic">
+                      {new Date(payment.created_at).toLocaleString("en-PK", { dateStyle: "short", timeStyle: "short" })}
+                    </td>
+                    <td className="p-4 text-center print:hidden border-l border-black/10">
+                      <button
+                        className="bg-black text-white px-4 py-2 text-[10px] font-black uppercase hover:bg-gray-800 transition-all border-b-4 border-r-4 border-gray-600 active:translate-y-1 active:border-0"
+                        onClick={() => {
+                          if (isGRNReturn) {
+                            const fetchAndNavigate = async () => {
+                              try {
+                                const supabase = createClient();
+                                const { data, error } = await supabase
+                                  .from("purchase_returns")
+                                  .select("grn_id")
+                                  .eq("id", payment.grn_return_id)
+                                  .single();
+                                if (error) throw error;
+                                if (data?.grn_id) router.push(`/store-grn/${data.grn_id}`);
+                              } catch (err) { console.error(err); }
+                            };
+                            fetchAndNavigate();
+                          } else if (isReturn) {
+                            const fetchAndNavigate = async () => {
+                              try {
+                                const supabase = createClient();
+                                const { data, error } = await supabase
+                                  .from("sales_returns")
+                                  .select("sale_id")
+                                  .eq("id", payment.sales_return_id)
+                                  .single();
+                                if (error) throw error;
+                                if (data?.sale_id) router.push(`/store-sales/view/${data.sale_id}`);
+                              } catch (err) { console.error(err); }
+                            };
+                            fetchAndNavigate();
+                          } else if (isExpense) {
+                            router.push('/expense-cashbook');
+                          } else {
+                            router.push(`/store-grn/${payment.grn_id}`);
+                          }
+                        }}
+                      >
+                        VIEW
+                      </button>
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {filteredPayments.map((payment, index) => {
-                    const isReturn = payment.sales_return_id !== null;
-                    const isGRNReturn = payment.grn_return_id !== null;
-                    const isExpense = payment.po_id === null && payment.grn_id === null && payment.sales_return_id === null && payment.grn_return_id === null;
-                    let paymentType = "GRN Payment";
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
 
-                    if (isReturn) {
-                      paymentType = "Return Refund";
-                    } else if (isGRNReturn) {
-                      paymentType = "GRN Return Refund";
-                    } else if (isExpense) {
-                      paymentType = "Expense";
-                    }
+      <style jsx global>{`
+        @media print {
+          @page {
+            size: A4 landscape;
+            margin: 10mm;
+          }
+          body {
+            background: white !important;
+            color: black !important;
+          }
+          nav, footer, .print\\:hidden, .print\\:hidden * {
+            display: none !important;
+          }
+          .container {
+            max-width: 100% !important;
+            padding: 0 !important;
+            margin: 0 !important;
+          }
+          .shadow-\\[8px_8px_0px_0px_rgba\\(0\\,0\\,0\\,1\\)\\] {
+            box-shadow: none !important;
+            border: 1px solid black !important;
+          }
+          .shadow-\\[4px_4px_0px_0px_rgba\\(0\\,0\\,0\\,0\\.5\\)\\] {
+             box-shadow: none !important;
+          }
+          .overflow-x-auto, .overflow-hidden {
+            overflow: visible !important;
+            height: auto !important;
+          }
+          table {
+            border-collapse: collapse !important;
+            width: 100% !important;
+            page-break-inside: auto;
+          }
+          th, td {
+            border: 1px solid black !important;
+            padding: 8px !important;
+            font-size: 10px !important;
+          }
+          th {
+            background-color: #000 !important;
+            color: white !important;
+            -webkit-print-color-adjust: exact;
+          }
+          .bg-green-500, .bg-yellow-500, .bg-orange-500, .bg-red-500, .bg-blue-100, .bg-red-100, .bg-orange-100, .bg-purple-100, .bg-red-50 {
+            -webkit-print-color-adjust: exact;
+          }
+          tr {
+            page-break-inside: avoid;
+            page-break-after: auto;
+          }
+        }
+      `}</style>
 
-                    let badgeColor = "bg-blue-100 text-blue-800";
-                    if (isReturn) {
-                      badgeColor = "bg-red-100 text-red-800";
-                    } else if (isGRNReturn) {
-                      badgeColor = "bg-orange-100 text-orange-800";
-                    } else if (isExpense) {
-                      badgeColor = "bg-purple-100 text-purple-800";
-                    }
-
-                    return (
-                      <tr key={index}>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          <span
-                            className={`px-2 py-1 rounded-full text-xs font-medium ${badgeColor}`}
-                          >
-                            {paymentType}
-                          </span>
-                        </td>
-
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          Rs{payment.total_payable.toLocaleString("en-IN")}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          Rs{payment.amount_paid.toLocaleString("en-IN")}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          Rs{payment.cash_amount.toLocaleString("en-IN")}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          Rs{payment.bank_amount.toLocaleString("en-IN")}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm">
-                          <Badge
-                            className={`${getStatusBadgeVariant(payment.status)} text-white capitalize`}
-                          >
-                            {payment.status}
-                          </Badge>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          {payment.payment_ref ||
-                            (payment.grn_return_id
-                              ? `GRN Return #${payment.grn_return_id.substring(0, 8)}...`
-                              : payment.sales_return_id
-                                ? `Return #${payment.sales_return_id.substring(0, 8)}...`
-                                : payment.po_id
-                                  ? `PO #${payment.po_id.substring(0, 8)}...`
-                                  : payment.grn_id
-                                    ? `GRN #${payment.grn_id.substring(0, 8)}...`
-                                    : `-`)}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          {new Date(payment.created_at).toLocaleDateString()}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              if (isGRNReturn) {
-                                // For GRN returns, we need to get the GRN ID from the purchase_returns table
-                                const fetchAndNavigate = async () => {
-                                  try {
-                                    const supabase = createClient();
-                                    const { data, error } = await supabase
-                                      .from("purchase_returns")
-                                      .select("grn_id")
-                                      .eq("id", payment.grn_return_id)
-                                      .single();
-
-                                    if (error) throw error;
-                                    if (data?.grn_id) {
-                                      router.push(
-                                        `/store-grn/${data.grn_id}`,
-                                      );
-                                    }
-                                  } catch (err) {
-                                    console.error(
-                                      "Error navigating to GRN:",
-                                      err,
-                                    );
-                                  }
-                                };
-                                fetchAndNavigate();
-                              } else if (isReturn) {
-                                // For sales returns, we need to get the sale ID from the sales_returns table
-                                const fetchAndNavigate = async () => {
-                                  try {
-                                    const supabase = createClient();
-                                    const { data, error } = await supabase
-                                      .from("sales_returns")
-                                      .select("sale_id")
-                                      .eq("id", payment.sales_return_id)
-                                      .single();
-
-                                    if (error) throw error;
-                                    if (data?.sale_id) {
-                                      router.push(
-                                        `/store-sales/view/${data.sale_id}`,
-                                      );
-                                    }
-                                  } catch (err) {
-                                    console.error(
-                                      "Error navigating to sale:",
-                                      err,
-                                    );
-                                  }
-                                };
-                                fetchAndNavigate();
-                              } else if (isExpense) {
-                                // For expenses, navigate to the expense page
-                                router.push('/expense-cashbook');
-                              } else {
-                                router.push(
-                                  `/store-grn/${payment.grn_id}`,
-                                );
-                              }
-                            }}
-                          >
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      {filteredPayments.length === 0 && (
+        <div className="py-20 text-center border-2 border-dashed border-black mt-8">
+          <p className="font-black uppercase opacity-20 text-4xl italic">
+            No Outgoing Payments Found
+          </p>
+        </div>
+      )}
     </div>
   );
 };

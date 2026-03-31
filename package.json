@@ -20,7 +20,7 @@
     "date-fns": "^4.1.0",
     "heic2any": "^0.0.4",
     "lucide-react": "^0.561.0",
-    "next": "16.0.10",
+    "next": "^16.1.6",
     "react": "19.2.1",
     "react-dom": "19.2.1",
     "sonner": "^2.0.7",
@@ -32,8 +32,10 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "baseline-browser-mapping": "^2.10.8",
     "eslint": "^9",
     "eslint-config-next": "16.0.10",
+    "supabase": "^2.84.5",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

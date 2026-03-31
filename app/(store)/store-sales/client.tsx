@@ -248,26 +248,26 @@ export default function SalesTerminal({
   };
 
   return (
-    <div className="flex flex-col lg:flex-row h-full gap-6">
+    <div className="flex flex-col lg:flex-row h-full gap-4 md:gap-6 uppercase">
       {/* --- LEFT SIDE: Product Selector --- */}
-      <div className="flex-1 flex flex-col gap-6 h-full overflow-hidden">
+      <div className="flex-1 flex flex-col gap-4 md:gap-6 h-full overflow-hidden">
         {/* Search Bar */}
         <div className="relative">
           <Search
-            className="absolute left-4 top-1/2 -translate-y-1/2 text-black h-6 w-6"
+            className="absolute left-4 top-1/2 -translate-y-1/2 text-black h-5 w-5 md:h-6 md:w-6"
             strokeWidth={3}
           />
           <input
             type="text"
             placeholder="SEARCH PRODUCTS..."
-            className="w-full pl-12 pr-4 py-4 border-2 border-gray-300 rounded-2xl focus:border-black focus:ring-0 outline-none font-bold text-lg uppercase tracking-wide placeholder:text-black shadow-sm"
+            className="w-full pl-12 pr-4 py-3 md:py-4 border-2 border-gray-300 rounded-2xl focus:border-black focus:ring-0 outline-none font-bold text-sm md:text-lg uppercase tracking-wide placeholder:text-black shadow-sm"
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
 
         {/* Product Grid */}
-        <div className="flex-1 overflow-y-auto pr-2 pb-4">
-          <div className="grid grid-cols-2 xl:grid-cols-3 gap-4">
+        <div className="flex-1 overflow-y-auto pr-2 pb-4 no-scrollbar">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 md:gap-4">
             {filteredProducts.map((product) => {
               const outOfStock = product.current_stock <= 0;
               return (
@@ -275,24 +275,24 @@ export default function SalesTerminal({
                   key={product.id}
                   onClick={() => addToCart(product)}
                   disabled={outOfStock}
-                  className={`relative p-5 rounded-2xl border-2 text-left transition-all duration-200 group flex flex-col justify-between h-40
+                  className={`relative p-4 md:p-5 rounded-2xl border-2 text-left transition-all duration-200 group flex flex-col justify-between min-h-[140px] md:h-40
                     ${outOfStock
                       ? "bg-gray-100 border-gray-200 opacity-60 cursor-not-allowed"
                       : "bg-white border-gray-200 hover:border-black hover:shadow-xl active:scale-95"
                     }`}
                 >
                   <div>
-                    <h3 className="font-black text-black uppercase leading-tight line-clamp-2 text-lg">
+                    <h3 className="font-black text-black uppercase leading-tight line-clamp-2 text-sm md:text-lg">
                       {product.name}
                     </h3>
                     <div
-                      className={`mt-2 inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-black uppercase
+                      className={`mt-2 inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] md:text-xs font-black uppercase
                       ${outOfStock
                           ? "bg-red-100 text-red-700"
                           : "bg-gray-100 text-gray-600"
                         }`}
                     >
-                      <Package size={12} strokeWidth={3} />
+                      <Package size={10} strokeWidth={3} className="md:w-[12px] md:h-[12px]" />
                       {outOfStock
                         ? "Out of Stock"
                         : `${product.current_stock} Stock`}
@@ -300,12 +300,12 @@ export default function SalesTerminal({
                   </div>
 
                   <div className="flex justify-between items-end mt-2">
-                    <div className="text-2xl font-black text-blue-600">
+                    <div className="text-xl md:text-2xl font-black text-blue-600">
                       Rs {product.selling_price}
                     </div>
                     {!outOfStock && (
-                      <div className="bg-black text-white p-2 rounded-full opacity-0 group-hover:opacity-100 transition-opacity">
-                        <Plus size={16} strokeWidth={4} />
+                      <div className="bg-black text-white p-1.5 md:p-2 rounded-full opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity">
+                        <Plus className="h-3.5 w-3.5 md:h-4 md:w-4" strokeWidth={4} />
                       </div>
                     )}
                   </div>
@@ -314,41 +314,41 @@ export default function SalesTerminal({
             })}
           </div>
           {filteredProducts.length === 0 && (
-            <div className="text-center py-20 text-black">
-              <Package className="h-16 w-16 mx-auto mb-4 opacity-50" />
-              <p className="font-bold text-xl uppercase">No products found</p>
+            <div className="text-center py-10 md:py-20 text-black">
+              <Package className="h-12 w-12 md:h-16 md:w-16 mx-auto mb-4 opacity-50" />
+              <p className="font-bold text-base md:text-xl uppercase">No products found</p>
             </div>
           )}
         </div>
       </div>
 
       {/* --- RIGHT SIDE: Cart Terminal --- */}
-      <div className="w-full lg:w-[450px] bg-white border-2 border-gray-900 rounded-3xl flex flex-col shadow-2xl overflow-hidden shrink-0 h-full max-h-[calc(100vh-140px)]">
+      <div className="w-full lg:w-[400px] xl:w-[450px] bg-white border-2 border-gray-900 rounded-3xl flex flex-col shadow-2xl overflow-hidden shrink-0 h-auto md:h-full lg:max-h-[calc(100vh-140px)]">
         {/* Cart Header */}
-        <div className="p-6 bg-black text-white flex items-center justify-between shrink-0">
+        <div className="p-4 md:p-6 bg-black text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <ShoppingCart className="h-6 w-6" strokeWidth={3} />
-            <span className="font-black text-xl uppercase tracking-wider">
-              Current Sale
+            <ShoppingCart className="h-5 w-5 md:h-6 md:w-6" strokeWidth={3} />
+            <span className="font-black text-lg md:text-xl uppercase tracking-wider">
+              Sale
             </span>
           </div>
-          <span className="bg-gray-800 px-3 py-1 rounded-full text-xs font-bold uppercase">
+          <span className="bg-gray-800 px-3 py-1 rounded-full text-[10px] md:text-xs font-bold uppercase">
             {cart.length} Items
           </span>
         </div>
 
         {/* Store Selection for Admins */}
-        <div className="p-4 bg-gray-50 border-b border-gray-200">
-          <label className="block text-sm font-bold uppercase text-black mb-2">
-            Select Store
+        <div className="p-3 md:p-4 bg-gray-50 border-b border-gray-200">
+          <label className="block text-[10px] md:text-xs font-bold uppercase text-black mb-1 md:mb-2">
+            Store
           </label>
           <select
             value={selectedStoreId}
             onChange={(e) => setSelectedStoreId(e.target.value)}
-            className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-black bg-white cursor-pointer"
+            className="w-full px-3 md:px-4 py-2 md:py-3 border-2 border-gray-200 rounded-xl focus:border-black focus:ring-0 outline-none font-bold text-xs md:text-sm text-black bg-white cursor-pointer"
           >
             <option value={storeId} className="font-bold">
-              Current Store
+              Current
             </option>
             {stores.length > 0 &&
               stores.map((store) => (
@@ -360,115 +360,93 @@ export default function SalesTerminal({
         </div>
 
         {/* Cart Items List */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-gray-50">
+        <div className="flex-1 overflow-y-auto p-3 md:p-4 space-y-2 md:space-y-3 bg-gray-50 no-scrollbar">
           {cart.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-black space-y-4">
+            <div className="h-full min-h-[150px] flex flex-col items-center justify-center text-black space-y-4">
               <ShoppingCart
-                size={48}
                 strokeWidth={1.5}
-                className="opacity-20"
+                className="opacity-20 h-10 w-10 md:h-12 md:w-12"
               />
-              <p className="font-bold uppercase tracking-wide">Cart is empty</p>
+              <p className="font-bold uppercase tracking-wide text-xs md:text-base opacity-40">Cart is empty</p>
             </div>
           ) : (
             cart.map((item) => {
               const { product, qty, size } = item;
               return (
                 <div
-                  key={item.product.id + (item.size || "") + item.qty} // Add size and qty to key to distinguish same products with different attributes
-                  className="flex justify-between items-center p-4 bg-white border-2 border-gray-100 rounded-xl shadow-sm hover:border-blue-200 transition-colors"
+                  key={item.product.id + (item.size || "") + item.qty}
+                  className="flex flex-col sm:flex-row justify-between items-start sm:items-center p-3 md:p-4 bg-white border-2 border-gray-100 rounded-xl shadow-sm hover:border-blue-200 transition-colors gap-3"
                 >
-                  <div className="flex-1 min-w-0 pr-4">
-                    <div className="font-black text-black uppercase truncate">
+                  <div className="flex-1 min-w-0 pr-2">
+                    <div className="font-black text-black uppercase truncate text-sm md:text-base">
                       {product.name}
                     </div>
                     {((product.product_type === "sheet" ||
                       product.product_type === "wood") &&
                       size) && (
-                        <div className="text-xs text-blue-600 mt-1">
+                        <div className="text-[10px] md:text-xs text-blue-600 mt-0.5">
                           Size: {size}
                         </div>
                       )}
                   </div>
 
-                  <div className="flex flex-col gap-2 shrink-0">
-                    <div className="font-black text-lg text-black">
+                  <div className="flex flex-row sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto gap-2">
+                    <div className="font-black text-sm md:text-lg text-black">
                       Rs {(item.customPrice * qty).toFixed(2)}
                     </div>
-                    <div className="flex flex-col gap-2">
-                      <div className="flex items-center gap-2">
-                        <div className="flex items-center gap-1">
-                          <span className="text-xs font-bold text-gray-500">Rs</span>
-                          <input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            value={item.customPrice}
-                            onChange={(e) => {
-                              const newPrice = parseFloat(e.target.value) || 0;
-                              setCart((prev) =>
-                                prev.map((cartItem) =>
-                                  cartItem.product.id === product.id &&
-                                    (!item.size || cartItem.size === item.size)
-                                    ? { ...cartItem, customPrice: newPrice }
-                                    : cartItem,
-                                ),
-                              );
-                            }}
-                            className="w-20 px-2 py-1 border-2 border-gray-300 rounded text-center font-bold"
-                            placeholder="Price"
-                          />
-                        </div>
-                        <span className="text-xs font-bold text-gray-500">x</span>
+                    <div className="flex items-center gap-1.5 md:gap-2">
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] font-bold text-gray-500">Rs</span>
                         <input
-                          type="text"
-                          value={qty}
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={item.customPrice}
                           onChange={(e) => {
-                            const newQty = parseInt(e.target.value) || 0;
-                            if (newQty > 0) {
-                              setCart((prev) =>
-                                prev.map((cartItem) =>
-                                  cartItem.product.id === product.id &&
-                                    (!item.size || cartItem.size === item.size) // For sheet/wood items, match by size too
-                                    ? { ...cartItem, qty: newQty }
-                                    : cartItem,
-                                ),
-                              );
-                            } else if (newQty === 0) {
-                              removeFromCart(product.id);
-                            }
+                            const newPrice = parseFloat(e.target.value) || 0;
+                            setCart((prev) =>
+                              prev.map((cartItem) =>
+                                cartItem.product.id === product.id &&
+                                  (!item.size || cartItem.size === item.size)
+                                  ? { ...cartItem, customPrice: newPrice }
+                                  : cartItem,
+                              ),
+                            );
                           }}
-                          className="w-16 px-2 py-1 border-2 border-gray-300 rounded text-center font-bold"
+                          className="w-14 md:w-20 px-1 md:px-2 py-1 border-2 border-gray-300 rounded text-center font-bold text-xs md:text-base"
+                          placeholder="Price"
                         />
-                        {(product.product_type === "sheet" ||
-                          product.product_type === "wood") && (
-                            <input
-                              type="text"
-                              value={item.size || ""}
-                              onChange={(e) => {
-                                setCart((prev) =>
-                                  prev.map((cartItem) =>
-                                    cartItem.product.id === item.product.id &&
-                                      cartItem.qty === item.qty &&
-                                      cartItem.size === item.size
-                                      ? { ...cartItem, size: e.target.value }
-                                      : cartItem,
-                                  ),
-                                );
-                              }}
-                              placeholder="Size (e.g., 8ft x 4ft)"
-                              className="flex-1 px-2 py-1 border-2 border-gray-300 rounded font-bold text-sm"
-                            />
-                          )}
-                        <button
-                          onClick={() =>
-                            removeFromCart(item.product.id, item.size)
-                          }
-                          className="h-8 w-8 flex items-center justify-center rounded-lg bg-red-50 text-red-500 hover:bg-red-500 hover:text-white transition-colors"
-                        >
-                          <Trash2 size={16} strokeWidth={3} />
-                        </button>
                       </div>
+                      <span className="text-[10px] font-bold text-gray-500">x</span>
+                      <input
+                        type="text"
+                        value={qty}
+                        onChange={(e) => {
+                          const newQty = parseInt(e.target.value) || 0;
+                          if (newQty > 0) {
+                            setCart((prev) =>
+                              prev.map((cartItem) =>
+                                cartItem.product.id === product.id &&
+                                  (!item.size || cartItem.size === item.size) // For sheet/wood items, match by size too
+                                  ? { ...cartItem, qty: newQty }
+                                  : cartItem,
+                              ),
+                            );
+                          } else if (newQty === 0) {
+                            removeFromCart(product.id, item.size);
+                          }
+                        }}
+                        className="w-10 md:w-14 px-1 md:px-2 py-1 border-2 border-gray-300 rounded text-center font-bold text-xs md:text-base"
+                      />
+                      {/* The size input for sheet/wood items was removed from here as per the diff */}
+                      <button
+                        onClick={() =>
+                          removeFromCart(item.product.id, item.size)
+                        }
+                        className="h-7 w-7 md:h-8 md:w-8 flex items-center justify-center rounded-lg bg-red-50 text-red-500 hover:bg-red-500 hover:text-white transition-colors"
+                      >
+                        <Trash2 className="h-3.5 w-3.5 md:h-4 md:w-4" strokeWidth={3} />
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -478,23 +456,23 @@ export default function SalesTerminal({
         </div>
 
         {/* Totals & Pay Section */}
-        <div className="p-6 bg-white border-t-2 border-gray-200 shrink-0">
-          <div className="space-y-4 mb-6">
-            <div className="flex justify-between items-center">
-              <span className="text-black font-extrabold uppercase text-sm tracking-wider">
+        <div className="p-4 md:p-6 bg-white border-t-2 border-gray-200 shrink-0">
+          <div className="space-y-2 md:space-y-4 mb-4 md:mb-6">
+            <div className="flex justify-between items-center text-[10px] md:text-sm">
+              <span className="text-black font-extrabold uppercase tracking-wider">
                 Subtotal
               </span>
-              <span className="text-xl font-black text-black">
+              <span className="font-black text-black">
                 Rs {subtotal.toFixed(2)}
               </span>
             </div>
 
-            <div className="flex justify-between items-center">
-              <span className="text-black font-extrabold uppercase text-sm tracking-wider">
+            <div className="flex justify-between items-center text-[10px] md:text-sm">
+              <span className="text-black font-extrabold uppercase tracking-wider">
                 Discount
               </span>
               <div className="flex items-center gap-2">
-                <span className="text-xl font-black text-red-600">
+                <span className="font-black text-red-600">
                   -Rs {discount.toFixed(2)}
                 </span>
                 <input
@@ -509,7 +487,7 @@ export default function SalesTerminal({
                     );
                     setDiscount(value);
                   }}
-                  className="w-20 px-2 py-1 border-2 border-gray-300 rounded-lg text-right font-bold"
+                  className="w-16 md:w-20 px-2 py-1 border-2 border-gray-300 rounded-lg text-right font-bold text-[10px] md:text-xs"
                   placeholder="0.00"
                 />
               </div>

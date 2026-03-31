@@ -37,13 +37,10 @@ export default function EditProductForm({
     warehouse: product.warehouse || "",
     // Hardware Specs
     primary_unit: "pcs",
-    bulk_unit: "",
-    ratio: "1",
-    carton_1_pieces: "0",
-    carton_2_pieces: "0",
-    carton_3_pieces: "0",
-    carton_4_pieces: "0",
-    carton_5_pieces: "0",
+    secondary_unit: "",
+    conversion_rate: "1",
+    opening_stock_primary: "0",
+    opening_stock_secondary: "0",
     // Sheet Specs (Common)
     grading: "A",
     thickness: "",
@@ -138,17 +135,30 @@ export default function EditProductForm({
             product.product_type === "pvc") &&
           specs.units
         ) {
-          setFormData((prev) => ({
-            ...prev,
-            primary_unit: specs.units.primary_unit || "pcs",
-            bulk_unit: specs.units.bulk_unit || "",
-            ratio: specs.units.ratio?.toString() || "1",
-            carton_1_pieces: specs.units.carton_1_pieces?.toString() || "0",
-            carton_2_pieces: specs.units.carton_2_pieces?.toString() || "0",
-            carton_3_pieces: specs.units.carton_3_pieces?.toString() || "0",
-            carton_4_pieces: specs.units.carton_4_pieces?.toString() || "0",
-            carton_5_pieces: specs.units.carton_5_pieces?.toString() || "0",
-          }));
+          // Check if it's new dynamic unit structure or legacy carton structure
+          const isDynamic = specs.units.conversion_rate !== undefined;
+          
+          if (isDynamic) {
+            setFormData((prev) => ({
+              ...prev,
+              primary_unit: specs.units.primary_unit || "pcs",
+              secondary_unit: specs.units.secondary_unit || "",
+              conversion_rate: specs.units.conversion_rate?.toString() || "1",
+              opening_stock_primary: specs.units.opening_stock_primary?.toString() || "0",
+              opening_stock_secondary: specs.units.opening_stock_secondary?.toString() || "0",
+            }));
+          } else {
+            // Legacy mapping
+            const totalPieces = specs.units.total_pieces || 0;
+            setFormData((prev) => ({
+              ...prev,
+              primary_unit: "pcs",
+              secondary_unit: "",
+              conversion_rate: "1",
+              opening_stock_primary: totalPieces.toString(),
+              opening_stock_secondary: "0",
+            }));
+          }
         }
       } catch (e) {
         console.error("Specs error", e);
@@ -242,13 +252,10 @@ export default function EditProductForm({
         specs = {
           units: {
             primary_unit: formData.primary_unit,
-            bulk_unit: formData.bulk_unit,
-            ratio: parseFloat(formData.ratio),
-            carton_1_pieces: parseInt(formData.carton_1_pieces),
-            carton_2_pieces: parseInt(formData.carton_2_pieces),
-            carton_3_pieces: parseInt(formData.carton_3_pieces),
-            carton_4_pieces: parseInt(formData.carton_4_pieces),
-            carton_5_pieces: parseInt(formData.carton_5_pieces),
+            secondary_unit: formData.secondary_unit,
+            conversion_rate: parseFloat(formData.conversion_rate),
+            opening_stock_primary: parseFloat(formData.opening_stock_primary),
+            opening_stock_secondary: parseFloat(formData.opening_stock_secondary),
             total_pieces: finalStock,
           },
         };
@@ -495,10 +502,126 @@ export default function EditProductForm({
         </div>
       </div>
 
+      {/* Unit Configuration for Hardware/PVC */}
+      {(productType === "hardware" || productType === "pvc") && (
+        <div className="bg-white border-4 border-black p-4 md:p-6 rounded-2xl shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] space-y-4 md:space-y-6">
+          <div className="flex items-center gap-2 mb-4 border-b-2 border-black pb-2">
+            <Package className="w-4 h-4 md:w-5 md:h-5" />
+            <h2 className="text-base md:text-lg font-black uppercase italic tracking-tighter">
+              Unit Config
+            </h2>
+          </div>
+          
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
+            <div className="space-y-1">
+              <label className="text-[10px] md:text-xs font-black uppercase text-blue-600">
+                Primary Unit
+              </label>
+              <select
+                name="primary_unit"
+                value={formData.primary_unit}
+                onChange={handleChange}
+                className="w-full border-2 border-black p-3 rounded-xl font-bold text-sm md:text-base"
+              >
+                <option value="pcs">pcs</option>
+                <option value="box">box</option>
+                <option value="bundle">bundle</option>
+                <option value="carton">carton</option>
+                <option value="meter">meter</option>
+                <option value="kg">kg</option>
+                <option value="inches">inches</option>
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-[10px] md:text-xs font-black uppercase text-blue-600">
+                Secondary Unit
+              </label>
+              <select
+                name="secondary_unit"
+                value={formData.secondary_unit}
+                onChange={handleChange}
+                className="w-full border-2 border-black p-3 rounded-xl font-bold text-sm md:text-base"
+              >
+                <option value="">None</option>
+                <option value="pcs">pcs</option>
+                <option value="box">box</option>
+                <option value="bundle">bundle</option>
+                <option value="carton">carton</option>
+                <option value="meter">meter</option>
+                <option value="kg">kg</option>
+                <option value="inches">inches</option>
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-[10px] md:text-xs font-black uppercase text-blue-600">
+                Conversion
+              </label>
+              <input
+                name="conversion_rate"
+                type="number"
+                min="1"
+                value={formData.conversion_rate}
+                onChange={handleChange}
+                className="w-full border-2 border-black p-3 rounded-xl font-bold text-sm md:text-base"
+                placeholder="1 Primary = X Secondary"
+              />
+              {formData.secondary_unit && (
+                <p className="text-[9px] font-bold mt-1 uppercase text-gray-400">
+                  1 {formData.primary_unit} = {formData.conversion_rate} {formData.secondary_unit}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="pt-4 border-t-2 border-black border-dashed space-y-4">
+            <div className="flex justify-between items-center gap-2">
+              <h4 className="text-[10px] md:text-xs font-black uppercase text-red-600 italic">Stock Calculation</h4>
+              <span className="text-[9px] md:text-[10px] font-black bg-black text-white px-2 py-0.5 rounded shrink-0">TOTAL: {formData.current_stock}</span>
+            </div>
+            
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <label className="text-[10px] font-black uppercase text-gray-400">
+                  {formData.primary_unit}
+                </label>
+                <input
+                  name="opening_stock_primary"
+                  type="number"
+                  min="0"
+                  value={formData.opening_stock_primary}
+                  onChange={handleChange}
+                  className="w-full border-2 border-black p-3 rounded-xl font-bold bg-gray-50 text-gray-400 text-sm md:text-base"
+                  readOnly
+                />
+              </div>
+              {formData.secondary_unit && (
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black uppercase text-gray-400">
+                    {formData.secondary_unit}
+                  </label>
+                  <input
+                    name="opening_stock_secondary"
+                    type="number"
+                    min="0"
+                    value={formData.opening_stock_secondary}
+                    onChange={handleChange}
+                    className="w-full border-2 border-black p-3 rounded-xl font-bold bg-gray-50 text-gray-400 text-sm md:text-base"
+                    readOnly
+                  />
+                </div>
+              )}
+            </div>
+            <p className="text-[8px] md:text-[9px] font-bold text-gray-300 uppercase italic leading-tight">
+              * Opening stock is fixed after creation. Use "Stock Arrival" above to add more stock.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Sheet Specific Grid */}
       {(productType === "sheet" || productType === "wood") && (
-        <div className="space-y-6">
-          <div className="p-4 border-2 border-black rounded-xl bg-gray-50 grid grid-cols-3 gap-4">
+        <div className="space-y-4 md:space-y-6">
+          <div className="p-4 border-2 border-black rounded-xl bg-gray-50 grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4">
             <div>
               <label className="text-[10px] font-black uppercase">
                 Grading
@@ -507,7 +630,7 @@ export default function EditProductForm({
                 name="grading"
                 value={formData.grading}
                 onChange={handleChange}
-                className="w-full border-2 border-black p-2 rounded-lg font-bold"
+                className="w-full border-2 border-black p-2 rounded-lg font-bold text-sm"
               >
                 <option value="A">Grade A</option>
                 <option value="B">Grade B</option>
@@ -520,36 +643,36 @@ export default function EditProductForm({
                 name="size"
                 value={formData.size}
                 onChange={handleChange}
-                className="w-full border-2 border-black p-2 rounded-lg font-bold"
+                className="w-full border-2 border-black p-2 rounded-lg font-bold text-sm"
               />
             </div>
             <div>
               <label className="text-[10px] font-black uppercase">
-                Thickness
+                Thick
               </label>
               <input
                 name="thickness"
                 value={formData.thickness}
                 onChange={handleChange}
-                className="w-full border-2 border-black p-2 rounded-lg font-bold"
+                className="w-full border-2 border-black p-2 rounded-lg font-bold text-sm"
               />
             </div>
             {productType === "wood" && (
-              <div>
+              <div className="sm:col-span-3">
                 <label className="text-[10px] font-black uppercase">
-                  Length
+                  Length/Other
                 </label>
                 <input
                   name="width"
                   value={formData.width}
                   onChange={handleChange}
-                  className="w-full border-2 border-black p-2 rounded-lg font-bold"
-                  placeholder="Additional size"
+                  className="w-full border-2 border-black p-2 rounded-lg font-bold text-sm"
+                  placeholder="Additional size info"
                 />
               </div>
             )}
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6">
             {renderSideSpecs("front")}
             {renderSideSpecs("back")}
           </div>
@@ -557,22 +680,22 @@ export default function EditProductForm({
       )}
 
       {/* Basic Info */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {[
           { field: "name", label: "Product Name" },
           { field: "sku", label: "SKU" },
           { field: "code", label: "Product Code" },
           { field: "company_code", label: "Company Code" },
-          { field: "cost_price", label: "Cost Price ($)" },
-          { field: "selling_price", label: "Selling Price (Rs)" },
+          { field: "cost_price", label: "Cost Price" },
+          { field: "selling_price", label: "Price (Rs)" },
         ].map(({ field, label }) => (
           <div key={field} className="space-y-1">
-            <label className="text-xs font-black uppercase">{label}</label>
+            <label className="text-[10px] md:text-xs font-black uppercase">{label}</label>
             <input
               name={field}
               value={(formData as any)[field]}
               onChange={handleChange}
-              className="w-full border-2 border-black p-3 rounded-xl font-bold"
+              className="w-full border-2 border-black p-3 rounded-xl font-bold text-sm md:text-base"
             />
           </div>
         ))}

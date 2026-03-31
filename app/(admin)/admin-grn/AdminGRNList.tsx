@@ -24,336 +24,211 @@ export default function AdminGRNList({ initialGrns }: { initialGrns: any[] }) {
 
     return (
         <>
-            <div className="flex justify-between items-center mb-6">
-                <div>
-                    <h1 className="text-3xl font-bold text-black">
-                        Goods Received Notes (GRNs)
-                    </h1>
-                    <p className="text-black mt-1">
-                        Manage and review received purchase orders
-                    </p>
+            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-8 gap-6 border-b-2 border-slate-100 pb-6 md:pb-8">
+                <div className="flex items-center gap-3 md:gap-4">
+                    <div className="bg-black text-white p-2 rounded-2xl shrink-0">
+                        <FileText size={32} className="md:size-12" strokeWidth={3} />
+                    </div>
+                    <div>
+                        <h1 className="text-3xl md:text-5xl font-black text-black uppercase tracking-tight leading-none">
+                            Received Notes
+                        </h1>
+                        <p className="text-slate-400 font-bold mt-1 text-sm md:text-lg uppercase tracking-wide">
+                            Goods Receipt History
+                        </p>
+                    </div>
                 </div>
-                <div className="flex items-center gap-4">
-                    <div className="relative max-w-sm w-full min-w-[300px]">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
+
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
+                    <div className="relative flex-1 sm:w-80">
+                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 md:size-5 size-4 text-slate-400" strokeWidth={3} />
                         <Input
-                            placeholder="Search GRNs (e.g. 1[20/02/2026]...)"
-                            className="pl-9 bg-white border-gray-300 text-black"
+                            placeholder="SEARCH BY RP # OR DRIVER..."
+                            className="w-full pl-12 pr-4 py-3 md:py-6 border-2 border-slate-100 rounded-xl focus:border-black outline-none font-black text-sm md:text-base uppercase tracking-wide bg-white placeholder:text-slate-400"
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                         />
                     </div>
-                    <Button asChild className="gap-2 text-white shrink-0">
+                    <Button asChild className="bg-black hover:bg-slate-800 text-white px-6 py-3 md:py-6 rounded-xl font-black uppercase tracking-widest text-xs shrink-0 shadow-lg">
                         <Link href="/admin-grn/create">
-                            <Plus className="h-4 w-4" />
-                            Receive Purchase
+                            <Plus className="h-4 w-4 mr-2" strokeWidth={3} />
+                            Receive Order
                         </Link>
                     </Button>
                 </div>
             </div>
 
             {filteredGrns.length === 0 ? (
-                <Card>
-                    <CardContent className="py-12 text-center">
-                        <Package className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
-                        <h3 className="text-xl font-semibold mb-2">No GRNs Found</h3>
-                        <p className="text-black mb-4">
-                            We couldn't find any Goods Received Notes matching your search.
-                        </p>
-                        {initialGrns.length === 0 && (
-                            <Button asChild>
-                                <Link href="/admin-grn/create">Create Your First GRN</Link>
-                            </Button>
-                        )}
-                    </CardContent>
-                </Card>
+                <div className="bg-white rounded-3xl border-2 border-slate-100 p-20 text-center">
+                    <Package className="mx-auto h-16 w-16 text-slate-100 mb-4" strokeWidth={3} />
+                    <h3 className="text-xl font-black text-slate-900 uppercase tracking-tight mb-2">No Records Found</h3>
+                    {initialGrns.length === 0 && (
+                        <Button asChild className="bg-black text-white mt-4">
+                            <Link href="/admin-grn/create">Create First GRN</Link>
+                        </Button>
+                    )}
+                </div>
             ) : (
-                <div className="space-y-6">
+                <div className="space-y-6 md:space-y-10">
                     {filteredGrns.map((grn) => (
-                        <Card key={grn.id}>
-                            <CardHeader className="border-b">
-                                <div className="flex justify-between items-start">
-                                    <div>
+                        <div key={grn.id} className="bg-white rounded-3xl border-2 border-slate-100 shadow-sm overflow-hidden transition-all hover:border-slate-300">
+                             <div className="border-b-2 border-slate-50 p-4 md:p-6 bg-slate-50/50">
+                                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                                    <div className="flex flex-col gap-2">
                                         <div className="flex items-center gap-2">
-                                            <CardTitle className="text-xl text-black">
+                                            <span className="text-lg md:text-2xl font-black text-slate-900 tracking-tighter">
                                                 GRN #{grn.rp_number}
-                                            </CardTitle>
-                                            <Badge
-                                                className="text-black"
-                                                variant={
-                                                    grn.status === "received"
-                                                        ? "default"
-                                                        : grn.status === "partial"
-                                                            ? "secondary"
-                                                            : grn.status === "completed"
-                                                                ? "default"
-                                                                : "outline"
-                                                }
-                                            >
-                                                {grn.status.replace("_", " ").toUpperCase()}
-                                            </Badge>
+                                            </span>
+                                            <span className={`px-2 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest border-2 ${
+                                                grn.status === "received" ? "bg-green-50 border-green-100 text-green-700" :
+                                                grn.status === "partial" ? "bg-orange-50 border-orange-100 text-orange-700" :
+                                                "bg-blue-50 border-blue-100 text-blue-700"
+                                            }`}>
+                                                {grn.status.replace("_", " ")}
+                                            </span>
                                         </div>
-                                        <div className="flex items-center gap-4 mt-2 text-sm text-black">
-                                            <div className="flex items-center gap-1">
-                                                <Calendar className="h-4 w-4" />
-                                                {new Date(
-                                                    grn.received_date || grn.received_at
-                                                ).toLocaleDateString()}
+                                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-widest">
+                                            <div className="flex items-center gap-2">
+                                                <Calendar size={14} className="text-slate-300" />
+                                                {new Date(grn.received_date || grn.received_at).toLocaleDateString()}
                                             </div>
-                                            <div className="flex items-center gap-1 text-black">
-                                                <User className="h-4 w-4 text-black" />
-                                                {grn.profiles?.full_name || "Unknown User"}
+                                            <div className="flex items-center gap-2">
+                                                <User size={14} className="text-slate-300" />
+                                                {grn.profiles?.full_name || "Unknown"}
                                             </div>
-                                            <div className="flex items-center gap-1">
-                                                <FileText className="h-4 w-4 text-black" />
+                                            <div className="flex items-center gap-2">
+                                                <FileText size={14} className="text-slate-300" />
                                                 PO: {grn.purchase_orders?.id?.slice(0, 8) || "N/A"}
                                             </div>
                                         </div>
                                     </div>
-                                    <div className="text-right">
-                                        <div className="flex flex-col items-end gap-2">
-                                            <div className="flex items-center gap-2">
-                                                <DownloadReceiptButton id={grn.id} type="grn">
-                                                    <button className="px-3 py-1 bg-gray-100 hover:bg-gray-200 rounded text-xs text-gray-700 font-medium flex items-center gap-1">
-                                                        <Download className="h-3 w-3" />
-                                                        Receipt
-                                                    </button>
-                                                </DownloadReceiptButton>
-                                                <div className="flex items-center gap-1">
-                                                    <Truck className="h-4 w-4 text-muted-foreground text-black" />
-                                                    <span className="text-sm text-black">
-                                                        {grn.vehicle_number || "N/A"}
-                                                    </span>
-                                                </div>
-                                                <div className="flex items-center gap-1">
-                                                    <User className="h-4 w-4 text-muted-foreground text-black" />
-                                                    <span className="text-sm text-black">
-                                                        {grn.driver_name || "N/A"}
-                                                    </span>
-                                                </div>
+
+                                    <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+                                        <DownloadReceiptButton id={grn.id} type="grn">
+                                            <button className="px-4 py-2 bg-black text-white rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center gap-2 hover:bg-slate-800 transition-all">
+                                                <Download size={14} strokeWidth={3} />
+                                                Receipt
+                                            </button>
+                                        </DownloadReceiptButton>
+                                        <div className="bg-white border-2 border-slate-100 px-3 py-2 rounded-xl flex items-center gap-4">
+                                            <div className="flex items-center gap-1.5 min-w-0">
+                                                <Truck size={14} className="text-slate-300 shrink-0" />
+                                                <span className="text-[10px] font-black text-slate-600 truncate">{grn.vehicle_number || "NO VEHICLE"}</span>
                                             </div>
-                                            <p className="text-sm text-black mt-1">
-                                                Created: {new Date(grn.created_at).toLocaleString()}
-                                            </p>
+                                            <div className="w-px h-4 bg-slate-100" />
+                                            <div className="flex items-center gap-1.5 min-w-0">
+                                                <User size={14} className="text-slate-300 shrink-0" />
+                                                <span className="text-[10px] font-black text-slate-600 truncate">{grn.driver_name || "NO DRIVER"}</span>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
+
                                 {grn.notes && (
-                                    <div className="mt-3 p-3 bg-muted rounded-md">
-                                        <p className="text-sm text-black">
-                                            <strong>Notes:</strong> {grn.notes}
+                                    <div className="mt-4 p-3 bg-white border-2 border-slate-100 rounded-2xl">
+                                        <p className="text-[10px] md:text-xs font-bold text-slate-500 uppercase tracking-wide">
+                                            Notes: <span className="text-slate-900 ml-1 italic normal-case font-medium">{grn.notes}</span>
                                         </p>
                                     </div>
                                 )}
-                            </CardHeader>
+                            </div>
 
-                            <CardContent className="pt-6">
-                                {/* Images Section */}
-                                <div className="mb-6">
-                                    <h3 className="text-lg font-medium text-black mb-3 flex items-center gap-2">
-                                        <Image className="h-5 w-5" />
-                                        Delivery Images
-                                    </h3>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        {grn.driver_image_url || grn.vehicle_image_url ? (
-                                            <>
-                                                {grn.driver_image_url && (
-                                                    <div className="border rounded-lg overflow-hidden">
-                                                        <div className="p-2 bg-muted text-sm font-medium text-black capitalize">
-                                                            Driver Image
-                                                        </div>
-                                                        <img
-                                                            src={grn.driver_image_url}
-                                                            alt="Driver image"
-                                                            className="w-full h-48 object-contain bg-white"
-                                                        />
-                                                    </div>
-                                                )}
-                                                {grn.vehicle_image_url && (
-                                                    <div className="border rounded-lg overflow-hidden">
-                                                        <div className="p-2 bg-muted text-sm font-medium text-black capitalize">
-                                                            Vehicle Image
-                                                        </div>
-                                                        <img
-                                                            src={grn.vehicle_image_url}
-                                                            alt="Vehicle image"
-                                                            className="w-full h-48 object-contain bg-white"
-                                                        />
-                                                    </div>
-                                                )}
-                                            </>
-                                        ) : (
-                                            <p className="text-black col-span-2">
-                                                No images uploaded for this GRN.
-                                            </p>
-                                        )}
+                            <div className="p-4 md:p-6 space-y-8">
+                                {/* Images */}
+                                {(grn.driver_image_url || grn.vehicle_image_url) && (
+                                    <div>
+                                        <h3 className="text-xs md:text-sm font-black text-slate-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+                                            <Image size={18} className="text-slate-300" />
+                                            Arrival Evidence
+                                        </h3>
+                                        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
+                                            {grn.driver_image_url && (
+                                                <div className="group relative aspect-square rounded-2xl overflow-hidden border-2 border-slate-100 bg-slate-50">
+                                                    <img src={grn.driver_image_url} alt="Driver" className="w-full h-full object-cover" />
+                                                    <div className="absolute inset-x-0 bottom-0 bg-black/60 p-2 text-[8px] font-black text-white text-center uppercase tracking-tighter">Driver</div>
+                                                </div>
+                                            )}
+                                            {grn.vehicle_image_url && (
+                                                <div className="group relative aspect-square rounded-2xl overflow-hidden border-2 border-slate-100 bg-slate-50">
+                                                    <img src={grn.vehicle_image_url} alt="Vehicle" className="w-full h-full object-cover" />
+                                                    <div className="absolute inset-x-0 bottom-0 bg-black/60 p-2 text-[8px] font-black text-white text-center uppercase tracking-tighter">Vehicle</div>
+                                                </div>
+                                            )}
+                                        </div>
                                     </div>
-                                </div>
+                                )}
 
-                                {/* Items Comparison Section */}
+                                {/* Table */}
                                 <div>
-                                    <h3 className="text-lg font-medium text-black mb-3 flex items-center gap-2">
-                                        <Package className="h-5 w-5" />
-                                        Item Comparison
+                                    <h3 className="text-xs md:text-sm font-black text-slate-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+                                        <Package size={18} className="text-slate-300" />
+                                        Inventory Check
                                     </h3>
-
-                                    <div className="overflow-x-auto">
-                                        <table className="min-w-full divide-y divide-gray-200">
-                                            <thead className="bg-gray-50">
-                                                <tr>
-                                                    <th className="px-6 py-3 text-left text-xs font-medium text-black uppercase tracking-wider">
-                                                        Product
-                                                    </th>
-                                                    <th className="px-6 py-3 text-left text-xs font-medium text-black uppercase tracking-wider">
-                                                        Ordered
-                                                    </th>
-                                                    <th className="px-6 py-3 text-left text-xs font-medium text-black uppercase tracking-wider">
-                                                        Received
-                                                    </th>
-                                                    <th className="px-6 py-3 text-left text-xs font-medium text-black uppercase tracking-wider">
-                                                        Vendor
-                                                    </th>
-                                                    <th className="px-6 py-3 text-left text-xs font-medium text-black uppercase tracking-wider">
-                                                        Price
-                                                    </th>
-                                                    <th className="px-6 py-3 text-left text-xs font-medium text-black uppercase tracking-wider">
-                                                        Payment Due
-                                                    </th>
-                                                    <th className="px-6 py-3 text-left text-xs font-medium text-black uppercase tracking-wider">
-                                                        Status
-                                                    </th>
-                                                    <th className="px-6 py-3 text-left text-xs font-medium text-black uppercase tracking-wider">
-                                                        Type
-                                                    </th>
+                                    <div className="overflow-x-auto scrollbar-hide -mx-4 md:mx-0">
+                                        <table className="min-w-full text-left">
+                                            <thead>
+                                                <tr className="border-b-2 border-slate-100 bg-slate-50">
+                                                    <th className="py-3 px-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Product Info</th>
+                                                    <th className="py-3 px-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Qty Sent</th>
+                                                    <th className="py-3 px-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Qty Rcvd</th>
+                                                    <th className="py-3 px-4 text-[10px] font-black text-slate-400 uppercase tracking-widest hidden lg:table-cell">Vendor</th>
+                                                    <th className="py-3 px-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Status</th>
                                                 </tr>
                                             </thead>
-                                            <tbody className="bg-white divide-y divide-gray-200">
-                                                {grn.grn_items && grn.grn_items.length > 0 ? (
-                                                    grn.grn_items.map((item: any) => {
-                                                        const isShortage =
-                                                            item.ordered_qty > 0 &&
-                                                            item.received_qty < item.ordered_qty;
-                                                        const isExcess =
-                                                            item.ordered_qty > 0 &&
-                                                            item.received_qty > item.ordered_qty;
+                                            <tbody className="divide-y divide-slate-100">
+                                                {grn.grn_items?.map((item: any) => {
+                                                    const isShortage = item.ordered_qty > 0 && item.received_qty < item.ordered_qty;
+                                                    const isExcess = item.ordered_qty > 0 && item.received_qty > item.ordered_qty;
 
-                                                        return (
-                                                            <tr
-                                                                key={item.id}
-                                                                className={
-                                                                    item.is_extra
-                                                                        ? "bg-blue-50"
-                                                                        : isShortage
-                                                                            ? "bg-red-50"
-                                                                            : isExcess
-                                                                                ? "bg-yellow-50"
-                                                                                : ""
-                                                                }
-                                                            >
-                                                                <td className="px-6 py-4 whitespace-nowrap">
-                                                                    <div className="flex items-center">
+                                                    return (
+                                                        <tr key={item.id} className={`${item.is_extra ? "bg-blue-50/30" : ""}`}>
+                                                            <td className="py-4 px-4">
+                                                                <div className="flex items-center gap-3">
+                                                                    <div className="h-10 w-10 md:h-12 md:w-12 rounded-xl bg-slate-100 border-2 border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
                                                                         {item.product_image_url ? (
-                                                                            <img
-                                                                                src={item.product_image_url}
-                                                                                alt={item.product_name}
-                                                                                className="h-10 w-10 rounded-md mr-3 object-cover"
-                                                                            />
+                                                                            <img src={item.product_image_url} alt="" className="w-full h-full object-cover" />
                                                                         ) : (
-                                                                            <div className="h-10 w-10 rounded-md mr-3 bg-gray-200 flex items-center justify-center">
-                                                                                <Package className="h-5 w-5 text-gray-500" />
-                                                                            </div>
+                                                                            <Package size={16} className="text-slate-300" />
                                                                         )}
-                                                                        <div>
-                                                                            <div className="text-sm font-medium text-gray-900">
-                                                                                {item.product_name}
-                                                                            </div>
-                                                                            {item.vendor_name && (
-                                                                                <div className="text-xs text-blue-600 font-medium">
-                                                                                    Vendor: {item.vendor_name}
-                                                                                </div>
-                                                                            )}
-                                                                            {item.notes && (
-                                                                                <div className="text-xs text-muted-foreground italic">
-                                                                                    {item.notes}
-                                                                                </div>
-                                                                            )}
+                                                                    </div>
+                                                                    <div className="min-w-0">
+                                                                        <div className="text-sm font-black text-slate-900 uppercase tracking-tight truncate max-w-[120px] md:max-w-none">
+                                                                            {item.product_name}
+                                                                        </div>
+                                                                        <div className="block lg:hidden text-[9px] font-bold text-slate-400 uppercase mt-0.5">
+                                                                            {item.vendor_name || 'Generic Vendor'}
                                                                         </div>
                                                                     </div>
-                                                                </td>
-                                                                <td className="px-6 py-4 whitespace-nowrap text-sm text-black">
-                                                                    {item.ordered_qty}
-                                                                </td>
-                                                                <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                                                                </div>
+                                                            </td>
+                                                            <td className="py-4 px-4 text-center font-bold text-slate-400 text-sm">{item.ordered_qty}</td>
+                                                            <td className="py-4 px-4 text-center">
+                                                                <span className={`text-base md:text-xl font-black ${isShortage ? "text-red-500" : isExcess ? "text-orange-500" : "text-emerald-500"}`}>
                                                                     {item.received_qty}
-                                                                </td>
-                                                                <td className="px-6 py-4 whitespace-nowrap text-sm text-black">
-                                                                    {item.vendor_name || "—"}
-                                                                </td>
-                                                                <td className="px-6 py-4 whitespace-nowrap text-sm text-black">
-                                                                    {item.vendor_price ? `Rs. ${item.vendor_price}` : "—"}
-                                                                </td>
-                                                                <td className="px-6 py-4 whitespace-nowrap text-sm text-black">
-                                                                    {item.payment_due_date ? new Date(item.payment_due_date).toLocaleDateString() : "—"}
-                                                                </td>
-                                                                <td className="px-6 py-4 whitespace-nowrap">
-                                                                    {isShortage && (
-                                                                        <div className="flex items-center text-red-600">
-                                                                            <Minus className="h-4 w-4 mr-1" />
-                                                                            Short by{" "}
-                                                                            {item.ordered_qty - item.received_qty}
-                                                                        </div>
-                                                                    )}
-                                                                    {isExcess && (
-                                                                        <div className="flex items-center text-yellow-600">
-                                                                            <Plus className="h-4 w-4 mr-1" />
-                                                                            Excess by{" "}
-                                                                            {item.received_qty - item.ordered_qty}
-                                                                        </div>
-                                                                    )}
-                                                                    {!isShortage &&
-                                                                        !isExcess &&
-                                                                        item.ordered_qty > 0 && (
-                                                                            <div className="flex items-center text-green-600">
-                                                                                <CheckCircle2 className="h-4 w-4 mr-1" />
-                                                                                Exact
-                                                                            </div>
-                                                                        )}
-                                                                    {item.is_extra && (
-                                                                        <div className="flex items-center text-blue-600">
-                                                                            <Plus className="h-4 w-4 mr-1" />
-                                                                            Extra Item
-                                                                        </div>
-                                                                    )}
-                                                                </td>
-                                                                <td className="px-6 py-4 whitespace-nowrap">
-                                                                    <Badge
-                                                                        variant={
-                                                                            item.is_extra ? "secondary" : "outline"
-                                                                        }
-                                                                        className="text-black"
-                                                                    >
-                                                                        {item.is_extra ? "Extra" : "Original"}
-                                                                    </Badge>
-                                                                </td>
-                                                            </tr>
-                                                        );
-                                                    })
-                                                ) : (
-                                                    <tr>
-                                                        <td
-                                                            colSpan={8}
-                                                            className="px-6 py-4 text-center text-sm text-black"
-                                                        >
-                                                            No items recorded for this GRN.
-                                                        </td>
-                                                    </tr>
-                                                )}
+                                                                </span>
+                                                            </td>
+                                                            <td className="py-4 px-4 hidden lg:table-cell">
+                                                                <div className="text-xs font-black text-slate-900 uppercase">{item.vendor_name || "—"}</div>
+                                                                <div className="text-[10px] font-bold text-slate-400">Rs {item.vendor_price?.toLocaleString() || "0"}</div>
+                                                            </td>
+                                                            <td className="py-4 px-4">
+                                                                {isShortage ? (
+                                                                    <span className="px-2 py-0.5 md:py-1 bg-red-50 text-red-600 rounded-lg text-[8px] md:text-[10px] font-black uppercase tracking-widest border border-red-100">Short -{item.ordered_qty - item.received_qty}</span>
+                                                                ) : isExcess ? (
+                                                                    <span className="px-2 py-0.5 md:py-1 bg-orange-50 text-orange-600 rounded-lg text-[8px] md:text-[10px] font-black uppercase tracking-widest border border-orange-100">Excess +{item.received_qty - item.ordered_qty}</span>
+                                                                ) : (
+                                                                    <span className="px-2 py-0.5 md:py-1 bg-emerald-50 text-emerald-600 rounded-lg text-[8px] md:text-[10px] font-black uppercase tracking-widest border border-emerald-100">Matched</span>
+                                                                )}
+                                                            </td>
+                                                        </tr>
+                                                    );
+                                                })}
                                             </tbody>
                                         </table>
                                     </div>
                                 </div>
-                            </CardContent>
-                        </Card>
+                            </div>
+                        </div>
                     ))}
                 </div>
             )}

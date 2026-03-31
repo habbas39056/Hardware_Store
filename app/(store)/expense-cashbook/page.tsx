@@ -310,15 +310,15 @@ const ExpenseCashbookPage = () => {
                   placeholder="Search expenses..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-8 w-full sm:w-64"
+                  className="pl-8 w-full sm:w-64 border-2 border-black rounded-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] focus:ring-0"
                 />
               </div>
               <div className="flex flex-wrap gap-2">
                 <CreditManagementForm storeId={storeId || ""} />
                 <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                   <DialogTrigger asChild>
-                    <Button className="text-black">
-                      <Plus className="h-4 w-4 mr-2 text-black" />
+                    <Button className="bg-black text-white border-2 border-black rounded-none hover:bg-gray-800 font-bold shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] active:translate-y-0.5 active:shadow-none transition-all">
+                      <Plus className="h-4 w-4 mr-2" />
                       Add Expense
                     </Button>
                   </DialogTrigger>

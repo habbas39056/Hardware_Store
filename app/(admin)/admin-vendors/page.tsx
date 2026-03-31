@@ -37,34 +37,34 @@ export default async function AdminVendorsPage({
   const query = resolvedSearchParams.query || "";
 
   return (
-    <div className="p-8 max-w-7xl mx-auto">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+    <div className="p-4 md:p-8 max-w-7xl mx-auto">
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 md:mb-8 gap-4">
         <div>
-          <h1 className="text-4xl font-black text-slate-900 uppercase tracking-tighter leading-none">
+          <h1 className="text-3xl md:text-4xl font-black text-slate-900 uppercase tracking-tighter leading-none">
             Vendors
           </h1>
-          <p className="text-slate-600 mt-2">
+          <p className="text-slate-500 mt-2 font-bold uppercase text-[10px] tracking-widest">
             Manage your vendor relationships
           </p>
         </div>
-        <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
+        <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
           <Button
             asChild
-            className="bg-slate-900 hover:bg-slate-800 text-white px-6 py-3 rounded-xl font-bold uppercase tracking-wide flex-1"
+            className="bg-black hover:bg-slate-800 text-white px-6 py-3 md:py-4 rounded-xl font-black uppercase tracking-widest flex-1 sm:flex-none text-xs"
           >
             <Link href="/admin-vendors/create">Add New Vendor</Link>
           </Button>
           <Button
             asChild
             variant="outline"
-            className="border-2 border-slate-900 text-white-900 px-6 py-3 rounded-xl font-bold uppercase tracking-wide flex-1"
+            className="border-2 border-black text-black px-6 py-3 md:py-4 rounded-xl font-black uppercase tracking-widest flex-1 sm:flex-none text-xs hover:bg-slate-50"
           >
             <Link href="/admin-dashboard">Back to Admin</Link>
           </Button>
         </div>
       </div>
 
-      <div className="mb-6">
+      <div className="mb-6 md:mb-8">
         <SearchVendors query={query} />
       </div>
 

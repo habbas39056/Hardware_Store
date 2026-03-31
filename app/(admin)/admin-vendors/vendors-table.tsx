@@ -39,34 +39,34 @@ export async function AdminVendorsTable({ query }: { query: string }) {
   }
 
   return (
-    <div className="bg-white rounded-3xl border-2 border-slate-100 overflow-hidden">
-      <div className="overflow-x-auto">
-        <table className="min-w-full">
+    <div className="bg-white rounded-3xl border-2 border-slate-100 shadow-sm overflow-hidden">
+      <div className="overflow-x-auto scrollbar-hide">
+        <table className="min-w-full text-left">
           <thead>
-            <tr className="border-b-2 border-slate-100">
+            <tr className="border-b-2 border-slate-100 bg-slate-50">
               <th
                 scope="col"
-                className="py-4 px-6 text-left text-sm font-black text-slate-600 uppercase tracking-wider"
+                className="py-4 px-4 md:px-6 text-[10px] md:text-xs font-black text-slate-400 uppercase tracking-widest whitespace-nowrap"
               >
-                Name
+                Vendor Info
               </th>
               <th
                 scope="col"
-                className="py-4 px-6 text-left text-sm font-black text-slate-600 uppercase tracking-wider"
+                className="py-4 px-4 md:px-6 text-[10px] md:text-xs font-black text-slate-400 uppercase tracking-widest whitespace-nowrap hidden sm:table-cell"
               >
                 Contact
               </th>
               <th
                 scope="col"
-                className="py-4 px-6 text-left text-sm font-black text-slate-600 uppercase tracking-wider"
+                className="py-4 px-4 md:px-6 text-[10px] md:text-xs font-black text-slate-400 uppercase tracking-widest whitespace-nowrap"
               >
-                Balance
+                Current Balance
               </th>
               <th
                 scope="col"
-                className="py-4 px-6 text-left text-sm font-black text-slate-600 uppercase tracking-wider"
+                className="py-4 px-4 md:px-6 text-[10px] md:text-xs font-black text-slate-400 uppercase tracking-widest text-center"
               >
-                Actions
+                Action
               </th>
             </tr>
           </thead>
@@ -76,34 +76,39 @@ export async function AdminVendorsTable({ query }: { query: string }) {
                 key={vendor.id}
                 className="hover:bg-slate-50 transition-colors"
               >
-                <td className="py-4 px-6 whitespace-nowrap">
-                  <div className="font-black text-slate-900">{vendor.name}</div>
-                </td>
-                <td className="py-4 px-6 whitespace-nowrap">
-                  <div className="text-slate-600">
-                    {vendor.phone && <div>Phone: {vendor.phone}</div>}
-                    {vendor.email && <div>Email: {vendor.email}</div>}
+                <td className="py-4 px-4 md:px-6">
+                  <div className="font-black text-slate-900 uppercase tracking-tight text-sm md:text-base">{vendor.name}</div>
+                  <div className="block sm:hidden text-[10px] font-bold text-slate-400 uppercase mt-0.5">
+                    {vendor.phone || 'No Phone'}
                   </div>
                 </td>
-                <td className="py-4 px-6 whitespace-nowrap">
+                <td className="py-4 px-4 md:px-6 whitespace-nowrap hidden sm:table-cell">
+                  <div className="text-xs md:text-sm font-bold text-slate-600">
+                    {vendor.phone && <div className="flex items-center gap-2"><span>P:</span> {vendor.phone}</div>}
+                    {vendor.email && <div className="flex items-center gap-2 mt-1"><span>E:</span> {vendor.email}</div>}
+                  </div>
+                </td>
+                <td className="py-4 px-4 md:px-6 whitespace-nowrap">
                   <div
-                    className={`font-black text-lg ${vendor.balance && vendor.balance > 0 ? "text-red-600" : "text-green-600"}`}
+                    className={`font-black text-sm md:text-xl uppercase tracking-tighter ${vendor.balance && vendor.balance > 0 ? "text-red-600" : "text-emerald-600"}`}
                   >
                     {vendor.balance !== undefined
                       ? formatCurrency(Math.abs(vendor.balance))
                       : formatCurrency(0)}
-                    {vendor.balance && vendor.balance > 0
-                      ? " OWED"
-                      : vendor.balance && vendor.balance < 0
-                        ? " CREDIT"
-                        : ""}
+                    <span className="text-[10px] md:text-xs ml-1 opacity-70">
+                      {vendor.balance && vendor.balance > 0
+                        ? "Owed"
+                        : vendor.balance && vendor.balance < 0
+                          ? "Credit"
+                          : "Clear"}
+                    </span>
                   </div>
                 </td>
-                <td className="py-4 px-6 whitespace-nowrap">
+                <td className="py-4 px-4 md:px-6 text-center">
                   <Button
                     asChild
                     variant="outline"
-                    className="border-2 border-slate-900 text-white mr-2"
+                    className="border-2 border-black text-black font-black uppercase tracking-widest text-[10px] rounded-xl hover:bg-black hover:text-white transition-all scale-90 md:scale-100"
                   >
                     <Link href={`/admin-vendors/${vendor.id}`}>View</Link>
                   </Button>

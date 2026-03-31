@@ -174,51 +174,51 @@ export default function WarehouseSales() {
   }
 
   return (
-    <div className="p-8 max-w-6xl mx-auto min-h-screen bg-gray-50">
+    <div className="p-4 md:p-8 max-w-6xl mx-auto min-h-screen bg-gray-50">
       {/* Header */}
-      <div className="mb-8">
-        <h1 className="text-4xl font-black text-slate-900 uppercase tracking-tight mb-2">
+      <div className="mb-6 md:mb-8">
+        <h1 className="text-3xl md:text-4xl font-black text-slate-900 uppercase tracking-tight mb-1 md:mb-2">
           Sales Records
         </h1>
-        <p className="text-slate-600">Manage and review all sales transactions</p>
+        <p className="text-slate-500 font-bold text-sm md:text-base">Manage and review warehouse transactions</p>
       </div>
 
       {/* Filters */}
-      <div className="bg-white rounded-2xl p-6 mb-8 shadow-sm border border-gray-100">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="bg-white rounded-3xl p-5 md:p-6 mb-6 md:mb-8 shadow-sm border-2 border-slate-100">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-2">Search</label>
+            <label className="block text-[10px] font-black uppercase text-slate-400 mb-2 tracking-widest">Search</label>
             <div className="relative">
               <input
                 type="text"
                 placeholder="Receipt #, Customer..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="w-full pl-10 pr-4 py-2 border-2 border-slate-100 rounded-xl focus:border-blue-500 focus:ring-0 outline-none font-bold text-sm bg-slate-50"
               />
-              <Search className="absolute left-3 top-2.5 h-5 w-5 text-gray-400" />
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-2">Date</label>
+            <label className="block text-[10px] font-black uppercase text-slate-400 mb-2 tracking-widest">Date</label>
             <input
               type="date"
               value={dateFilter}
               onChange={(e) => setDateFilter(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="w-full px-3 py-2 border-2 border-slate-100 rounded-xl focus:border-blue-500 focus:ring-0 outline-none font-bold text-sm bg-slate-50"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-2">Status</label>
+            <label className="block text-[10px] font-black uppercase text-slate-400 mb-2 tracking-widest">Status</label>
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="w-full px-3 py-2 border-2 border-slate-100 rounded-xl focus:border-blue-500 focus:ring-0 outline-none font-bold text-sm bg-slate-50 cursor-pointer"
             >
               <option value="all">All Statuses</option>
-              <option value="pending">Pending Approval</option>
+              <option value="pending">Pending</option>
               <option value="approved">Approved</option>
               <option value="rejected">Rejected</option>
             </select>
@@ -231,33 +231,33 @@ export default function WarehouseSales() {
                 setDateFilter('');
                 setStatusFilter('all');
               }}
-              className="w-full px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
+              className="w-full px-4 py-2 bg-slate-100 text-slate-600 rounded-xl font-black text-xs uppercase hover:bg-slate-200 transition-all tracking-widest"
             >
-              Clear Filters
+              Clear
             </button>
           </div>
         </div>
       </div>
 
       {/* Sales Table */}
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-        <div className="overflow-x-auto">
+      <div className="bg-white rounded-3xl shadow-sm border-2 border-slate-100 overflow-hidden">
+        <div className="overflow-x-auto scrollbar-hide">
           <table className="w-full">
-            <thead className="bg-gray-50 border-b border-gray-200">
+            <thead className="bg-slate-50 border-b-2 border-slate-100">
               <tr>
-                <th className="text-left py-4 px-6 font-bold text-slate-700 uppercase text-sm tracking-wide">Receipt #</th>
-                <th className="text-left py-4 px-6 font-bold text-slate-700 uppercase text-sm tracking-wide">Customer</th>
-                <th className="text-left py-4 px-6 font-bold text-slate-700 uppercase text-sm tracking-wide">Amount</th>
-                <th className="text-left py-4 px-6 font-bold text-slate-700 uppercase text-sm tracking-wide">Date</th>
-                <th className="text-left py-4 px-6 font-bold text-slate-700 uppercase text-sm tracking-wide">Warehouse Status</th>
-                <th className="text-left py-4 px-6 font-bold text-slate-700 uppercase text-sm tracking-wide">Actions</th>
+                <th className="py-4 px-4 md:px-6 text-left font-black text-[10px] md:text-xs uppercase text-slate-400 tracking-widest whitespace-nowrap">Receipt #</th>
+                <th className="py-4 px-4 md:px-6 text-left font-black text-[10px] md:text-xs uppercase text-slate-400 tracking-widest whitespace-nowrap">Customer</th>
+                <th className="py-4 px-4 md:px-6 text-left font-black text-[10px] md:text-xs uppercase text-slate-400 tracking-widest whitespace-nowrap hidden sm:table-cell">Amount</th>
+                <th className="py-4 px-4 md:px-6 text-left font-black text-[10px] md:text-xs uppercase text-slate-400 tracking-widest whitespace-nowrap hidden md:table-cell">Date</th>
+                <th className="py-4 px-4 md:px-6 text-left font-black text-[10px] md:text-xs uppercase text-slate-400 tracking-widest whitespace-nowrap">Status</th>
+                <th className="py-4 px-4 md:px-6 text-left font-black text-[10px] md:text-xs uppercase text-slate-400 tracking-widest whitespace-nowrap">Actions</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-slate-100">
               {filteredSales.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="text-center py-12 px-6 text-slate-500">
-                    {loading ? 'Loading sales...' : 'No sales found matching your filters.'}
+                  <td colSpan={6} className="text-center py-12 px-6 text-slate-400 italic text-sm">
+                    {loading ? 'Processing...' : 'No sales records found.'}
                   </td>
                 </tr>
               ) : (
@@ -266,57 +266,55 @@ export default function WarehouseSales() {
                     approval => approval.approver_type === 'warehouse'
                   );
 
-                  let statusDisplay = 'Unknown';
-                  let statusColor = 'bg-gray-200 text-gray-700';
+                  let statusDisplay = 'Unsent';
+                  let statusColor = 'bg-slate-100 text-slate-500';
 
                   if (warehouseApproval) {
                     if (warehouseApproval.approval_status === 'approved') {
                       statusDisplay = 'Approved';
-                      statusColor = 'bg-green-100 text-green-800';
+                      statusColor = 'bg-green-100 text-green-700';
                     } else if (warehouseApproval.approval_status === 'rejected') {
                       statusDisplay = 'Rejected';
-                      statusColor = 'bg-red-100 text-red-800';
+                      statusColor = 'bg-red-100 text-red-700';
                     } else {
                       statusDisplay = 'Pending';
-                      statusColor = 'bg-yellow-100 text-yellow-800';
+                      statusColor = 'bg-yellow-100 text-yellow-700';
                     }
                   } else if (sale.warehouse_approved) {
                     statusDisplay = 'Approved';
-                    statusColor = 'bg-green-100 text-green-800';
+                    statusColor = 'bg-green-100 text-green-700';
                   } else {
-                    statusDisplay = 'Awaiting Approval';
-                    statusColor = 'bg-yellow-100 text-yellow-800';
+                    statusDisplay = 'Awaiting';
+                    statusColor = 'bg-yellow-100 text-yellow-700';
                   }
 
                   return (
-                    <tr key={sale.id} className="border-b border-gray-100 hover:bg-gray-50">
-                      <td className="py-4 px-6 font-medium text-slate-900">
+                    <tr key={sale.id} className="hover:bg-slate-50/50 transition-colors group">
+                      <td className="py-4 px-4 md:px-6 font-bold text-slate-900 text-xs md:text-sm">
                         {sale.receipt_number || `#${sale.id.slice(0, 8)}`}
                       </td>
-                      <td className="py-4 px-6 text-slate-600">
+                      <td className="py-4 px-4 md:px-6 text-slate-600 font-medium text-xs md:text-sm">
                         {sale.customer?.name || 'Cash Sale'}
                       </td>
-                      <td className="py-4 px-6 font-semibold text-slate-900">
-                        Rs {(sale.final_amount || 0).toFixed(2)}
+                      <td className="py-4 px-4 md:px-6 font-black text-slate-900 text-xs md:text-sm hidden sm:table-cell">
+                        Rs {(sale.final_amount || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                       </td>
-                      <td className="py-4 px-6 text-slate-600">
+                      <td className="py-4 px-4 md:px-6 text-slate-500 font-bold text-[10px] md:text-xs hidden md:table-cell">
                         {new Date(sale.created_at).toLocaleDateString()}
                       </td>
-                      <td className="py-4 px-6">
-                        <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${statusColor}`}>
+                      <td className="py-4 px-4 md:px-6">
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[8px] md:text-[10px] font-black uppercase tracking-tighter ${statusColor}`}>
                           {statusDisplay}
                         </span>
                       </td>
-                      <td className="py-4 px-6">
-                        <div className="flex gap-2">
-                          <Link
-                            href={`/warehouse-sales/view/${sale.id}`}
-                            className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                            title="View Details"
-                          >
-                            <Eye size={18} />
-                          </Link>
-                        </div>
+                      <td className="py-4 px-4 md:px-6">
+                        <Link
+                          href={`/warehouse-sales/view/${sale.id}`}
+                          className="p-1.5 md:p-2 bg-slate-100 text-slate-600 hover:bg-black hover:text-white rounded-lg transition-all inline-flex items-center"
+                          title="View Details"
+                        >
+                          <Eye size={14} className="md:size-4" />
+                        </Link>
                       </td>
                     </tr>
                   );
@@ -328,34 +326,38 @@ export default function WarehouseSales() {
       </div>
 
       {/* Stats Summary */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8">
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6 mt-8">
+        <div className="bg-white p-6 rounded-3xl shadow-sm border-2 border-slate-100">
           <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-slate-600">Total Sales</p>
-              <p className="text-2xl font-bold text-slate-900">{filteredSales.length}</p>
+            <div className="min-w-0">
+              <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest leading-none mb-2">Total Sales</p>
+              <p className="text-xl md:text-2xl font-black text-slate-900">{filteredSales.length}</p>
             </div>
-            <Package className="h-8 w-8 text-blue-500" />
+            <div className="bg-blue-50 p-2 md:p-3 rounded-2xl">
+              <Package className="h-5 w-5 md:h-6 md:w-6 text-blue-500" />
+            </div>
           </div>
         </div>
 
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+        <div className="bg-white p-6 rounded-3xl shadow-sm border-2 border-slate-100">
           <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-slate-600">Total Amount</p>
-              <p className="text-2xl font-bold text-slate-900">
-                Rs {filteredSales.reduce((sum, sale) => sum + (sale.final_amount || 0), 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+            <div className="min-w-0">
+              <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest leading-none mb-2">Total Value</p>
+              <p className="text-xl md:text-2xl font-black text-slate-900 truncate">
+                Rs {filteredSales.reduce((sum, sale) => sum + (sale.final_amount || 0), 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
               </p>
             </div>
-            <PackageCheck className="h-8 w-8 text-green-500" />
+            <div className="bg-green-50 p-2 md:p-3 rounded-2xl">
+              <PackageCheck className="h-5 w-5 md:h-6 md:w-6 text-green-500" />
+            </div>
           </div>
         </div>
 
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+        <div className="bg-white p-6 rounded-3xl shadow-sm border-2 border-slate-100 sm:col-span-2 lg:col-span-1">
           <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-slate-600">Pending Approval</p>
-              <p className="text-2xl font-bold text-slate-900">
+            <div className="min-w-0">
+              <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest leading-none mb-2">Pending Items</p>
+              <p className="text-xl md:text-2xl font-black text-slate-900">
                 {filteredSales.filter(sale =>
                   !sale.warehouse_approved &&
                   !sale.sale_approvals.some(approval =>
@@ -364,7 +366,9 @@ export default function WarehouseSales() {
                 ).length}
               </p>
             </div>
-            <Clock className="h-8 w-8 text-yellow-500" />
+            <div className="bg-yellow-50 p-2 md:p-3 rounded-2xl">
+              <Clock className="h-5 w-5 md:h-6 md:w-6 text-yellow-500" />
+            </div>
           </div>
         </div>
       </div>

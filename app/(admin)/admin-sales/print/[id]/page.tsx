@@ -16,6 +16,8 @@ interface SaleWithItems {
   credit_customer_name: string;
   credit_paid: boolean;
   credit_amount_paid: number;
+  cash_amount: number | null;
+  bank_amount: number | null;
   store_id: string;
   customer: { name: string } | null;
   store: { name: string } | null;
@@ -60,6 +62,7 @@ export default async function PrintAdminReceiptPage({
       id, receipt_number, total_amount, discount, final_amount, payment_type, created_at,
       is_admin_sale, is_credit_sale, is_online_sale, online_sale_image_url, credit_customer_name, credit_paid,
       credit_amount_paid, store_id,
+      cash_amount, bank_amount,
       customer:customers (name),
       store:stores (name),
       items:sale_items (
@@ -330,9 +333,13 @@ export default async function PrintAdminReceiptPage({
                 }
                 <div class="total-row">
                     <span>Payment Method</span>
-                    <span class="value">${(
-                      sale.payment_type || "CASH"
-                    ).toUpperCase()}</span>
+                    <span class="value">${
+                      sale.payment_type === 'split' 
+                        ? `CASH: Rs ${(sale.cash_amount || 0).toFixed(2)} | BANK: Rs ${(sale.bank_amount || 0).toFixed(2)}`
+                        : sale.is_online_sale || sale.payment_type === 'full_bank' 
+                          ? 'BANK/ONLINE' 
+                          : (sale.payment_type || "CASH").toUpperCase()
+                    }</span>
                 </div>
                 
                 <div class="grand-total-row">

@@ -594,7 +594,7 @@ const GRNReturnPage = () => {
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="max-w-3xl border-2 border-black rounded-lg bg-white p-0 shadow-2xl">
           <div className="p-4 bg-black text-white flex justify-between items-center">
-            <h2 className="text-xl font-bold uppercase">Process GRN Return</h2>
+            <DialogTitle className="text-xl font-bold uppercase">Process GRN Return</DialogTitle>
             <span className="bg-white text-black px-2 py-1 font-bold text-sm">
               #{returnData.rpNumber}
             </span>

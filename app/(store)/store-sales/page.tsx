@@ -91,24 +91,9 @@ export default async function StoreSalesPage() {
   }
 
   return (
-    <div className="min-h-screen lg:h-screen flex flex-col bg-gray-50 lg:overflow-hidden">
-      {/* Header Section */}
-      <div className="px-8 py-6 bg-white border-b-2 border-gray-200 shrink-0 flex items-center gap-4 shadow-sm z-10">
-        <div className="bg-black p-3 rounded-lg">
-          <ShoppingCart className="w-8 h-8 text-white" strokeWidth={3} />
-        </div>
-        <div>
-          <h1 className="text-4xl font-black text-black uppercase tracking-tighter leading-none">
-            Point of Sale
-          </h1>
-          <p className="text-sm font-extrabold text-black uppercase tracking-widest mt-1">
-            New Transaction Terminal
-          </p>
-        </div>
-      </div>
-
+    <div className="min-h-screen flex flex-col bg-gray-50">
       {/* Main Terminal Area */}
-      <div className="flex-1 lg:overflow-hidden p-4 sm:p-6 relative min-h-[calc(100vh-200px)]">
+      <div className="flex-1 p-0 sm:p-4 relative">
         <EnhancedSizeModalClient
           products={products || []}
           storeId={profile?.store_id}
